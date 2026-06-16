@@ -1,0 +1,312 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  View, Text, ScrollView, StyleSheet, TouchableOpacity,
+  Dimensions, Alert, TextInput, Modal, KeyboardAvoidingView, Platform,
+} from 'react-native';
+import { Image } from 'expo-image';
+import { useLocalSearchParams, router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { Colors, Shadows } from '@/constants/Colors';
+import { Button } from '@/components/common/Button';
+import { fetchPropertyById } from '@/lib/api';
+import { submitInquiry } from '@/lib/api';
+import { usePropertyStore } from '@/store/propertyStore';
+import { useAuthStore } from '@/store/authStore';
+import type { Property } from '@/types';
+
+const { width } = Dimensions.get('window');
+
+export default function PropertyDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const [property, setProperty] = useState<Property | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [imgIndex, setImgIndex] = useState(0);
+  const [showInquiry, setShowInquiry] = useState(false);
+  const [message, setMessage] = useState('');
+  const [phone, setPhone] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const { savedIds, toggleSaved } = usePropertyStore();
+  const { user } = useAuthStore();
+  const isSaved = property ? savedIds.has(property.id) : false;
+
+  useEffect(() => {
+    if (!id) return;
+    fetchPropertyById(id)
+      .then(setProperty)
+      .catch(() => Alert.alert('Error', 'Could not load property.'))
+      .finally(() => setLoading(false));
+  }, [id]);
+
+  const handleToggleSave = () => {
+    if (!user) { router.push('/(auth)/sign-in'); return; }
+    if (property) toggleSaved(user.id, property.id);
+  };
+
+  const handleSubmitInquiry = async () => {
+    if (!user) { setShowInquiry(false); router.push('/(auth)/sign-in'); return; }
+    if (!message.trim()) { Alert.alert('Please enter a message'); return; }
+    if (!property) return;
+    setSubmitting(true);
+    try {
+      await submitInquiry({
+        propertyId: property.id,
+        userId: user.id,
+        agentId: property.agentId,
+        message: message.trim(),
+        phone: phone.trim() || undefined,
+      });
+      setShowInquiry(false);
+      setMessage('');
+      Alert.alert('Inquiry Sent', 'The agent will contact you shortly.');
+    } catch (e: any) {
+      Alert.alert('Error', e.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading || !property) {
+    return <View style={styles.loadingWrap}><Text style={styles.loading}>Loading…</Text></View>;
+  }
+
+  const typeColor = (Colors as any)[property.type] ?? Colors.primary;
+  const price = formatPrice(property.price, property.priceUnit, property.listingType);
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView showsVerticalScrollIndicator={false}>
+        {/* Image carousel */}
+        <View style={styles.imgCarousel}>
+          <ScrollView
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={(e) =>
+              setImgIndex(Math.round(e.nativeEvent.contentOffset.x / width))
+            }
+          >
+            {property.images.map((uri, i) => (
+              <Image key={i} source={{ uri }} style={styles.carouselImg} contentFit="cover" />
+            ))}
+          </ScrollView>
+          {/* Dots */}
+          <View style={styles.dots}>
+            {property.images.map((_, i) => (
+              <View key={i} style={[styles.dot, i === imgIndex && styles.dotActive]} />
+            ))}
+          </View>
+          {/* Badges */}
+          <View style={[styles.typeBadge, { backgroundColor: typeColor }]}>
+            <Text style={styles.badgeText}>{property.type.toUpperCase()}</Text>
+          </View>
+          {/* Save */}
+          <TouchableOpacity style={styles.saveBtn} onPress={handleToggleSave}>
+            <Ionicons name={isSaved ? 'bookmark' : 'bookmark-outline'} size={22} color={isSaved ? Colors.accent : '#fff'} />
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.body}>
+          {/* Price & title */}
+          <View style={styles.priceRow}>
+            <Text style={styles.price}>{price}</Text>
+            <View style={[styles.listingBadge, property.listingType === 'lease' && styles.leaseBadge]}>
+              <Text style={styles.listingText}>{property.listingType === 'sale' ? 'FOR SALE' : 'FOR LEASE'}</Text>
+            </View>
+          </View>
+          <Text style={styles.title}>{property.title}</Text>
+          <View style={styles.locationRow}>
+            <Ionicons name="location-outline" size={14} color={Colors.textSecondary} />
+            <Text style={styles.location}>{property.address}, {property.city}, {property.state} {property.zip}</Text>
+          </View>
+
+          {/* Stats grid */}
+          <View style={styles.statsGrid}>
+            <StatItem icon="resize-outline" label="Size" value={`${Number(property.size).toLocaleString()} SF`} />
+            {property.parkingSpaces != null && (
+              <StatItem icon="car-outline" label="Parking" value={`${property.parkingSpaces} spaces`} />
+            )}
+            {property.yearBuilt && (
+              <StatItem icon="calendar-outline" label="Built" value={String(property.yearBuilt)} />
+            )}
+            {property.zoning && (
+              <StatItem icon="document-text-outline" label="Zoning" value={property.zoning} />
+            )}
+          </View>
+
+          {/* Description */}
+          <Section title="Description">
+            <Text style={styles.description}>{property.description}</Text>
+          </Section>
+
+          {/* Features */}
+          {property.features.length > 0 && (
+            <Section title="Features & Amenities">
+              <View style={styles.featuresWrap}>
+                {property.features.map((f, i) => (
+                  <View key={i} style={styles.featureChip}>
+                    <Ionicons name="checkmark-circle" size={14} color={Colors.success} />
+                    <Text style={styles.featureText}>{f}</Text>
+                  </View>
+                ))}
+              </View>
+            </Section>
+          )}
+
+          {/* Agent */}
+          {property.agent && (
+            <Section title="Listing Agent">
+              <View style={styles.agentCard}>
+                {property.agent.avatar ? (
+                  <Image source={{ uri: property.agent.avatar }} style={styles.agentAvatar} contentFit="cover" />
+                ) : (
+                  <View style={styles.agentAvatarPlaceholder}>
+                    <Text style={styles.agentInitial}>{property.agent.name.charAt(0)}</Text>
+                  </View>
+                )}
+                <View style={styles.agentInfo}>
+                  <Text style={styles.agentName}>{property.agent.name}</Text>
+                  <Text style={styles.agentCompany}>{property.agent.company}</Text>
+                  <Text style={styles.agentLicense}>Lic# {property.agent.licenseNumber}</Text>
+                </View>
+              </View>
+            </Section>
+          )}
+
+          <View style={{ height: 100 }} />
+        </View>
+      </ScrollView>
+
+      {/* CTA */}
+      <View style={styles.cta}>
+        <Button
+          title="Contact Agent"
+          onPress={() => setShowInquiry(true)}
+          style={styles.ctaBtn}
+          size="lg"
+        />
+      </View>
+
+      {/* Inquiry Modal */}
+      <Modal visible={showInquiry} animationType="slide" presentationStyle="pageSheet">
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <View style={styles.modal}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Send Inquiry</Text>
+              <TouchableOpacity onPress={() => setShowInquiry(false)}>
+                <Ionicons name="close" size={24} color={Colors.textPrimary} />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.modalProperty} numberOfLines={1}>{property.title}</Text>
+            <Text style={styles.fieldLabel}>Message *</Text>
+            <TextInput
+              value={message}
+              onChangeText={setMessage}
+              placeholder="I'm interested in this property and would like to schedule a viewing…"
+              placeholderTextColor={Colors.textMuted}
+              multiline
+              style={styles.messageInput}
+            />
+            <Text style={styles.fieldLabel}>Phone (optional)</Text>
+            <TextInput
+              value={phone}
+              onChangeText={setPhone}
+              placeholder="555-0100"
+              keyboardType="phone-pad"
+              style={styles.phoneInput}
+            />
+            <Button
+              title="Send Inquiry"
+              onPress={handleSubmitInquiry}
+              loading={submitting}
+              style={styles.sendBtn}
+            />
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+    </View>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {children}
+    </View>
+  );
+}
+
+function StatItem({ icon, label, value }: { icon: any; label: string; value: string }) {
+  return (
+    <View style={styles.statItem}>
+      <Ionicons name={icon} size={20} color={Colors.primary} />
+      <Text style={styles.statLabel}>{label}</Text>
+      <Text style={styles.statValue}>{value}</Text>
+    </View>
+  );
+}
+
+function formatPrice(price: number, unit: string, listingType: string): string {
+  const f = Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+  if (unit === 'sqft') return `${f.format(price)}/SF${listingType === 'lease' ? '/yr' : ''}`;
+  if (unit === 'month') return `${f.format(price)}/mo`;
+  return f.format(price);
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: Colors.background },
+  loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  loading: { color: Colors.textSecondary, fontSize: 16 },
+  imgCarousel: { height: 280, position: 'relative' },
+  carouselImg: { width, height: 280 },
+  dots: { position: 'absolute', bottom: 12, alignSelf: 'center', flexDirection: 'row', gap: 6 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.5)' },
+  dotActive: { backgroundColor: '#fff', width: 18 },
+  typeBadge: { position: 'absolute', top: 60, left: 16, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
+  badgeText: { color: '#fff', fontWeight: '700', fontSize: 11, letterSpacing: 0.5 },
+  saveBtn: { position: 'absolute', top: 56, right: 16, backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 20, padding: 8 },
+  body: { padding: 20 },
+  priceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
+  price: { fontSize: 26, fontWeight: '800', color: Colors.primary },
+  listingBadge: { backgroundColor: Colors.primary, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 4 },
+  leaseBadge: { backgroundColor: Colors.accent },
+  listingText: { color: '#fff', fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
+  title: { fontSize: 20, fontWeight: '700', color: Colors.textPrimary, marginBottom: 8 },
+  locationRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4, marginBottom: 20 },
+  location: { fontSize: 13, color: Colors.textSecondary, flex: 1 },
+  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 24 },
+  statItem: { flex: 1, minWidth: '42%', backgroundColor: '#fff', borderRadius: 14, padding: 14, gap: 4, ...Shadows.sm, alignItems: 'center' },
+  statLabel: { fontSize: 11, color: Colors.textMuted, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
+  statValue: { fontSize: 14, fontWeight: '700', color: Colors.textPrimary },
+  section: { marginBottom: 24 },
+  sectionTitle: { fontSize: 16, fontWeight: '700', color: Colors.textPrimary, marginBottom: 12 },
+  description: { fontSize: 14, color: Colors.textSecondary, lineHeight: 22 },
+  featuresWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  featureChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6, ...Shadows.sm },
+  featureText: { fontSize: 13, color: Colors.textPrimary, fontWeight: '500' },
+  agentCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 16, padding: 16, gap: 14, ...Shadows.sm },
+  agentAvatar: { width: 56, height: 56, borderRadius: 28 },
+  agentAvatarPlaceholder: { width: 56, height: 56, borderRadius: 28, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' },
+  agentInitial: { color: '#fff', fontSize: 22, fontWeight: '700' },
+  agentInfo: { flex: 1 },
+  agentName: { fontSize: 16, fontWeight: '700', color: Colors.textPrimary },
+  agentCompany: { fontSize: 13, color: Colors.textSecondary },
+  agentLicense: { fontSize: 11, color: Colors.textMuted, marginTop: 2 },
+  cta: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 20, paddingBottom: 36, backgroundColor: '#fff', borderTopWidth: 1, borderColor: Colors.border },
+  ctaBtn: { width: '100%' },
+  modal: { flex: 1, padding: 24, paddingTop: 20 },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  modalTitle: { fontSize: 20, fontWeight: '700', color: Colors.textPrimary },
+  modalProperty: { fontSize: 13, color: Colors.textSecondary, marginBottom: 20 },
+  fieldLabel: { fontSize: 13, fontWeight: '600', color: Colors.textPrimary, marginBottom: 6 },
+  messageInput: {
+    borderWidth: 1.5, borderColor: Colors.border, borderRadius: 12,
+    padding: 14, fontSize: 14, color: Colors.textPrimary,
+    height: 120, textAlignVertical: 'top', marginBottom: 16,
+  },
+  phoneInput: {
+    borderWidth: 1.5, borderColor: Colors.border, borderRadius: 12,
+    padding: 14, fontSize: 14, color: Colors.textPrimary, marginBottom: 24,
+  },
+  sendBtn: { width: '100%' },
+});
