@@ -2,19 +2,20 @@ export const Colors = {
   // Backgrounds
   background: '#F5F6FA',
   surface: '#FFFFFF',
-  surface2: '#EEF0F7',
-  surfaceHigh: '#E8EAF2',
+  surface2: '#F0FAF5',
+  surfaceHigh: '#E6F7EF',
 
-  // Brand
-  primary: '#6C5CE7',
-  primaryLight: '#8B7FF5',
-  primaryDim: 'rgba(108,92,231,0.1)',
+  // Brand — matches admin portal
+  primary: '#3ECF8E',           // Green
+  primaryLight: '#5DDBA0',
+  primaryDim: 'rgba(62,207,142,0.12)',
+  primaryDark: '#2DB97D',       // hover/pressed
 
-  accent: '#F0B429',
-  accentLight: '#F9D56E',
+  accent: '#C9A84C',            // Gold
+  accentLight: '#E8C97A',
 
   // Text
-  textPrimary: '#1A1D2E',
+  textPrimary: '#1C1C1E',
   textSecondary: '#6B7592',
   textMuted: '#A0ABBE',
 
@@ -23,13 +24,13 @@ export const Colors = {
   borderLight: '#ECEEF6',
 
   // Property type badges
-  office: '#6C5CE7',
+  office: '#3ECF8E',
   retail: '#E84393',
   industrial: '#F0B429',
-  land: '#00C9A7',
-  mixed: '#3D9CF5',
+  land: '#3D9CF5',
+  mixed: '#8B7FF5',
 
-  success: '#00C9A7',
+  success: '#3ECF8E',
   error: '#FF4D6A',
   warning: '#F0B429',
 };
@@ -38,28 +39,28 @@ export const Shadows = {
   sm: {
     shadowColor: '#8896C0',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.08,
     shadowRadius: 6,
     elevation: 2,
   },
   md: {
     shadowColor: '#8896C0',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
+    shadowOpacity: 0.1,
     shadowRadius: 12,
     elevation: 4,
   },
   lg: {
     shadowColor: '#8896C0',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.14,
+    shadowOpacity: 0.12,
     shadowRadius: 20,
     elevation: 8,
   },
   purple: {
-    shadowColor: '#6C5CE7',
+    shadowColor: '#3ECF8E',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.25,
     shadowRadius: 16,
     elevation: 8,
   },

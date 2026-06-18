@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16, paddingVertical: 10,
     borderRadius: 12,
   },
-  heroBtnText: { fontSize: 13, fontWeight: '700', color: Colors.primary },
+  heroBtnText: { fontSize: 13, fontWeight: '700', color: Colors.primaryDark },
   heroCircle1: {
     position: 'absolute', width: 160, height: 160, borderRadius: 80,
     backgroundColor: 'rgba(255,255,255,0.08)',
