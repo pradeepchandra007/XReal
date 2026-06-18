@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   View, Text, FlatList, StyleSheet, ActivityIndicator,
   Modal, TouchableOpacity,
@@ -20,6 +20,7 @@ export default function ListingsScreen() {
   const { user } = useAuthStore();
   const [searchText, setSearchText] = useState('');
   const [showFilter, setShowFilter] = useState(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const initial = params.type ? { type: [params.type as PropertyType] } : {};
@@ -28,13 +29,21 @@ export default function ListingsScreen() {
 
   const handleSearch = () => loadProperties({ ...filters, query: searchText });
 
+  const handleSearchChange = (text: string) => {
+    setSearchText(text);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      loadProperties({ ...filters, query: text });
+    }, 400);
+  };
+
   const handleFilterApply = (newFilters: typeof filters) => {
     setShowFilter(false);
     loadProperties({ ...newFilters, query: searchText });
   };
 
   const handleToggleSave = (propertyId: string) => {
-    if (!user) { router.push('/(auth)/sign-in'); return; }
+    if (!user) { router.push('/(tabs)/profile'); return; }
     toggleSaved(user.id, propertyId);
   };
 
@@ -43,7 +52,7 @@ export default function ListingsScreen() {
       <View style={styles.searchWrap}>
         <SearchBar
           value={searchText}
-          onChangeText={setSearchText}
+          onChangeText={handleSearchChange}
           onSubmit={handleSearch}
           onFilterPress={() => setShowFilter(true)}
         />
@@ -113,7 +122,7 @@ const styles = StyleSheet.create({
   emptyIcon: { fontSize: 48, marginBottom: 16 },
   emptyTitle: { fontSize: 18, fontWeight: '700', color: Colors.textPrimary, marginBottom: 8 },
   emptyText: { fontSize: 14, color: Colors.textSecondary },
-  modalHeader: { paddingHorizontal: 16, paddingTop: 16, alignItems: 'flex-end' },
+  modalHeader: { paddingHorizontal: 16, paddingTop: 16, alignItems: 'flex-end', backgroundColor: Colors.surface },
   closeBtn: { padding: 4 },
-  error: { paddingHorizontal: 16, paddingBottom: 8, fontSize: 12, color: 'red' },
+  error: { paddingHorizontal: 16, paddingBottom: 8, fontSize: 12, color: Colors.error },
 });

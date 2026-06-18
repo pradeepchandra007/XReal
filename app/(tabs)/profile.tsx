@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   View, Text, ScrollView, StyleSheet,
-  TouchableOpacity, Alert,
+  TouchableOpacity, Alert, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,7 +9,6 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Colors, Shadows } from '@/constants/Colors';
 import { useAuthStore } from '@/store/authStore';
-import { Button } from '@/components/common/Button';
 
 const MENU_ITEMS = [
   { icon: 'bookmark-outline', label: 'Saved Properties', route: '/(tabs)/saved' },
@@ -20,7 +19,7 @@ const MENU_ITEMS = [
 ];
 
 export default function ProfileScreen() {
-  const { user, signOut } = useAuthStore();
+  const { user, session, loading, signInWithGoogle, signOut } = useAuthStore();
 
   const handleSignOut = () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
@@ -29,20 +28,61 @@ export default function ProfileScreen() {
     ]);
   };
 
-  if (!user) {
+  const handleGoogleSignIn = async () => {
+    try {
+      await signInWithGoogle();
+    } catch (e: any) {
+      Alert.alert('Sign In Failed', e.message);
+    }
+  };
+
+  // ── Loading state (session exists but profile still fetching) ──
+  if (session && !user) {
     return (
       <SafeAreaView style={styles.safe}>
-        <View style={styles.guest}>
-          <Ionicons name="person-circle-outline" size={80} color={Colors.textMuted} />
-          <Text style={styles.guestTitle}>Welcome to XReal</Text>
-          <Text style={styles.guestText}>Sign in to access your profile and saved searches.</Text>
-          <Button title="Sign In" onPress={() => router.push('/(auth)/sign-in')} style={styles.btn} />
-          <Button title="Create Account" variant="outline" onPress={() => router.push('/(auth)/sign-up')} style={styles.btn} />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator size="large" color={Colors.primary} />
         </View>
       </SafeAreaView>
     );
   }
 
+  // ── Guest state ──
+  if (!user) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <View style={styles.guest}>
+          <View style={styles.guestIcon}>
+            <Ionicons name="person-outline" size={36} color={Colors.primary} />
+          </View>
+          <Text style={styles.guestTitle}>Welcome to XReal</Text>
+          <Text style={styles.guestText}>
+            Sign in to save properties, track inquiries, and get personalised recommendations.
+          </Text>
+
+          <TouchableOpacity
+            style={styles.googleBtn}
+            onPress={handleGoogleSignIn}
+            disabled={loading}
+            activeOpacity={0.85}
+          >
+            {loading ? (
+              <ActivityIndicator color={Colors.textPrimary} />
+            ) : (
+              <>
+                <View style={styles.googleIconWrap}>
+                  <Text style={styles.googleG}>G</Text>
+                </View>
+                <Text style={styles.googleBtnText}>Continue with Google</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // ── Signed-in state ──
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView showsVerticalScrollIndicator={false}>
@@ -93,10 +133,30 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.background },
-  guest: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40, gap: 14 },
-  guestTitle: { fontSize: 22, fontWeight: '700', color: Colors.textPrimary },
-  guestText: { fontSize: 15, color: Colors.textSecondary, textAlign: 'center' },
-  btn: { width: '100%' },
+
+  // Guest
+  guest: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 36, gap: 16 },
+  guestIcon: {
+    width: 80, height: 80, borderRadius: 40,
+    backgroundColor: `${Colors.primary}12`,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 8,
+  },
+  guestTitle: { fontSize: 22, fontWeight: '800', color: Colors.textPrimary },
+  guestText: { fontSize: 15, color: Colors.textSecondary, textAlign: 'center', lineHeight: 22 },
+  googleBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    backgroundColor: Colors.surface, borderRadius: 14, paddingVertical: 16,
+    paddingHorizontal: 28, gap: 12, borderWidth: 1.5, borderColor: Colors.border,
+    marginTop: 8, width: '100%', ...Shadows.sm,
+  },
+  googleIconWrap: {
+    width: 26, height: 26, borderRadius: 13,
+    backgroundColor: '#4285F4', alignItems: 'center', justifyContent: 'center',
+  },
+  googleG: { color: '#fff', fontWeight: '800', fontSize: 14 },
+  googleBtnText: { fontSize: 16, fontWeight: '700', color: Colors.textPrimary },
+
+  // Signed in
   profileHeader: { alignItems: 'center', paddingVertical: 32, paddingHorizontal: 20 },
   avatar: { width: 88, height: 88, borderRadius: 44, marginBottom: 14 },
   avatarPlaceholder: {
@@ -108,12 +168,19 @@ const styles = StyleSheet.create({
   userEmail: { fontSize: 14, color: Colors.textSecondary, marginTop: 2, marginBottom: 10 },
   roleBadge: { backgroundColor: `${Colors.accent}25`, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 4 },
   roleText: { fontSize: 11, fontWeight: '700', color: Colors.accent, letterSpacing: 1 },
-  menuCard: { marginHorizontal: 16, backgroundColor: '#fff', borderRadius: 16, ...Shadows.sm },
+  menuCard: { marginHorizontal: 16, backgroundColor: Colors.surface, borderRadius: 16, ...Shadows.sm },
   menuItem: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 16 },
   menuItemBorder: { borderBottomWidth: 1, borderBottomColor: Colors.border },
-  menuIconWrap: { width: 36, height: 36, borderRadius: 10, backgroundColor: `${Colors.primary}12`, alignItems: 'center', justifyContent: 'center', marginRight: 14 },
+  menuIconWrap: {
+    width: 36, height: 36, borderRadius: 10,
+    backgroundColor: `${Colors.primary}12`, alignItems: 'center', justifyContent: 'center', marginRight: 14,
+  },
   menuLabel: { flex: 1, fontSize: 15, color: Colors.textPrimary, fontWeight: '500' },
-  signOutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 24, marginHorizontal: 16, backgroundColor: `${Colors.error}12`, borderRadius: 14, padding: 16, gap: 8 },
+  signOutBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    marginTop: 24, marginHorizontal: 16, backgroundColor: `${Colors.error}12`,
+    borderRadius: 14, padding: 16, gap: 8,
+  },
   signOutText: { fontSize: 15, fontWeight: '600', color: Colors.error },
   version: { textAlign: 'center', fontSize: 12, color: Colors.textMuted, marginTop: 24, marginBottom: 40 },
 });

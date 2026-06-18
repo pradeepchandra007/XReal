@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
-  Dimensions, Alert, TextInput, Modal, KeyboardAvoidingView, Platform,
+  Dimensions, Alert, TextInput, Modal, KeyboardAvoidingView, Platform, Share,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { useLocalSearchParams, router } from 'expo-router';
+import { useLocalSearchParams, router, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Shadows } from '@/constants/Colors';
 import { Button } from '@/components/common/Button';
@@ -42,8 +42,23 @@ export default function PropertyDetailScreen() {
     if (property) toggleSaved(user.id, property.id);
   };
 
+  const handleShare = async () => {
+    if (!property) return;
+    const price = formatPrice(property.price, property.priceUnit, property.listingType);
+    const url = `https://xreal.app/property/${property.id}`;
+    await Share.share(
+      {
+        title: property.title,
+        url,  // iOS shows this as a tappable link
+        message: `🏢 ${property.title}\n📍 ${property.address}, ${property.city}, ${property.state}\n💰 ${price}\n\n${url}`,
+      },
+      { dialogTitle: 'Share property' },
+    );
+  };
+
   const handleSubmitInquiry = async () => {
     if (!user) { setShowInquiry(false); router.push('/(auth)/sign-in'); return; }
+    if (!phone.trim()) { Alert.alert('Phone required', 'Please enter your phone number so the agent can contact you.'); return; }
     if (!message.trim()) { Alert.alert('Please enter a message'); return; }
     if (!property) return;
     setSubmitting(true);
@@ -53,7 +68,7 @@ export default function PropertyDetailScreen() {
         userId: user.id,
         agentId: property.agentId,
         message: message.trim(),
-        phone: phone.trim() || undefined,
+        phone: phone.trim(),
       });
       setShowInquiry(false);
       setMessage('');
@@ -74,6 +89,27 @@ export default function PropertyDetailScreen() {
 
   return (
     <View style={styles.screen}>
+      <Stack.Screen
+        options={{
+          headerTransparent: true,
+          headerTintColor: '#fff',
+          title: '',
+          headerRight: () => (
+            <View style={styles.headerActions}>
+              <TouchableOpacity onPress={handleShare} hitSlop={12} style={styles.headerBtn}>
+                <Ionicons name="share-outline" size={22} color="#fff" />
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleToggleSave} hitSlop={12} style={styles.headerBtn}>
+                <Ionicons
+                  name={isSaved ? 'bookmark' : 'bookmark-outline'}
+                  size={22}
+                  color={isSaved ? Colors.accent : '#fff'}
+                />
+              </TouchableOpacity>
+            </View>
+          ),
+        }}
+      />
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* Image carousel */}
         <View style={styles.imgCarousel}>
@@ -90,19 +126,15 @@ export default function PropertyDetailScreen() {
             ))}
           </ScrollView>
           {/* Dots */}
-          <View style={styles.dots}>
+          <View style={styles.dots} pointerEvents="none">
             {property.images.map((_, i) => (
               <View key={i} style={[styles.dot, i === imgIndex && styles.dotActive]} />
             ))}
           </View>
-          {/* Badges */}
-          <View style={[styles.typeBadge, { backgroundColor: typeColor }]}>
+          {/* Type badge */}
+          <View style={[styles.typeBadge, { backgroundColor: typeColor }]} pointerEvents="none">
             <Text style={styles.badgeText}>{property.type.toUpperCase()}</Text>
           </View>
-          {/* Save */}
-          <TouchableOpacity style={styles.saveBtn} onPress={handleToggleSave}>
-            <Ionicons name={isSaved ? 'bookmark' : 'bookmark-outline'} size={22} color={isSaved ? Colors.accent : '#fff'} />
-          </TouchableOpacity>
         </View>
 
         <View style={styles.body}>
@@ -206,7 +238,7 @@ export default function PropertyDetailScreen() {
               multiline
               style={styles.messageInput}
             />
-            <Text style={styles.fieldLabel}>Phone (optional)</Text>
+            <Text style={styles.fieldLabel}>Phone <Text style={{ color: Colors.error }}>*</Text></Text>
             <TextInput
               value={phone}
               onChangeText={setPhone}
@@ -262,9 +294,10 @@ const styles = StyleSheet.create({
   dots: { position: 'absolute', bottom: 12, alignSelf: 'center', flexDirection: 'row', gap: 6 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.5)' },
   dotActive: { backgroundColor: '#fff', width: 18 },
-  typeBadge: { position: 'absolute', top: 60, left: 16, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
+  typeBadge: { position: 'absolute', bottom: 36, left: 16, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
   badgeText: { color: '#fff', fontWeight: '700', fontSize: 11, letterSpacing: 0.5 },
-  saveBtn: { position: 'absolute', top: 56, right: 16, backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 20, padding: 8 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 6, marginRight: 4 },
+  headerBtn: { backgroundColor: 'rgba(0,0,0,0.3)', borderRadius: 20, padding: 8 },
   body: { padding: 20 },
   priceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
   price: { fontSize: 26, fontWeight: '800', color: Colors.primary },
@@ -275,16 +308,16 @@ const styles = StyleSheet.create({
   locationRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4, marginBottom: 20 },
   location: { fontSize: 13, color: Colors.textSecondary, flex: 1 },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 24 },
-  statItem: { flex: 1, minWidth: '42%', backgroundColor: '#fff', borderRadius: 14, padding: 14, gap: 4, ...Shadows.sm, alignItems: 'center' },
+  statItem: { flex: 1, minWidth: '42%', backgroundColor: Colors.surface, borderRadius: 14, padding: 14, gap: 4, ...Shadows.sm, alignItems: 'center' },
   statLabel: { fontSize: 11, color: Colors.textMuted, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
   statValue: { fontSize: 14, fontWeight: '700', color: Colors.textPrimary },
   section: { marginBottom: 24 },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: Colors.textPrimary, marginBottom: 12 },
   description: { fontSize: 14, color: Colors.textSecondary, lineHeight: 22 },
   featuresWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  featureChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6, ...Shadows.sm },
+  featureChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.surface, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: Colors.border },
   featureText: { fontSize: 13, color: Colors.textPrimary, fontWeight: '500' },
-  agentCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 16, padding: 16, gap: 14, ...Shadows.sm },
+  agentCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.surface, borderRadius: 16, padding: 16, gap: 14, ...Shadows.sm },
   agentAvatar: { width: 56, height: 56, borderRadius: 28 },
   agentAvatarPlaceholder: { width: 56, height: 56, borderRadius: 28, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' },
   agentInitial: { color: '#fff', fontSize: 22, fontWeight: '700' },
@@ -292,7 +325,7 @@ const styles = StyleSheet.create({
   agentName: { fontSize: 16, fontWeight: '700', color: Colors.textPrimary },
   agentCompany: { fontSize: 13, color: Colors.textSecondary },
   agentLicense: { fontSize: 11, color: Colors.textMuted, marginTop: 2 },
-  cta: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 20, paddingBottom: 36, backgroundColor: '#fff', borderTopWidth: 1, borderColor: Colors.border },
+  cta: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 20, paddingBottom: 36, backgroundColor: Colors.surface, borderTopWidth: 1, borderColor: Colors.border },
   ctaBtn: { width: '100%' },
   modal: { flex: 1, padding: 24, paddingTop: 20 },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
@@ -301,12 +334,12 @@ const styles = StyleSheet.create({
   fieldLabel: { fontSize: 13, fontWeight: '600', color: Colors.textPrimary, marginBottom: 6 },
   messageInput: {
     borderWidth: 1.5, borderColor: Colors.border, borderRadius: 12,
-    padding: 14, fontSize: 14, color: Colors.textPrimary,
+    padding: 14, fontSize: 14, color: Colors.textPrimary, backgroundColor: Colors.surface,
     height: 120, textAlignVertical: 'top', marginBottom: 16,
   },
   phoneInput: {
     borderWidth: 1.5, borderColor: Colors.border, borderRadius: 12,
-    padding: 14, fontSize: 14, color: Colors.textPrimary, marginBottom: 24,
+    padding: 14, fontSize: 14, color: Colors.textPrimary, backgroundColor: Colors.surface, marginBottom: 24,
   },
   sendBtn: { width: '100%' },
 });

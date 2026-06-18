@@ -4,6 +4,7 @@ import {
   FlatList, Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Shadows } from '@/constants/Colors';
@@ -12,11 +13,11 @@ import { usePropertyStore } from '@/store/propertyStore';
 import { useAuthStore } from '@/store/authStore';
 
 const TYPES = [
-  { label: 'Office', icon: 'business-outline', value: 'office' },
-  { label: 'Retail', icon: 'storefront-outline', value: 'retail' },
-  { label: 'Industrial', icon: 'construct-outline', value: 'industrial' },
-  { label: 'Land', icon: 'leaf-outline', value: 'land' },
-  { label: 'Mixed', icon: 'layers-outline', value: 'mixed' },
+  { label: 'Office',     icon: 'business-outline',    value: 'office',     color: Colors.office },
+  { label: 'Retail',     icon: 'storefront-outline',  value: 'retail',     color: Colors.retail },
+  { label: 'Industrial', icon: 'construct-outline',   value: 'industrial', color: Colors.industrial },
+  { label: 'Land',       icon: 'leaf-outline',        value: 'land',       color: Colors.land },
+  { label: 'Mixed',      icon: 'layers-outline',      value: 'mixed',      color: Colors.mixed },
 ];
 
 export default function HomeScreen() {
@@ -26,82 +27,111 @@ export default function HomeScreen() {
   useEffect(() => { loadFeatured(); }, []);
 
   const handleToggleSave = (propertyId: string) => {
-    if (!user) { router.push('/(auth)/sign-in'); return; }
+    if (!user) { router.push('/(tabs)/profile'); return; }
     toggleSaved(user.id, propertyId);
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <ScrollView showsVerticalScrollIndicator={false}>
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+
         {/* Header */}
         <View style={styles.header}>
-          <View>
-            <Text style={styles.greeting}>Good {greeting()},</Text>
-            <Text style={styles.name}>{user?.name ?? 'Explorer'} 👋</Text>
+          <View style={styles.headerLeft}>
+            <View style={styles.locationRow}>
+              <Ionicons name="location" size={13} color={Colors.primary} />
+              <Text style={styles.locationText}>Mumbai, India</Text>
+              <Ionicons name="chevron-down" size={12} color={Colors.textSecondary} />
+            </View>
+            <Text style={styles.greeting}>Good {greeting()}, {user?.name?.split(' ')[0] ?? 'Explorer'}</Text>
           </View>
-          <TouchableOpacity onPress={() => router.push('/(auth)/sign-in')} style={styles.avatarBtn}>
-            <Ionicons name="person-circle-outline" size={36} color={Colors.primary} />
+          <TouchableOpacity onPress={() => router.push('/(tabs)/profile')} activeOpacity={0.8}>
+            {user?.avatar ? (
+              <Image source={{ uri: user.avatar }} style={styles.avatar} contentFit="cover" />
+            ) : (
+              <View style={[styles.avatar, { backgroundColor: Colors.primary }]}>
+                <Text style={styles.avatarInitial}>
+                  {user ? user.name.charAt(0).toUpperCase() : '?'}
+                </Text>
+              </View>
+            )}
           </TouchableOpacity>
         </View>
 
-        {/* Hero Search */}
+        {/* Search bar */}
         <TouchableOpacity
-          style={styles.heroBanner}
+          style={styles.searchBar}
           onPress={() => router.push('/(tabs)/listings')}
-          activeOpacity={0.9}
+          activeOpacity={0.8}
         >
-          <Text style={styles.heroTitle}>Find Your Next{'\n'}Commercial Property</Text>
-          <View style={styles.heroSearchBar}>
-            <Ionicons name="search-outline" size={16} color={Colors.textMuted} />
-            <Text style={styles.heroSearchText}>City, address, or type…</Text>
+          <View style={styles.searchIcon}>
+            <Ionicons name="search" size={16} color={Colors.primary} />
+          </View>
+          <Text style={styles.searchPlaceholder}>Search properties, city…</Text>
+          <View style={styles.filterBtn}>
+            <Ionicons name="options-outline" size={16} color="#fff" />
           </View>
         </TouchableOpacity>
 
-        {/* Property Types */}
-        <View style={styles.section}>
-          <SectionHeader title="Browse by Type" onSeeAll={() => router.push('/(tabs)/listings')} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.typesRow}>
-            {TYPES.map((t) => (
-              <TouchableOpacity
-                key={t.value}
-                style={styles.typeCard}
-                onPress={() => router.push({ pathname: '/(tabs)/listings', params: { type: t.value } })}
-                activeOpacity={0.8}
-              >
-                <View style={[styles.typeIcon, { backgroundColor: `${(Colors as any)[t.value]}20` }]}>
-                  <Ionicons name={t.icon as any} size={22} color={(Colors as any)[t.value]} />
-                </View>
-                <Text style={styles.typeLabel}>{t.label}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+        {/* Hero banner */}
+        <View style={styles.heroBanner}>
+          <View style={styles.heroContent}>
+            <Text style={styles.heroTag}>✦  PREMIUM LISTINGS</Text>
+            <Text style={styles.heroTitle}>Find Your Ideal{'\n'}Commercial Space</Text>
+            <TouchableOpacity
+              style={styles.heroBtn}
+              onPress={() => router.push('/(tabs)/listings')}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.heroBtnText}>Explore Now</Text>
+              <Ionicons name="arrow-forward" size={14} color={Colors.primary} />
+            </TouchableOpacity>
+          </View>
+          {/* Decorative circles */}
+          <View style={styles.heroCircle1} />
+          <View style={styles.heroCircle2} />
         </View>
 
+        {/* Property Types */}
+        <SectionHeader title="Browse by Type" onSeeAll={() => router.push('/(tabs)/listings')} />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.typesRow}>
+          {TYPES.map((t) => (
+            <TouchableOpacity
+              key={t.value}
+              style={styles.typeCard}
+              onPress={() => router.push({ pathname: '/(tabs)/listings', params: { type: t.value } })}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.typeIcon, { backgroundColor: `${t.color}22` }]}>
+                <Ionicons name={t.icon as any} size={22} color={t.color} />
+              </View>
+              <Text style={styles.typeLabel}>{t.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+
         {/* Featured Listings */}
-        <View style={styles.section}>
-          <SectionHeader title="Featured Listings" onSeeAll={() => router.push('/(tabs)/listings')} />
-          {featured.length === 0 ? (
-            <Text style={styles.empty}>No featured listings yet.</Text>
-          ) : (
-            <View style={styles.featuredClip}>
-              <FlatList
-                data={featured}
-                keyExtractor={(p) => p.id}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.featuredRow}
-                ItemSeparatorComponent={() => <View style={{ width: 14 }} />}
-                renderItem={({ item }) => (
-                  <PropertyCard
-                    property={item}
-                    isSaved={savedIds.has(item.id)}
-                    onToggleSave={() => handleToggleSave(item.id)}
-                  />
-                )}
+        <SectionHeader title="Featured" onSeeAll={() => router.push('/(tabs)/listings')} />
+        {featured.length === 0 ? (
+          <Text style={styles.empty}>No featured listings yet.</Text>
+        ) : (
+          <FlatList
+            data={featured}
+            keyExtractor={(p) => p.id}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.featuredRow}
+            ItemSeparatorComponent={() => <View style={{ width: 14 }} />}
+            scrollEnabled
+            renderItem={({ item }) => (
+              <PropertyCard
+                property={item}
+                isSaved={savedIds.has(item.id)}
+                onToggleSave={() => handleToggleSave(item.id)}
               />
-            </View>
-          )}
-        </View>
+            )}
+          />
+        )}
 
         <View style={{ height: 100 }} />
       </ScrollView>
@@ -129,29 +159,85 @@ function greeting() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.background },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
-  greeting: { fontSize: 13, color: Colors.textSecondary },
-  name: { fontSize: 22, fontWeight: '700', color: Colors.textPrimary },
-  avatarBtn: {},
+  scroll: { paddingBottom: 20 },
+
+  header: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16,
+  },
+  headerLeft: { gap: 4 },
+  locationRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  locationText: { fontSize: 12, color: Colors.textSecondary, fontWeight: '500' },
+  greeting: { fontSize: 20, fontWeight: '700', color: Colors.textPrimary },
+  avatar: {
+    width: 40, height: 40, borderRadius: 20,
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 2, borderColor: Colors.primary,
+  },
+  avatarInitial: { color: '#fff', fontWeight: '700', fontSize: 16 },
+
+  searchBar: {
+    flexDirection: 'row', alignItems: 'center',
+    backgroundColor: Colors.surface,
+    marginHorizontal: 20, borderRadius: 14,
+    paddingVertical: 13, paddingHorizontal: 14,
+    gap: 10, marginBottom: 20,
+    borderWidth: 1, borderColor: Colors.border,
+  },
+  searchIcon: {
+    width: 32, height: 32, borderRadius: 10,
+    backgroundColor: Colors.primaryDim,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  searchPlaceholder: { flex: 1, fontSize: 14, color: Colors.textMuted },
+  filterBtn: {
+    width: 32, height: 32, borderRadius: 10,
+    backgroundColor: Colors.primary,
+    alignItems: 'center', justifyContent: 'center',
+  },
+
   heroBanner: {
-    marginHorizontal: 20, marginTop: 16, marginBottom: 28, backgroundColor: Colors.primary,
-    borderRadius: 20, padding: 24, ...Shadows.lg,
+    marginHorizontal: 20, borderRadius: 22,
+    padding: 24, marginBottom: 28,
+    backgroundColor: Colors.primary,
+    overflow: 'hidden', ...Shadows.purple,
   },
-  heroTitle: { fontSize: 24, fontWeight: '800', color: '#fff', lineHeight: 32, marginBottom: 16 },
-  heroSearchBar: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff',
-    borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, gap: 8,
+  heroContent: { zIndex: 2 },
+  heroTag: { fontSize: 10, fontWeight: '700', color: 'rgba(255,255,255,0.7)', letterSpacing: 1.5, marginBottom: 8 },
+  heroTitle: { fontSize: 26, fontWeight: '800', color: '#fff', lineHeight: 34, marginBottom: 20 },
+  heroBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: '#fff', alignSelf: 'flex-start',
+    paddingHorizontal: 16, paddingVertical: 10,
+    borderRadius: 12,
   },
-  heroSearchText: { fontSize: 14, color: Colors.textMuted },
-  section: { marginBottom: 28 },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, marginBottom: 14 },
+  heroBtnText: { fontSize: 13, fontWeight: '700', color: Colors.primary },
+  heroCircle1: {
+    position: 'absolute', width: 160, height: 160, borderRadius: 80,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    right: -40, top: -40, zIndex: 1,
+  },
+  heroCircle2: {
+    position: 'absolute', width: 100, height: 100, borderRadius: 50,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    right: 30, bottom: -30, zIndex: 1,
+  },
+
+  sectionHeader: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingHorizontal: 20, marginBottom: 14,
+  },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: Colors.textPrimary },
   seeAll: { fontSize: 13, color: Colors.primary, fontWeight: '600' },
-  typesRow: { paddingHorizontal: 20, gap: 12 },
+
+  typesRow: { paddingHorizontal: 20, gap: 16, marginBottom: 28 },
   typeCard: { alignItems: 'center', gap: 8 },
-  typeIcon: { width: 60, height: 60, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  typeLabel: { fontSize: 12, fontWeight: '600', color: Colors.textPrimary },
-  featuredClip: { overflow: 'hidden' },
+  typeIcon: {
+    width: 62, height: 62, borderRadius: 18,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  typeLabel: { fontSize: 11, fontWeight: '600', color: Colors.textSecondary },
+
   featuredRow: { paddingHorizontal: 20, paddingBottom: 8 },
   empty: { paddingHorizontal: 20, color: Colors.textMuted, fontSize: 14 },
 });

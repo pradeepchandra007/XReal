@@ -15,6 +15,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.xreal.app",
+      "associatedDomains": ["applinks:xreal.app"],
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "XReal uses your location to show nearby commercial properties."
       }
@@ -30,6 +31,20 @@
         "ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "xreal.app",
+              "pathPrefix": "/property"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
       ]
     },
     "web": {
@@ -45,7 +60,10 @@
         {
           "locationWhenInUsePermission": "XReal uses your location to show nearby commercial properties."
         }
-      ]
+      ],
+      "expo-web-browser",
+      "@react-native-firebase/app",
+      "@react-native-firebase/dynamic-links"
     ],
     "experiments": {
       "typedRoutes": true

@@ -1,47 +1,66 @@
 export const Colors = {
-  primary: '#1A2B4A',       // Deep navy
-  primaryLight: '#2E4270',
-  accent: '#C9A84C',        // Gold
-  accentLight: '#E8C97A',
+  // Backgrounds
   background: '#F5F6FA',
   surface: '#FFFFFF',
-  border: '#E2E6EF',
-  textPrimary: '#1A2B4A',
-  textSecondary: '#6B7A99',
+  surface2: '#EEF0F7',
+  surfaceHigh: '#E8EAF2',
+
+  // Brand
+  primary: '#6C5CE7',
+  primaryLight: '#8B7FF5',
+  primaryDim: 'rgba(108,92,231,0.1)',
+
+  accent: '#F0B429',
+  accentLight: '#F9D56E',
+
+  // Text
+  textPrimary: '#1A1D2E',
+  textSecondary: '#6B7592',
   textMuted: '#A0ABBE',
 
-  // Property type badge colors
-  office: '#3498DB',
-  retail: '#9B59B6',
-  industrial: '#E67E22',
-  land: '#27AE60',
-  mixed: '#1ABC9C',
+  // UI
+  border: '#E4E6F0',
+  borderLight: '#ECEEF6',
 
-  success: '#27AE60',
-  error: '#E74C3C',
-  warning: '#F39C12',
+  // Property type badges
+  office: '#6C5CE7',
+  retail: '#E84393',
+  industrial: '#F0B429',
+  land: '#00C9A7',
+  mixed: '#3D9CF5',
+
+  success: '#00C9A7',
+  error: '#FF4D6A',
+  warning: '#F0B429',
 };
 
 export const Shadows = {
   sm: {
-    shadowColor: '#1A2B4A',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
+    shadowColor: '#8896C0',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
     elevation: 2,
   },
   md: {
-    shadowColor: '#1A2B4A',
+    shadowColor: '#8896C0',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,
     shadowRadius: 12,
     elevation: 4,
   },
   lg: {
-    shadowColor: '#1A2B4A',
+    shadowColor: '#8896C0',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.16,
+    shadowOpacity: 0.14,
     shadowRadius: 20,
+    elevation: 8,
+  },
+  purple: {
+    shadowColor: '#6C5CE7',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.3,
+    shadowRadius: 16,
     elevation: 8,
   },
 };

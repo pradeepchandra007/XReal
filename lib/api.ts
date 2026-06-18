@@ -70,6 +70,35 @@ export async function fetchFeaturedProperties(): Promise<Property[]> {
   return (data ?? []).map(mapProperty);
 }
 
+// ─── Search Suggestions ────────────────────────────────────────────────────────
+
+export async function fetchSuggestions(query: string): Promise<string[]> {
+  if (!query || query.length < 2) return [];
+
+  const { data, error } = await supabase
+    .from('properties')
+    .select('title, city, address')
+    .eq('status', 'active')
+    .or(`title.ilike.%${query}%,city.ilike.%${query}%,address.ilike.%${query}%`)
+    .limit(8);
+
+  if (error || !data) return [];
+
+  const seen = new Set<string>();
+  const suggestions: string[] = [];
+
+  for (const row of data) {
+    for (const val of [row.city, row.title, row.address]) {
+      if (val && val.toLowerCase().includes(query.toLowerCase()) && !seen.has(val)) {
+        seen.add(val);
+        suggestions.push(val);
+      }
+    }
+  }
+
+  return suggestions.slice(0, 6);
+}
+
 // ─── Agents ────────────────────────────────────────────────────────────────────
 
 export async function fetchAgentById(id: string): Promise<Agent> {
@@ -112,9 +141,17 @@ export async function fetchSavedProperties(userId: string): Promise<Property[]> 
 export async function submitInquiry(
   inquiry: Omit<Inquiry, 'id' | 'status' | 'createdAt'>
 ): Promise<void> {
+  // Ensure profile row exists before inserting (FK references profiles)
+  if (inquiry.userId) {
+    await supabase.from('profiles').upsert(
+      { id: inquiry.userId },
+      { onConflict: 'id', ignoreDuplicates: true }
+    );
+  }
+
   const { error } = await supabase.from('inquiries').insert({
     property_id: inquiry.propertyId,
-    user_id: inquiry.userId,
+    user_id: inquiry.userId ?? null,
     agent_id: inquiry.agentId,
     message: inquiry.message,
     phone: inquiry.phone,
