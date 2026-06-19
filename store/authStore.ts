@@ -4,8 +4,6 @@ import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session';
 import type { User } from '@/types';
 
-WebBrowser.maybeCompleteAuthSession();
-
 interface AuthState {
   user: User | null;
   session: any | null;
@@ -16,7 +14,7 @@ interface AuthState {
   setSession: (session: any) => void;
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
+export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   session: null,
   loading: false,
@@ -56,10 +54,10 @@ export const useAuthStore = create<AuthState>((set) => ({
   signInWithGoogle: async () => {
     set({ loading: true });
     try {
-      const redirectTo = AuthSession.makeRedirectUri({
-        scheme: 'xreal',
-        path: 'auth/callback',
-      });
+      // No `scheme` here — makeRedirectUri auto-detects the environment.
+      // In Expo Go it returns an exp:// URL that Expo Go handles.
+      // In a standalone/dev build it reads the scheme from app.json (xreal://).
+      const redirectTo = AuthSession.makeRedirectUri({ path: 'auth/callback' });
 
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
@@ -67,19 +65,25 @@ export const useAuthStore = create<AuthState>((set) => ({
       });
       if (error) throw error;
 
-      // Open in browser — Android OS will handle the exp:// deep link back
-      await WebBrowser.openBrowserAsync(data.url!);
+      // openAuthSessionAsync is the correct OAuth API — it watches for the redirect
+      // URL and returns it directly instead of relying on a separate deep link event.
+      const result = await WebBrowser.openAuthSessionAsync(data.url!, redirectTo);
+
+      if (result.type === 'success') {
+        // Handle the code exchange inline — no need for the Linking event path
+        await get().handleDeepLink(result.url);
+      } else {
+        // User cancelled or dismissed the browser
+        set({ loading: false });
+      }
     } catch (e) {
       set({ loading: false });
       throw e;
     }
-    // loading stays true until deep link resolves (handled in _layout.tsx)
   },
 
   handleDeepLink: async (url: string) => {
     try {
-      WebBrowser.dismissBrowser();
-
       // PKCE flow: URL has ?code= query param
       const queryString = url.split('?')[1] ?? '';
       const hashString = url.split('#')[1] ?? '';

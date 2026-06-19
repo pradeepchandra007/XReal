@@ -115,15 +115,17 @@ export async function fetchAgentById(id: string): Promise<Agent> {
 
 export async function toggleSavedProperty(userId: string, propertyId: string, saved: boolean) {
   if (saved) {
-    return supabase
+    const { error } = await supabase
       .from('saved_properties')
       .insert({ user_id: userId, property_id: propertyId });
+    if (error) { console.error('save INSERT error:', JSON.stringify(error)); throw error; }
   } else {
-    return supabase
+    const { error } = await supabase
       .from('saved_properties')
       .delete()
       .eq('user_id', userId)
       .eq('property_id', propertyId);
+    if (error) { console.error('save DELETE error:', JSON.stringify(error)); throw error; }
   }
 }
 

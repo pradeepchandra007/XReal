@@ -58,17 +58,25 @@ export const usePropertyStore = create<PropertyState>((set, get) => ({
   toggleSaved: async (userId, propertyId) => {
     const ids = new Set(get().savedIds);
     const isSaved = ids.has(propertyId);
-    // Optimistic update
-    if (isSaved) ids.delete(propertyId);
-    else ids.add(propertyId);
-    set({ savedIds: ids });
+
+    // Optimistic update — update both the ID set AND the saved list immediately
+    if (isSaved) {
+      ids.delete(propertyId);
+      set({ savedIds: ids, saved: get().saved.filter(p => p.id !== propertyId) });
+    } else {
+      ids.add(propertyId);
+      set({ savedIds: ids });
+    }
+
     try {
       await toggleSavedProperty(userId, propertyId, !isSaved);
+      await get().loadSaved(userId); // sync with DB after write
     } catch {
-      // Revert
+      // Revert on failure
       if (isSaved) ids.add(propertyId);
       else ids.delete(propertyId);
       set({ savedIds: new Set(ids) });
+      await get().loadSaved(userId);
     }
   },
 

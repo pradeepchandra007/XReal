@@ -13,10 +13,11 @@ interface PropertyCardProps {
   property: Property;
   isSaved?: boolean;
   onToggleSave?: () => void;
+  onClose?: () => void;
   compact?: boolean;
 }
 
-export function PropertyCard({ property, isSaved, onToggleSave, compact }: PropertyCardProps) {
+export function PropertyCard({ property, isSaved, onToggleSave, onClose, compact }: PropertyCardProps) {
   const typeColor = Colors[property.type as keyof typeof Colors] as string ?? Colors.primary;
   const formattedPrice = formatPrice(property.price, property.priceUnit, property.listingType);
 
@@ -45,8 +46,12 @@ export function PropertyCard({ property, isSaved, onToggleSave, compact }: Prope
             </Text>
           </View>
         </View>
-        {/* Save button */}
-        {onToggleSave && (
+        {/* Close button (map) or Save button (listings) */}
+        {onClose ? (
+          <TouchableOpacity style={styles.saveBtn} onPress={onClose} hitSlop={10}>
+            <Ionicons name="close" size={18} color="#fff" />
+          </TouchableOpacity>
+        ) : onToggleSave ? (
           <TouchableOpacity style={styles.saveBtn} onPress={onToggleSave} hitSlop={10}>
             <Ionicons
               name={isSaved ? 'bookmark' : 'bookmark-outline'}
@@ -54,7 +59,7 @@ export function PropertyCard({ property, isSaved, onToggleSave, compact }: Prope
               color={isSaved ? Colors.accent : '#fff'}
             />
           </TouchableOpacity>
-        )}
+        ) : null}
       </View>
 
       {/* Info */}

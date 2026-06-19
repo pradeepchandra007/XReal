@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import {
   View, Text, FlatList, StyleSheet, TouchableOpacity,
 } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,6 +18,13 @@ export default function SavedScreen() {
   useEffect(() => {
     if (user) loadSaved(user.id);
   }, [user]);
+
+  // Reload whenever this tab comes into focus
+  useFocusEffect(
+    React.useCallback(() => {
+      if (user) loadSaved(user.id);
+    }, [user])
+  );
 
   if (!user) {
     return (

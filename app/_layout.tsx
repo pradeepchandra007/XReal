@@ -9,37 +9,28 @@ import { useAuthStore } from '@/store/authStore';
 
 export default function RootLayout() {
   const setSession = useAuthStore((s) => s.setSession);
-  const handleDeepLink = useAuthStore((s) => s.handleDeepLink);
 
   useEffect(() => {
     // Restore session on app launch
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    // Listen for auth changes
+    // Keep store in sync with Supabase auth state
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
     });
 
-    const isAuthCallback = (url: string) =>
-      url.includes('access_token') || url.includes('code=') || url.includes('auth/callback');
-
+    // Handle property deep links (auth callbacks are handled by auth/callback.tsx)
     const isPropertyLink = (url: string) =>
       url.includes('xreal.app/property/') || url.includes('xreal://property/');
 
     function handleIncomingUrl(url: string) {
-      if (isAuthCallback(url)) {
-        handleDeepLink(url);
-      } else if (isPropertyLink(url)) {
+      if (isPropertyLink(url)) {
         const id = url.split('/property/')[1]?.split('?')[0];
         if (id) router.push(`/property/${id}`);
       }
     }
 
     const linkSub = Linking.addEventListener('url', ({ url }) => handleIncomingUrl(url));
-
-    // Handle cold-start deep link
-    Linking.getInitialURL().then((url) => {
-      if (url) handleIncomingUrl(url);
-    });
+    Linking.getInitialURL().then((url) => { if (url) handleIncomingUrl(url); });
 
     return () => {
       listener.subscription.unsubscribe();

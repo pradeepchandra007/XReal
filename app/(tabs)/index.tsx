@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
   FlatList, Dimensions,
@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import * as Location from 'expo-location';
 import { Colors, Shadows } from '@/constants/Colors';
 import { PropertyCard } from '@/components/property/PropertyCard';
 import { usePropertyStore } from '@/store/propertyStore';
@@ -23,8 +24,23 @@ const TYPES = [
 export default function HomeScreen() {
   const { featured, savedIds, loadFeatured, toggleSaved } = usePropertyStore();
   const { user } = useAuthStore();
+  const [locationLabel, setLocationLabel] = useState('Locating…');
 
   useEffect(() => { loadFeatured(); }, []);
+
+  useEffect(() => {
+    (async () => {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') { setLocationLabel('Location off'); return; }
+      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low });
+      const [place] = await Location.reverseGeocodeAsync(loc.coords);
+      if (place) {
+        const city = place.city ?? place.subregion ?? place.region ?? '';
+        const country = place.country ?? '';
+        setLocationLabel(city && country ? `${city}, ${country}` : city || country || 'Unknown');
+      }
+    })();
+  }, []);
 
   const handleToggleSave = (propertyId: string) => {
     if (!user) { router.push('/(tabs)/profile'); return; }
@@ -40,8 +56,7 @@ export default function HomeScreen() {
           <View style={styles.headerLeft}>
             <View style={styles.locationRow}>
               <Ionicons name="location" size={13} color={Colors.primary} />
-              <Text style={styles.locationText}>Mumbai, India</Text>
-              <Ionicons name="chevron-down" size={12} color={Colors.textSecondary} />
+              <Text style={styles.locationText}>{locationLabel}</Text>
             </View>
             <Text style={styles.greeting}>Good {greeting()}, {user?.name?.split(' ')[0] ?? 'Explorer'}</Text>
           </View>
