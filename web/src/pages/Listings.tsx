@@ -24,39 +24,62 @@ export default function Listings() {
   const [loading, setLoading] = useState(true)
   const [showFilters, setShowFilters] = useState(false)
 
-  const [query, setQuery] = useState(params.get('q') ?? '')
-  const [selectedType, setSelectedType] = useState(params.get('type') ?? '')
+  const [queries, setQueries] = useState<string[]>(params.get('q') ? [params.get('q')!] : [])
+  const [searchInput, setSearchInput] = useState('')
+  const [selectedTypes, setSelectedTypes] = useState<string[]>(params.get('type') ? [params.get('type')!] : [])
   const [listingType, setListingType] = useState('')
   const [priceRange, setPriceRange] = useState<null | typeof PRICE_RANGES[0]>(null)
 
-  useEffect(() => { load() }, [selectedType, listingType, priceRange])
-  useEffect(() => { if (user) loadSaved() }, [user])
+  // Sync from URL params on navigation
+  useEffect(() => {
+    if (params.get('q')) setQueries([params.get('q')!])
+    if (params.get('type')) setSelectedTypes([params.get('type')!])
+  }, [params.get('q'), params.get('type')])
 
-  const load = async () => {
-    setLoading(true)
-    let q = supabase.from('properties').select('*, agent:agents(*)').eq('status', 'active')
-    if (selectedType) q = q.eq('type', selectedType)
-    if (listingType)  q = q.eq('listing_type', listingType)
-    if (priceRange)   q = q.gte('price', priceRange.min).lte('price', priceRange.max)
-    const { data } = await q.order('created_at', { ascending: false })
-    let result = (data ?? []) as Property[]
-    if (query.trim()) {
-      const lq = query.toLowerCase()
-      result = result.filter(p =>
-        p.title.toLowerCase().includes(lq) ||
-        p.city.toLowerCase().includes(lq) ||
-        p.state.toLowerCase().includes(lq)
-      )
+  const addQuery = (q: string) => {
+    const trimmed = q.trim()
+    if (trimmed && !queries.includes(trimmed)) setQueries(prev => [...prev, trimmed])
+    setSearchInput('')
+  }
+  const removeQuery = (q: string) => setQueries(prev => prev.filter(x => x !== q))
+
+  // Reload whenever any filter or query changes
+  useEffect(() => {
+    let cancelled = false
+    const load = async () => {
+      setLoading(true)
+      let q = supabase.from('properties').select('*, agent:agents(*)').eq('status', 'active')
+      if (selectedTypes.length) q = q.in('type', selectedTypes)
+      if (listingType)  q = q.eq('listing_type', listingType)
+      if (priceRange)   q = q.gte('price', priceRange.min).lte('price', priceRange.max)
+      const { data } = await q.order('created_at', { ascending: false })
+      if (cancelled) return
+      let result = (data ?? []) as Property[]
+      if (queries.length) {
+        result = result.filter(p =>
+          queries.some(q => {
+            const lq = q.toLowerCase()
+            return (
+              p.title?.toLowerCase().includes(lq) ||
+              p.city?.toLowerCase().includes(lq) ||
+              p.state?.toLowerCase().includes(lq) ||
+              p.address?.toLowerCase().includes(lq)
+            )
+          })
+        )
+      }
+      setProperties(result)
+      setLoading(false)
     }
-    setProperties(result)
-    setLoading(false)
-  }
+    load()
+    return () => { cancelled = true }
+  }, [selectedTypes, listingType, priceRange, queries])
 
-  const loadSaved = async () => {
+  useEffect(() => {
     if (!user) return
-    const { data } = await supabase.from('saved_properties').select('property_id').eq('user_id', user.id)
-    setSavedIds(new Set((data ?? []).map((r: any) => r.property_id)))
-  }
+    supabase.from('saved_properties').select('property_id').eq('user_id', user.id)
+      .then(({ data }) => setSavedIds(new Set((data ?? []).map((r: any) => r.property_id))))
+  }, [user])
 
   const toggleSaved = async (propertyId: string) => {
     if (!user) return
@@ -70,8 +93,11 @@ export default function Listings() {
     }
   }
 
-  const clearFilters = () => { setSelectedType(''); setListingType(''); setPriceRange(null); setQuery('') }
-  const hasFilters = selectedType || listingType || priceRange || query
+  const toggleType = (t: string) =>
+    setSelectedTypes(prev => prev.includes(t) ? prev.filter(x => x !== t) : [...prev, t])
+
+  const clearFilters = () => { setSelectedTypes([]); setListingType(''); setPriceRange(null); setQueries([]); setSearchInput('') }
+  const hasFilters = !!(selectedTypes.length || listingType || priceRange || queries.length)
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-10">
@@ -82,21 +108,54 @@ export default function Listings() {
         </div>
         <div className="flex gap-3 flex-1 max-w-lg">
           <div className="flex-1">
-            <SearchBar />
+            <SearchBar value={searchInput} onSearch={addQuery} />
           </div>
           <button
             onClick={() => setShowFilters(f => !f)}
             className={`flex items-center gap-2 px-4 h-10 rounded-lg border text-sm font-medium transition-colors shrink-0 ${
-              showFilters
+              showFilters || selectedTypes.length || listingType || priceRange
                 ? 'bg-primary border-primary text-white'
                 : 'border-border text-secondary hover:text-body bg-white'
             }`}
           >
             <SlidersHorizontal size={15} />
-            Filters
+            Filters{selectedTypes.length || listingType || priceRange ? ' •' : ''}
           </button>
         </div>
       </div>
+
+      {/* Active search/filter pills */}
+      {hasFilters && (
+        <div className="flex flex-wrap items-center gap-2 mb-6 -mt-2">
+          {queries.map(q => (
+            <span key={q} className="flex items-center gap-1.5 bg-primary/10 text-primaryDk border border-primary/20 rounded-full px-3 py-1 text-sm font-medium">
+              📍 {q}
+              <button onClick={() => removeQuery(q)} className="hover:text-primary"><X size={13} /></button>
+            </span>
+          ))}
+          {selectedTypes.map(t => (
+            <span key={t} className="flex items-center gap-1.5 bg-primary/10 text-primaryDk border border-primary/20 rounded-full px-3 py-1 text-sm font-medium capitalize">
+              {t}
+              <button onClick={() => toggleType(t)} className="hover:text-primary"><X size={13} /></button>
+            </span>
+          ))}
+          {listingType && (
+            <span className="flex items-center gap-1.5 bg-primary/10 text-primaryDk border border-primary/20 rounded-full px-3 py-1 text-sm font-medium capitalize">
+              For {listingType}
+              <button onClick={() => setListingType('')} className="hover:text-primary"><X size={13} /></button>
+            </span>
+          )}
+          {priceRange && (
+            <span className="flex items-center gap-1.5 bg-primary/10 text-primaryDk border border-primary/20 rounded-full px-3 py-1 text-sm font-medium">
+              {priceRange.label}
+              <button onClick={() => setPriceRange(null)} className="hover:text-primary"><X size={13} /></button>
+            </span>
+          )}
+          <button onClick={clearFilters} className="text-xs text-secondary hover:text-body underline ml-1">
+            Clear all
+          </button>
+        </div>
+      )}
 
       {/* Filter panel */}
       {showFilters && (
@@ -105,9 +164,9 @@ export default function Listings() {
             <p className="text-xs font-semibold text-secondary uppercase tracking-wider mb-3">Property Type</p>
             <div className="flex flex-wrap gap-2">
               {TYPES.map(t => (
-                <button key={t} onClick={() => setSelectedType(selectedType === t ? '' : t)}
+                <button key={t} onClick={() => toggleType(t)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors border ${
-                    selectedType === t ? 'bg-primary border-primary text-white' : 'border-border text-secondary hover:text-body bg-white'
+                    selectedTypes.includes(t) ? 'bg-primary border-primary text-white' : 'border-border text-secondary hover:text-body bg-white'
                   }`}>
                   {t}
                 </button>

@@ -27,7 +27,7 @@ export default function ListingsScreen() {
     loadProperties(initial);
   }, [params.type]);
 
-  const handleSearch = () => loadProperties({ ...filters, query: searchText });
+  const handleSearch = (text?: string) => loadProperties({ ...filters, query: text ?? searchText });
 
   const handleSearchChange = (text: string) => {
     setSearchText(text);

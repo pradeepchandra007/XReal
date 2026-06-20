@@ -19,6 +19,13 @@ const TYPES = [
   { label: 'Land',      value: 'land' },
 ];
 
+const AMENITIES = [
+  'Swimming Pool', 'Gym / Fitness Center', 'Parking', 'Security / CCTV',
+  'Lift / Elevator', 'Power Backup', 'Water Supply 24/7', 'Garden / Park',
+  "Children's Play Area", 'Club House', 'Wi-Fi', 'Air Conditioning',
+  'Intercom', 'Maintenance Staff', 'Visitor Parking',
+];
+
 const LISTING_TYPES = [
   { label: 'For Sale',  value: 'sale' },
   { label: 'For Lease', value: 'lease' },
@@ -35,7 +42,6 @@ export default function PostListingScreen() {
   const [form, setForm] = useState<any>(EMPTY);
   const [images, setImages] = useState<string[]>([]);
   const [amenities, setAmenities] = useState<string[]>([]);
-  const [amenityInput, setAmenityInput] = useState('');
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -73,7 +79,12 @@ export default function PostListingScreen() {
     setUploading(false);
   };
 
-  const addAmenity = () => {
+  const [amenityInput, setAmenityInput] = useState('');
+
+  const toggleAmenity = (a: string) =>
+    setAmenities(prev => prev.includes(a) ? prev.filter(x => x !== a) : [...prev, a]);
+
+  const addCustomAmenity = () => {
     const val = amenityInput.trim();
     if (val && !amenities.includes(val)) {
       setAmenities(prev => [...prev, val]);
@@ -85,7 +96,8 @@ export default function PostListingScreen() {
     if (!user) { Alert.alert('Sign in required'); return; }
     if (!form.title.trim()) { Alert.alert('Title required'); return; }
     if (!form.price) { Alert.alert('Price required'); return; }
-    if (!form.city.trim()) { Alert.alert('City required'); return; }
+    if (!form.city.trim())    { Alert.alert('City required'); return; }
+    if (!form.address.trim()) { Alert.alert('Address required', 'Please enter a street address.'); return; }
 
     setSaving(true);
     const { error } = await supabase.from('properties').insert({
@@ -200,7 +212,7 @@ export default function PostListingScreen() {
 
           {/* Location */}
           <Section title="Location">
-            <Field label="Street Address" value={form.address} onChange={v => set('address', v)} placeholder="Plot 10, MG Road" />
+            <Field label="Street Address *" value={form.address} onChange={v => set('address', v)} placeholder="Plot 10, MG Road" />
             <View style={styles.row}>
               <View style={{ flex: 1 }}>
                 <Field label="City *" value={form.city} onChange={v => set('city', v)} placeholder="Hyderabad" />
@@ -215,30 +227,54 @@ export default function PostListingScreen() {
 
           {/* Amenities */}
           <Section title="Amenities">
-            <View style={styles.amenityRow}>
-              <TextInput
-                style={styles.amenityInput}
-                value={amenityInput}
-                onChangeText={setAmenityInput}
-                placeholder="e.g. Swimming Pool"
-                placeholderTextColor={Colors.textMuted}
-                onSubmitEditing={addAmenity}
-                returnKeyType="done"
-              />
-              <TouchableOpacity style={styles.amenityAddBtn} onPress={addAmenity}>
-                <Text style={styles.amenityAddText}>Add</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={styles.amenityChips}>
-              {amenities.map((a, i) => (
-                <View key={i} style={styles.amenityChip}>
-                  <Text style={styles.amenityChipText}>{a}</Text>
-                  <TouchableOpacity onPress={() => setAmenities(p => p.filter((_, j) => j !== i))}>
-                    <Ionicons name="close" size={13} color={Colors.textMuted} />
+            <View style={styles.amenityGrid}>
+              {AMENITIES.map(a => {
+                const selected = amenities.includes(a);
+                return (
+                  <TouchableOpacity
+                    key={a}
+                    style={[styles.amenityChip, selected && styles.amenityChipSelected]}
+                    onPress={() => toggleAmenity(a)}
+                    activeOpacity={0.75}
+                  >
+                    <View style={[styles.amenityCheckbox, selected && styles.amenityCheckboxSelected]}>
+                      {selected && <Ionicons name="checkmark" size={10} color="#fff" />}
+                    </View>
+                    <Text style={[styles.amenityChipText, selected && styles.amenityChipTextSelected]}>{a}</Text>
                   </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* Custom amenity input */}
+            <View style={styles.customAmenityDivider}>
+              <Text style={styles.customAmenityLabel}>Add a custom amenity</Text>
+              <View style={styles.amenityRow}>
+                <TextInput
+                  style={styles.amenityInput}
+                  value={amenityInput}
+                  onChangeText={setAmenityInput}
+                  placeholder="e.g. Rooftop Terrace"
+                  placeholderTextColor={Colors.textMuted}
+                  onSubmitEditing={addCustomAmenity}
+                  returnKeyType="done"
+                />
+                <TouchableOpacity style={styles.amenityAddBtn} onPress={addCustomAmenity}>
+                  <Text style={styles.amenityAddText}>Add</Text>
+                </TouchableOpacity>
+              </View>
+              {amenities.filter(a => !AMENITIES.includes(a)).length > 0 && (
+                <View style={styles.customChips}>
+                  {amenities.filter(a => !AMENITIES.includes(a)).map((a, i) => (
+                    <View key={i} style={styles.customChip}>
+                      <Text style={styles.amenityChipText}>{a}</Text>
+                      <TouchableOpacity onPress={() => setAmenities(p => p.filter(x => x !== a))}>
+                        <Ionicons name="close" size={13} color={Colors.textMuted} />
+                      </TouchableOpacity>
+                    </View>
+                  ))}
                 </View>
-              ))}
-              {amenities.length === 0 && <Text style={styles.emptyAmenity}>No amenities added yet</Text>}
+              )}
             </View>
           </Section>
 
@@ -311,14 +347,21 @@ const styles = StyleSheet.create({
   coverText: { color: '#fff', fontSize: 9, fontWeight: '700' },
   addPhoto: { width: 90, height: 90, borderRadius: 12, borderWidth: 1.5, borderColor: Colors.primary, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 4 },
   addPhotoText: { fontSize: 10, color: Colors.primary, fontWeight: '600' },
-  amenityRow: { flexDirection: 'row', gap: 8, marginBottom: 10 },
+  amenityGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  amenityChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, borderWidth: 1.5, borderColor: Colors.border, backgroundColor: Colors.background },
+  amenityChipSelected: { borderColor: Colors.primary, backgroundColor: `${Colors.primary}18` },
+  amenityCheckbox: { width: 16, height: 16, borderRadius: 4, borderWidth: 1.5, borderColor: Colors.border, backgroundColor: Colors.background, alignItems: 'center', justifyContent: 'center' },
+  amenityCheckboxSelected: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  amenityChipText: { fontSize: 12, color: Colors.textSecondary, fontWeight: '500' },
+  amenityChipTextSelected: { color: Colors.primary, fontWeight: '600' },
+  customAmenityDivider: { borderTopWidth: 1, borderTopColor: Colors.border, marginTop: 12, paddingTop: 12 },
+  customAmenityLabel: { fontSize: 11, color: Colors.textMuted, marginBottom: 8 },
+  amenityRow: { flexDirection: 'row', gap: 8 },
   amenityInput: { flex: 1, borderWidth: 1.5, borderColor: Colors.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: Colors.textPrimary, backgroundColor: Colors.background },
   amenityAddBtn: { backgroundColor: Colors.primary, borderRadius: 10, paddingHorizontal: 16, justifyContent: 'center' },
   amenityAddText: { color: '#fff', fontWeight: '700', fontSize: 13 },
-  amenityChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  amenityChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.background, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: Colors.border },
-  amenityChipText: { fontSize: 12, color: Colors.textPrimary },
-  emptyAmenity: { fontSize: 12, color: Colors.textMuted },
+  customChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  customChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.background, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: Colors.border },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
   noticeText: { fontSize: 12, color: Colors.textMuted, flex: 1 },
   submitBtn: { backgroundColor: Colors.primary, borderRadius: 14, padding: 16, alignItems: 'center' },

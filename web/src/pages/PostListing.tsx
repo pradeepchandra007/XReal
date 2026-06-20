@@ -1,10 +1,16 @@
-import { useState, useRef } from 'react'
+import React, { useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Upload, X, ArrowLeft, Plus } from 'lucide-react'
+import { Upload, X, ArrowLeft, Check, Plus } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 
 const TYPES = ['apartment', 'house', 'villa', 'land']
+const AMENITIES = [
+  'Swimming Pool', 'Gym / Fitness Center', 'Parking', 'Security / CCTV',
+  'Lift / Elevator', 'Power Backup', 'Water Supply 24/7', 'Garden / Park',
+  "Children's Play Area", 'Club House', 'Wi-Fi', 'Air Conditioning',
+  'Intercom', 'Maintenance Staff', 'Visitor Parking',
+]
 const LISTING_TYPES = [{ label: 'For Sale', value: 'sale' }, { label: 'For Lease', value: 'lease' }]
 const EMPTY = {
   title: '', description: '', type: 'apartment', listing_type: 'sale',
@@ -48,7 +54,10 @@ export default function PostListing() {
     setUploading(false)
   }
 
-  const addAmenity = () => {
+  const toggleAmenity = (a: string) =>
+    setAmenities(prev => prev.includes(a) ? prev.filter(x => x !== a) : [...prev, a])
+
+  const addCustomAmenity = () => {
     const v = amenityInput.trim()
     if (v && !amenities.includes(v)) { setAmenities(a => [...a, v]); setAmenityInput('') }
   }
@@ -57,7 +66,8 @@ export default function PostListing() {
     e.preventDefault(); setError('')
     if (!form.title.trim()) { setError('Title is required'); return }
     if (!form.price)        { setError('Price is required'); return }
-    if (!form.city.trim())  { setError('City is required'); return }
+    if (!form.city.trim())    { setError('City is required'); return }
+    if (!form.address.trim()) { setError('Street address is required'); return }
     setSaving(true)
     const { error } = await supabase.from('properties').insert({
       title: form.title.trim(), description: form.description.trim(),
@@ -76,12 +86,6 @@ export default function PostListing() {
     alert('Listing submitted for review!')
   }
 
-  const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-    <div className="bg-white border border-border rounded-2xl p-6 space-y-4 shadow-sm">
-      <h2 className="text-body font-bold">{title}</h2>
-      {children}
-    </div>
-  )
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-10">
@@ -165,7 +169,7 @@ export default function PostListing() {
 
         {/* Location */}
         <Section title="Location">
-          <Field label="Street Address" value={form.address} onChange={v => set('address', v)} placeholder="Plot 10, MG Road" />
+          <Field label="Street Address *" value={form.address} onChange={v => set('address', v)} placeholder="Plot 10, MG Road" />
           <div className="grid grid-cols-2 gap-4">
             <Field label="City *" value={form.city} onChange={v => set('city', v)} placeholder="Hyderabad" />
             <Field label="State" value={form.state} onChange={v => set('state', v)} placeholder="Telangana" />
@@ -175,25 +179,58 @@ export default function PostListing() {
 
         {/* Amenities */}
         <Section title="Amenities">
-          <div className="flex gap-2">
-            <input value={amenityInput} onChange={e => setAmenityInput(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addAmenity())}
-              placeholder="e.g. Swimming Pool" className="flex-1 h-10 text-sm" />
-            <button type="button" onClick={addAmenity}
-              className="bg-primary hover:bg-primaryDk text-white px-4 rounded-xl font-semibold text-sm flex items-center gap-1 transition-colors">
-              <Plus size={15} /> Add
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {amenities.map((a, i) => (
-              <span key={i} className="flex items-center gap-1.5 bg-surface2 border border-border rounded-full px-3 py-1 text-sm text-secondary">
-                {a}
-                <button type="button" onClick={() => setAmenities(as => as.filter((_, j) => j !== i))}>
-                  <X size={12} className="hover:text-body" />
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {AMENITIES.map(a => {
+              const selected = amenities.includes(a)
+              return (
+                <button
+                  key={a}
+                  type="button"
+                  onClick={() => toggleAmenity(a)}
+                  className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-sm font-medium transition-colors text-left ${
+                    selected
+                      ? 'bg-primary/10 border-primary text-primaryDk'
+                      : 'bg-white border-border text-secondary hover:border-primary/40 hover:text-body'
+                  }`}
+                >
+                  <span className={`w-4 h-4 rounded flex items-center justify-center shrink-0 ${selected ? 'bg-primary' : 'border border-border bg-white'}`}>
+                    {selected && <Check size={11} color="white" strokeWidth={3} />}
+                  </span>
+                  {a}
                 </button>
-              </span>
-            ))}
-            {amenities.length === 0 && <p className="text-muted text-sm">No amenities added yet.</p>}
+              )
+            })}
+          </div>
+
+          {/* Custom amenity input */}
+          <div className="pt-2 border-t border-border mt-2">
+            <p className="text-xs text-muted mb-2">Add a custom amenity</p>
+            <div className="flex gap-2">
+              <input
+                value={amenityInput}
+                onChange={e => setAmenityInput(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addCustomAmenity())}
+                placeholder="e.g. Rooftop Terrace"
+                className="flex-1 h-10 text-sm"
+              />
+              <button type="button" onClick={addCustomAmenity}
+                className="bg-primary hover:bg-primaryDk text-white px-4 rounded-xl font-semibold text-sm flex items-center gap-1 transition-colors">
+                <Plus size={15} /> Add
+              </button>
+            </div>
+            {/* Custom chips (not in predefined list) */}
+            {amenities.filter(a => !AMENITIES.includes(a)).length > 0 && (
+              <div className="flex flex-wrap gap-2 mt-2">
+                {amenities.filter(a => !AMENITIES.includes(a)).map((a, i) => (
+                  <span key={i} className="flex items-center gap-1.5 bg-surface2 border border-border rounded-full px-3 py-1 text-sm text-secondary">
+                    {a}
+                    <button type="button" onClick={() => setAmenities(as => as.filter(x => x !== a))}>
+                      <X size={12} className="hover:text-body" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         </Section>
 
@@ -204,6 +241,15 @@ export default function PostListing() {
           {saving ? 'Submitting…' : 'Submit Listing'}
         </button>
       </form>
+    </div>
+  )
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="bg-white border border-border rounded-2xl p-6 space-y-4 shadow-sm">
+      <h2 className="text-body font-bold">{title}</h2>
+      {children}
     </div>
   )
 }

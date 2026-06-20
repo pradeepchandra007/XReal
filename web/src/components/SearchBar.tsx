@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Search, MapPin, Home } from 'lucide-react'
+import { Search, MapPin, Home, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 
 interface Suggestion {
@@ -12,11 +12,15 @@ interface Suggestion {
 
 interface Props {
   large?: boolean
+  /** When provided, selecting a suggestion calls this instead of navigating */
+  onSearch?: (q: string) => void
+  /** Controlled value — when using onSearch mode */
+  value?: string
 }
 
-export default function SearchBar({ large }: Props) {
+export default function SearchBar({ large, onSearch, value: controlledValue }: Props) {
   const navigate = useNavigate()
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(controlledValue ?? '')
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
@@ -48,15 +52,15 @@ export default function SearchBar({ large }: Props) {
       // Fetch matching properties (residential types only)
       const { data } = await supabase
         .from('properties')
-        .select('id, title, city, state, type')
-        .or(`title.ilike.%${q}%,city.ilike.%${q}%,state.ilike.%${q}%`)
+        .select('id, title, city, state, address, type')
+        .or(`title.ilike.%${q}%,city.ilike.%${q}%,state.ilike.%${q}%,address.ilike.%${q}%`)
         .eq('status', 'active')
         .in('type', ['apartment', 'house', 'villa', 'land'])
-        .limit(8)
+        .limit(10)
 
       if (!data) return
 
-      // Deduplicate cities
+      // Deduplicate cities/areas
       const citySet = new Set<string>()
       const citySuggestions: Suggestion[] = []
       const propertySuggestions: Suggestion[] = []
@@ -66,8 +70,16 @@ export default function SearchBar({ large }: Props) {
           citySet.add(p.city)
           citySuggestions.push({ type: 'city', label: p.city, sub: p.state })
         }
-        if (p.title?.toLowerCase().includes(q)) {
-          propertySuggestions.push({ type: 'property', label: p.title, sub: `${p.city} · ${p.type}`, id: p.id })
+        // Match address area (e.g. "Madhapur") — show as a location suggestion
+        if (p.address?.toLowerCase().includes(q)) {
+          const area = p.address.split(',')[0].trim() // take first part of address
+          if (!citySet.has(area)) {
+            citySet.add(area)
+            citySuggestions.push({ type: 'city', label: area, sub: p.city })
+          }
+        }
+        if (p.title?.toLowerCase().includes(q) || p.address?.toLowerCase().includes(q)) {
+          propertySuggestions.push({ type: 'property', label: p.title, sub: `${p.address ? p.address + ' · ' : ''}${p.city} · ${p.type}`, id: p.id })
         }
       }
 
@@ -78,14 +90,29 @@ export default function SearchBar({ large }: Props) {
     }, 220)
   }, [query])
 
+  // Sync internal state when controlled value changes externally (e.g. cleared from parent)
+  useEffect(() => {
+    if (controlledValue !== undefined) setQuery(controlledValue)
+  }, [controlledValue])
+
   const pick = (s: Suggestion) => {
     setOpen(false)
-    if (s.type === 'property' && s.id) {
-      navigate(`/property/${s.id}`)
+    if (onSearch) {
+      if (s.type === 'property' && s.id) {
+        navigate(`/property/${s.id}`)
+      } else {
+        onSearch(s.label)
+        setQuery('')      // clear input so user can type another location
+        setSuggestions([])
+      }
     } else {
-      navigate(`/listings?q=${encodeURIComponent(s.label)}`)
+      if (s.type === 'property' && s.id) {
+        navigate(`/property/${s.id}`)
+      } else {
+        navigate(`/listings?q=${encodeURIComponent(s.label)}`)
+      }
+      setQuery('')
     }
-    setQuery('')
   }
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -94,8 +121,13 @@ export default function SearchBar({ large }: Props) {
     if (active >= 0 && suggestions[active]) {
       pick(suggestions[active])
     } else if (query.trim()) {
-      navigate(`/listings?q=${encodeURIComponent(query)}`)
-      setQuery('')
+      if (onSearch) {
+        onSearch(query)
+        setQuery('')
+      } else {
+        navigate(`/listings?q=${encodeURIComponent(query)}`)
+        setQuery('')
+      }
     }
   }
 
@@ -117,9 +149,18 @@ export default function SearchBar({ large }: Props) {
             onKeyDown={handleKey}
             onFocus={() => suggestions.length > 0 && setOpen(true)}
             placeholder="Search by city, area or property name..."
-            className={`pl-11 ${large ? 'h-12 text-base' : 'h-10 text-sm'}`}
+            className={`pl-11 ${query ? 'pr-8' : ''} ${large ? 'h-12 text-base' : 'h-10 text-sm'}`}
             autoComplete="off"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => { setQuery(''); setSuggestions([]); setOpen(false) }}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-body"
+            >
+              <X size={15} />
+            </button>
+          )}
         </div>
         <button
           type="submit"

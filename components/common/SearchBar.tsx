@@ -10,7 +10,7 @@ import { fetchSuggestions } from '@/lib/api';
 interface SearchBarProps {
   value: string;
   onChangeText: (text: string) => void;
-  onSubmit?: () => void;
+  onSubmit?: (text?: string) => void;
   onFilterPress?: () => void;
   placeholder?: string;
 }
@@ -36,7 +36,7 @@ export function SearchBar({ value, onChangeText, onSubmit, onFilterPress, placeh
     onChangeText(suggestion);
     setSuggestions([]);
     Keyboard.dismiss();
-    onSubmit?.();
+    onSubmit?.(suggestion);
   };
 
   const handleClear = () => {

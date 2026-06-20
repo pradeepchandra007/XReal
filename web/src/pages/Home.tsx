@@ -41,7 +41,7 @@ export default function Home() {
 
         <div className="max-w-3xl mx-auto text-center relative">
           <span className="inline-block bg-primary/10 text-primaryDk text-xs font-bold px-3 py-1 rounded-full mb-6 uppercase tracking-widest">
-            India's Real Estate Platform
+            Hyderabad's Real Estate Platform
           </span>
           <h1 className="text-4xl md:text-6xl font-black text-body leading-tight mb-6">
             Find Your Dream<br />
