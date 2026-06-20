@@ -2,22 +2,26 @@ import { Outlet, NavLink, useLocation } from 'react-router-dom'
 import { LayoutDashboard, Building2, UserCheck, Users, MessageSquare, LogOut, ChevronRight } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useEffect, useState } from 'react'
+import { useAuth } from '../context/AuthContext'
 
 const NAV = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/properties', label: 'Properties', icon: Building2 },
-  { to: '/agents', label: 'Agents', icon: UserCheck },
-  { to: '/users', label: 'Users', icon: Users },
-  { to: '/inquiries', label: 'Inquiries', icon: MessageSquare },
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, adminOnly: false },
+  { to: '/properties', label: 'Properties', icon: Building2, adminOnly: false },
+  { to: '/agents', label: 'Agents', icon: UserCheck, adminOnly: true },
+  { to: '/users', label: 'Users', icon: Users, adminOnly: false },
+  { to: '/inquiries', label: 'Inquiries', icon: MessageSquare, adminOnly: false },
 ]
 
 export default function Layout() {
   const location = useLocation()
   const [user, setUser] = useState<any>(null)
+  const { role } = useAuth()
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setUser(data.user))
   }, [])
+
+  const visibleNav = NAV.filter(n => !n.adminOnly || role === 'admin')
 
   const current = NAV.find(n => location.pathname.startsWith(n.to))
 
@@ -43,7 +47,7 @@ export default function Layout() {
         {/* Nav */}
         <nav className="flex-1 px-3 py-3 space-y-0.5 overflow-y-auto">
           <p className="text-gray-400 text-[10px] font-semibold uppercase tracking-widest px-2 mb-2 mt-1">Platform</p>
-          {NAV.map(({ to, label, icon: Icon }) => (
+          {visibleNav.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
@@ -73,7 +77,7 @@ export default function Layout() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-gray-700 text-xs font-medium truncate">{user?.email ?? 'Admin'}</p>
-              <p className="text-gray-400 text-[10px]">Administrator</p>
+              <p className="text-gray-400 text-[10px] capitalize">{role === 'employee' ? 'Employee' : 'Administrator'}</p>
             </div>
           </div>
           <button

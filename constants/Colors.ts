@@ -24,11 +24,10 @@ export const Colors = {
   borderLight: '#ECEEF6',
 
   // Property type badges
-  office: '#3ECF8E',
-  retail: '#E84393',
-  industrial: '#F0B429',
+  apartment: '#3ECF8E',
+  house: '#E84393',
+  villa: '#F0B429',
   land: '#3D9CF5',
-  mixed: '#8B7FF5',
 
   success: '#3ECF8E',
   error: '#FF4D6A',

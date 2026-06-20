@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { Search, MessageSquare, ChevronDown, ChevronUp, Phone, Check } from 'lucide-react'
+import { Search, MessageSquare, ChevronDown, ChevronUp, Phone, Check, Copy, UserPlus } from 'lucide-react'
 
 const STATUS_OPTIONS = ['pending', 'replied', 'closed']
 
@@ -11,6 +11,8 @@ export default function Inquiries() {
   const [loading, setLoading] = useState(true)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [updating, setUpdating] = useState<string | null>(null)
+  const [callerInputs, setCallerInputs] = useState<Record<string, string>>({})
+  const [savingCaller, setSavingCaller] = useState<string | null>(null)
 
   async function load() {
     setLoading(true)
@@ -25,6 +27,16 @@ export default function Inquiries() {
   }
 
   useEffect(() => { load() }, [filter])
+
+  async function saveCallerPhone(id: string) {
+    const phone = callerInputs[id]?.trim()
+    if (!phone) return
+    setSavingCaller(id)
+    const { error } = await supabase.from('inquiries').update({ caller_phone: phone }).eq('id', id)
+    if (error) { alert(`Failed to save: ${error.message}`); setSavingCaller(null); return }
+    setSavingCaller(null)
+    load()
+  }
 
   async function updateStatus(id: string, status: string) {
     setUpdating(id)
@@ -84,16 +96,23 @@ export default function Inquiries() {
               onClick={() => setExpanded(expanded === inq.id ? null : inq.id)}
             >
               <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
-                  <MessageSquare size={16} className="text-primary" />
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${inq.type === 'call' ? 'bg-green-50' : 'bg-primary/10'}`}>
+                  {inq.type === 'call'
+                    ? <Phone size={16} className="text-green-600" />
+                    : <MessageSquare size={16} className="text-primary" />}
                 </div>
                 <div>
-                  <p className="font-semibold text-gray-900 text-sm">
-                    {inq.property?.title ?? inq.property_id ?? 'Unknown property'}
-                  </p>
+                  <div className="flex items-center gap-2">
+                    <p className="font-semibold text-gray-900 text-sm">
+                      {inq.property?.title ?? inq.property_id ?? 'Unknown property'}
+                    </p>
+                    {inq.type === 'call' && (
+                      <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-green-100 text-green-700">Call</span>
+                    )}
+                  </div>
                   <p className="text-xs text-gray-400 mt-0.5">
                     {inq.property?.city} · {inq.phone ?? 'No phone'} {inq.agent?.name ? `· ${inq.agent.name}` : ''} ·{' '}
-                    {new Date(inq.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    {new Date(inq.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                   </p>
                 </div>
               </div>
@@ -113,8 +132,8 @@ export default function Inquiries() {
                   <div>
                     <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Message</p>
                     <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-line">{inq.message ?? '—'}</p>
-                    {inq.inquiry_type && (
-                      <p className="mt-2 text-xs text-gray-400">Type: <span className="capitalize font-medium text-gray-600">{inq.inquiry_type}</span></p>
+                    {inq.type && (
+                      <p className="mt-2 text-xs text-gray-400">Type: <span className="capitalize font-medium text-gray-600">{inq.type}</span></p>
                     )}
                     {inq.preferred_contact && (
                       <p className="text-xs text-gray-400">Preferred contact: <span className="capitalize font-medium text-gray-600">{inq.preferred_contact}</span></p>
@@ -122,11 +141,54 @@ export default function Inquiries() {
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Contact</p>
+                    {inq.type === 'call' && (
+                      <div className="mb-3">
+                        <p className="text-xs text-gray-400 mb-1">Caller's number</p>
+                        {inq.caller_phone ? (
+                          <div className="flex items-center gap-2">
+                            <Phone size={13} className="text-green-500" />
+                            <span className="text-sm font-medium text-gray-800">{inq.caller_phone}</span>
+                            <CopyButton text={inq.caller_phone} />
+                            <a
+                              href={`data:text/vcard;charset=utf-8,BEGIN:VCARD%0AVERSION:3.0%0ATEL:${encodeURIComponent(inq.caller_phone)}%0AEND:VCARD`}
+                              download={`${inq.caller_phone}.vcf`}
+                              title="Save to contacts"
+                              className="w-6 h-6 flex items-center justify-center rounded hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition-colors"
+                            >
+                              <UserPlus size={13} />
+                            </a>
+                            <button
+                              onClick={() => setCallerInputs(p => ({ ...p, [inq.id]: inq.caller_phone }))}
+                              className="text-xs text-gray-400 hover:text-gray-600 underline"
+                            >edit</button>
+                          </div>
+                        ) : null}
+                        {(!inq.caller_phone || callerInputs[inq.id] !== undefined) && (
+                          <div className="flex items-center gap-2 mt-1">
+                            <input
+                              type="tel"
+                              placeholder="Enter caller's number"
+                              value={callerInputs[inq.id] ?? ''}
+                              onChange={e => setCallerInputs(p => ({ ...p, [inq.id]: e.target.value }))}
+                              className="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/30"
+                            />
+                            <button
+                              onClick={() => saveCallerPhone(inq.id)}
+                              disabled={savingCaller === inq.id}
+                              className="px-3 py-1.5 text-xs font-semibold bg-[#3ECF8E] text-white rounded-lg hover:bg-[#35b87d] disabled:opacity-50 transition-colors"
+                            >
+                              {savingCaller === inq.id ? 'Saving…' : 'Save'}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
                     <div className="space-y-1.5 text-sm">
                       {inq.phone && (
-                        <div className="flex items-center gap-2 text-gray-500">
-                          <Phone size={13} />
-                          <a href={`tel:${inq.phone}`} className="hover:text-primary transition-colors">{inq.phone}</a>
+                        <div className="flex items-center gap-2">
+                          <Phone size={13} className="text-gray-400" />
+                          <a href={`tel:${inq.phone}`} className="text-gray-700 hover:text-primary transition-colors text-sm font-medium">{inq.phone}</a>
+                          <CopyButton text={inq.phone} />
                         </div>
                       )}
                       {inq.agent?.name && (
@@ -144,6 +206,19 @@ export default function Inquiries() {
         ))}
       </div>
     </div>
+  )
+}
+
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <button
+      title="Copy number"
+      onClick={() => { navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500) }}
+      className="w-6 h-6 flex items-center justify-center rounded hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition-colors"
+    >
+      {copied ? <Check size={13} className="text-green-500" /> : <Copy size={13} />}
+    </button>
   )
 }
 

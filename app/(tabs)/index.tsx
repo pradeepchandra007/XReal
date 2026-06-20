@@ -14,11 +14,10 @@ import { usePropertyStore } from '@/store/propertyStore';
 import { useAuthStore } from '@/store/authStore';
 
 const TYPES = [
-  { label: 'Office',     icon: 'business-outline',    value: 'office',     color: Colors.office },
-  { label: 'Retail',     icon: 'storefront-outline',  value: 'retail',     color: Colors.retail },
-  { label: 'Industrial', icon: 'construct-outline',   value: 'industrial', color: Colors.industrial },
-  { label: 'Land',       icon: 'leaf-outline',        value: 'land',       color: Colors.land },
-  { label: 'Mixed',      icon: 'layers-outline',      value: 'mixed',      color: Colors.mixed },
+  { label: 'Apartments',      icon: 'business-outline',       value: 'apartment', color: Colors.apartment },
+  { label: 'Individual House', icon: 'home-outline',           value: 'house',     color: Colors.house },
+  { label: 'Villas',          icon: 'umbrella-outline',        value: 'villa',     color: Colors.villa },
+  { label: 'Land',            icon: 'leaf-outline',            value: 'land',      color: Colors.land },
 ];
 
 export default function HomeScreen() {
@@ -92,7 +91,7 @@ export default function HomeScreen() {
         <View style={styles.heroBanner}>
           <View style={styles.heroContent}>
             <Text style={styles.heroTag}>✦  PREMIUM LISTINGS</Text>
-            <Text style={styles.heroTitle}>Find Your Ideal{'\n'}Commercial Space</Text>
+            <Text style={styles.heroTitle}>Find Your Dream{'\n'}Apartment & Home</Text>
             <TouchableOpacity
               style={styles.heroBtn}
               onPress={() => router.push('/(tabs)/listings')}

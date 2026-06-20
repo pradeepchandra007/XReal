@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { supabase } from './lib/supabase'
+import { AuthProvider, useAuth } from './context/AuthContext'
 import Layout from './components/Layout'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
@@ -9,17 +8,10 @@ import Agents from './pages/Agents'
 import Users from './pages/Users'
 import Inquiries from './pages/Inquiries'
 
-export default function App() {
-  const [session, setSession] = useState<any>(undefined) // undefined = loading
+function AppRoutes() {
+  const { session, role, loading } = useAuth()
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
-    return () => subscription.unsubscribe()
-  }, [])
-
-  // Still checking auth
-  if (session === undefined) {
+  if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="w-8 h-8 border-2 border-[#1A2B4A] border-t-transparent rounded-full animate-spin" />
@@ -28,19 +20,31 @@ export default function App() {
   }
 
   return (
+    <Routes>
+      <Route path="/login" element={session ? <Navigate to="/dashboard" replace /> : <Login />} />
+      <Route path="/" element={session ? <Layout /> : <Navigate to="/login" replace />}>
+        <Route index element={<Navigate to="/dashboard" replace />} />
+        <Route path="dashboard" element={<Dashboard />} />
+        <Route path="properties" element={<Properties />} />
+        <Route path="agents" element={
+          role === 'employee'
+            ? <Navigate to="/dashboard" replace />
+            : <Agents />
+        } />
+        <Route path="users" element={<Users />} />
+        <Route path="inquiries" element={<Inquiries />} />
+      </Route>
+      <Route path="*" element={<Navigate to={session ? '/dashboard' : '/login'} replace />} />
+    </Routes>
+  )
+}
+
+export default function App() {
+  return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={session ? <Navigate to="/dashboard" replace /> : <Login />} />
-        <Route path="/" element={session ? <Layout /> : <Navigate to="/login" replace />}>
-          <Route index element={<Navigate to="/dashboard" replace />} />
-          <Route path="dashboard" element={<Dashboard />} />
-          <Route path="properties" element={<Properties />} />
-          <Route path="agents" element={<Agents />} />
-          <Route path="users" element={<Users />} />
-          <Route path="inquiries" element={<Inquiries />} />
-        </Route>
-        <Route path="*" element={<Navigate to={session ? '/dashboard' : '/login'} replace />} />
-      </Routes>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
     </BrowserRouter>
   )
 }

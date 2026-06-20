@@ -171,7 +171,7 @@ export default function Dashboard() {
                 {inq.propertyTitle && <p className="text-xs text-gray-400 truncate mb-1">{inq.propertyTitle}</p>}
                 <p className="text-xs text-gray-500 line-clamp-2 leading-relaxed">{inq.message}</p>
                 <p className="text-[10px] text-gray-300 mt-1.5 font-mono">
-                  {new Date(inq.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  {new Date(inq.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                 </p>
               </div>
             ))}
@@ -298,9 +298,8 @@ function DRow({ icon, label, value }: { icon: React.ReactNode; label: string; va
 
 function TypeBadge({ type }: { type: string }) {
   const map: Record<string, string> = {
-    office: 'bg-blue-50 text-blue-700', retail: 'bg-purple-50 text-purple-700',
-    industrial: 'bg-orange-50 text-orange-700', land: 'bg-green-50 text-green-700',
-    mixed: 'bg-teal-50 text-teal-700',
+    apartment: 'bg-blue-50 text-blue-700', house: 'bg-purple-50 text-purple-700',
+    villa: 'bg-orange-50 text-orange-700', land: 'bg-green-50 text-green-700',
   }
   return <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize ${map[type] ?? 'bg-gray-100 text-gray-600'}`}>{type}</span>
 }

@@ -1,4 +1,4 @@
-export type PropertyType = 'office' | 'retail' | 'industrial' | 'land' | 'mixed';
+export type PropertyType = 'apartment' | 'house' | 'villa' | 'land';
 export type ListingType = 'sale' | 'lease';
 export type PropertyStatus = 'active' | 'pending' | 'sold' | 'leased';
 
@@ -59,6 +59,7 @@ export interface Inquiry {
   agentId: string;
   message: string;
   phone?: string;
+  type: 'message' | 'call';
   status: 'pending' | 'replied' | 'closed';
   createdAt: string;
 }

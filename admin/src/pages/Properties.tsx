@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState, KeyboardEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { Plus, Pencil, Trash2, Search, X, Upload, ImagePlus, ChevronDown, Check, MapPin, Building2, DollarSign, Calendar, Car, Tag, Star } from 'lucide-react'
 
 const EMPTY = {
-  title: '', description: '', type: 'office', listing_type: 'lease',
+  title: '', description: '', type: 'apartment', listing_type: 'lease',
   status: 'active', featured: false, price: '', price_unit: 'month',
   size: '', address: '', city: '', state: '', zip: '',
   latitude: '', longitude: '', parking_spaces: '', year_built: '',
@@ -21,6 +21,7 @@ export default function Properties() {
   const [uploading, setUploading] = useState(false)
   const [detail, setDetail] = useState<any>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [amenityInput, setAmenityInput] = useState('')
 
   async function load() {
     setLoading(true)
@@ -354,7 +355,7 @@ export default function Properties() {
                 <Field label="Title" value={form.title} onChange={v => setForm((f:any)=>({...f,title:v}))} />
                 <Field label="Description" value={form.description} onChange={v => setForm((f:any)=>({...f,description:v}))} />
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Property type" value={form.type} onChange={v => setForm((f:any)=>({...f,type:v}))} options={['office','retail','industrial','land','mixed'].map(v=>({value:v,label:v.charAt(0).toUpperCase()+v.slice(1)}))} />
+                  <Field label="Property type" value={form.type} onChange={v => setForm((f:any)=>({...f,type:v}))} options={[{value:'apartment',label:'Apartment'},{value:'house',label:'Individual House'},{value:'villa',label:'Villa'},{value:'land',label:'Land'}]} />
                   <Field label="Listing type" value={form.listing_type} onChange={v => setForm((f:any)=>({...f,listing_type:v}))} options={[{value:'sale',label:'For Sale'},{value:'lease',label:'For Lease'}]} />
                   <Field label="Status" value={form.status} onChange={v => setForm((f:any)=>({...f,status:v}))} options={['active','pending','sold','leased'].map(v=>({value:v,label:v.charAt(0).toUpperCase()+v.slice(1)}))} />
                   <Field label="Assigned agent" value={form.agent_id} onChange={v => setForm((f:any)=>({...f,agent_id:v}))} options={agents.map(a=>({value:a.id,label:a.name}))} />
@@ -392,6 +393,61 @@ export default function Properties() {
                   <Field label="Latitude" value={form.latitude} onChange={v => setForm((f:any)=>({...f,latitude:v}))} type="number" />
                   <Field label="Longitude" value={form.longitude} onChange={v => setForm((f:any)=>({...f,longitude:v}))} type="number" />
                 </div>
+              </Section>
+
+              {/* Amenities */}
+              <Section title="Amenities" description="Add features like parking, gym, pool, etc.">
+                <div className="flex gap-2 mb-3">
+                  <input
+                    type="text"
+                    placeholder="e.g. Swimming Pool"
+                    value={amenityInput}
+                    onChange={e => setAmenityInput(e.target.value)}
+                    onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        const val = amenityInput.trim()
+                        if (val && !(form.features ?? []).includes(val)) {
+                          setForm((f: any) => ({ ...f, features: [...(f.features ?? []), val] }))
+                          setAmenityInput('')
+                        }
+                      }
+                    }}
+                    className="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const val = amenityInput.trim()
+                      if (val && !(form.features ?? []).includes(val)) {
+                        setForm((f: any) => ({ ...f, features: [...(f.features ?? []), val] }))
+                        setAmenityInput('')
+                      }
+                    }}
+                    className="px-3 py-2 text-sm font-medium bg-[#3ECF8E] text-white rounded-lg hover:bg-[#2db97d] transition-colors"
+                  >
+                    Add
+                  </button>
+                </div>
+                {(form.features ?? []).length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {(form.features as string[]).map((f: string, i: number) => (
+                      <span key={i} className="flex items-center gap-1.5 bg-gray-100 text-gray-700 text-xs font-medium px-2.5 py-1.5 rounded-full">
+                        {f}
+                        <button
+                          type="button"
+                          onClick={() => setForm((fm: any) => ({ ...fm, features: fm.features.filter((_: string, j: number) => j !== i) }))}
+                          className="text-gray-400 hover:text-red-500 transition-colors"
+                        >
+                          <X size={11} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {(form.features ?? []).length === 0 && (
+                  <p className="text-xs text-gray-400">No amenities added yet. Type and press Enter or click Add.</p>
+                )}
               </Section>
 
               {/* Details */}
@@ -516,9 +572,8 @@ function DetailRow({ icon, label, value }: { icon: React.ReactNode; label: strin
 
 function TypeBadge({ type }: { type: string }) {
   const map: Record<string, string> = {
-    office: 'bg-blue-50 text-blue-700', retail: 'bg-purple-50 text-purple-700',
-    industrial: 'bg-orange-50 text-orange-700', land: 'bg-green-50 text-green-700',
-    mixed: 'bg-teal-50 text-teal-700',
+    apartment: 'bg-blue-50 text-blue-700', house: 'bg-purple-50 text-purple-700',
+    villa: 'bg-orange-50 text-orange-700', land: 'bg-green-50 text-green-700',
   }
   return <span className={`px-2 py-1 rounded-full text-xs font-semibold capitalize ${map[type] ?? 'bg-gray-100 text-gray-600'}`}>{type}</span>
 }

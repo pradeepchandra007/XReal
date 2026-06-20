@@ -5,27 +5,26 @@ import { Button } from '@/components/common/Button';
 import type { SearchFilters, PropertyType, ListingType } from '@/types';
 
 const PROPERTY_TYPES: { label: string; value: PropertyType }[] = [
-  { label: 'Office', value: 'office' },
-  { label: 'Retail', value: 'retail' },
-  { label: 'Industrial', value: 'industrial' },
+  { label: 'Apartment', value: 'apartment' },
+  { label: 'Individual House', value: 'house' },
+  { label: 'Villa', value: 'villa' },
   { label: 'Land', value: 'land' },
-  { label: 'Mixed Use', value: 'mixed' },
 ];
 
 const PRICE_RANGES = [
-  { label: 'Under $500K', min: 0, max: 500000 },
-  { label: '$500K–$1M', min: 500000, max: 1000000 },
-  { label: '$1M–$5M', min: 1000000, max: 5000000 },
-  { label: '$5M–$20M', min: 5000000, max: 20000000 },
-  { label: '$20M+', min: 20000000, max: undefined },
+  { label: 'Under ₹25L', min: 0, max: 2500000 },
+  { label: '₹25L–₹50L', min: 2500000, max: 5000000 },
+  { label: '₹50L–₹1Cr', min: 5000000, max: 10000000 },
+  { label: '₹1Cr–₹3Cr', min: 10000000, max: 30000000 },
+  { label: '₹3Cr+', min: 30000000, max: undefined },
 ];
 
 const SIZE_RANGES = [
-  { label: 'Under 2K SF', min: 0, max: 2000 },
-  { label: '2K–10K SF', min: 2000, max: 10000 },
-  { label: '10K–50K SF', min: 10000, max: 50000 },
-  { label: '50K–200K SF', min: 50000, max: 200000 },
-  { label: '200K+ SF', min: 200000, max: undefined },
+  { label: 'Under 500 sq ft', min: 0, max: 500 },
+  { label: '500–1000 sq ft', min: 500, max: 1000 },
+  { label: '1000–2000 sq ft', min: 1000, max: 2000 },
+  { label: '2000–5000 sq ft', min: 2000, max: 5000 },
+  { label: '5000+ sq ft', min: 5000, max: undefined },
 ];
 
 interface FilterSheetProps {

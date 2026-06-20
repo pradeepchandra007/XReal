@@ -72,8 +72,8 @@ export default function MyInquiriesScreen() {
               onPress={() => router.push(`/property/${item.property_id}`)}
             >
               <View style={styles.cardTop}>
-                <View style={styles.iconWrap}>
-                  <Ionicons name="mail-outline" size={18} color={Colors.primary} />
+                <View style={[styles.iconWrap, item.type === 'call' && styles.iconWrapCall]}>
+                  <Ionicons name={item.type === 'call' ? 'call-outline' : 'mail-outline'} size={18} color={item.type === 'call' ? Colors.success : Colors.primary} />
                 </View>
                 <View style={styles.cardInfo}>
                   <Text style={styles.propertyTitle} numberOfLines={1}>
@@ -129,6 +129,7 @@ const styles = StyleSheet.create({
     width: 40, height: 40, borderRadius: 12,
     backgroundColor: Colors.primaryDim, alignItems: 'center', justifyContent: 'center',
   },
+  iconWrapCall: { backgroundColor: 'rgba(62,207,142,0.12)' },
   cardInfo: { flex: 1 },
   propertyTitle: { fontSize: 14, fontWeight: '600', color: Colors.textPrimary },
   propertyCity: { fontSize: 12, color: Colors.textMuted, marginTop: 1 },

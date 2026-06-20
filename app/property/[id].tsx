@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
-  Dimensions, Alert, TextInput, Modal, KeyboardAvoidingView, Platform, Share,
+  Dimensions, Alert, TextInput, Modal, KeyboardAvoidingView, Platform, Share, Linking,
+  FlatList, StatusBar, SafeAreaView,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, router, Stack } from 'expo-router';
@@ -16,12 +17,42 @@ import type { Property } from '@/types';
 
 const { width } = Dimensions.get('window');
 
+function getAmenityIcon(name: string): any {
+  const n = name.toLowerCase();
+  if (n.includes('pool') || n.includes('swim'))          return 'water-outline';
+  if (n.includes('gym') || n.includes('fitness'))        return 'barbell-outline';
+  if (n.includes('park'))                                return 'car-outline';
+  if (n.includes('wifi') || n.includes('internet') || n.includes('fiber')) return 'wifi-outline';
+  if (n.includes('power') || n.includes('backup') || n.includes('generator')) return 'flash-outline';
+  if (n.includes('security') || n.includes('cctv') || n.includes('guard'))   return 'shield-checkmark-outline';
+  if (n.includes('lift') || n.includes('elevator'))      return 'arrow-up-outline';
+  if (n.includes('garden') || n.includes('park') || n.includes('lawn'))      return 'leaf-outline';
+  if (n.includes('club') || n.includes('lounge'))        return 'people-outline';
+  if (n.includes('cafe') || n.includes('cafeteria') || n.includes('food'))   return 'cafe-outline';
+  if (n.includes('air') || n.includes('ac') || n.includes('hvac'))           return 'snow-outline';
+  if (n.includes('water') || n.includes('supply'))       return 'water-outline';
+  if (n.includes('solar') || n.includes('green'))        return 'sunny-outline';
+  if (n.includes('balcon') || n.includes('terrace'))     return 'partly-sunny-outline';
+  if (n.includes('pet'))                                 return 'paw-outline';
+  if (n.includes('play') || n.includes('kids'))          return 'game-controller-outline';
+  if (n.includes('store') || n.includes('storage'))      return 'cube-outline';
+  if (n.includes('gas'))                                 return 'flame-outline';
+  if (n.includes('cctv') || n.includes('camera'))        return 'videocam-outline';
+  if (n.includes('concierge') || n.includes('reception')) return 'person-outline';
+  if (n.includes('wheelchair') || n.includes('access'))  return 'accessibility-outline';
+  if (n.includes('ev') || n.includes('charging'))        return 'battery-charging-outline';
+  return 'checkmark-circle-outline';
+}
+
 export default function PropertyDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [property, setProperty] = useState<Property | null>(null);
   const [loading, setLoading] = useState(true);
   const [imgIndex, setImgIndex] = useState(0);
   const [showInquiry, setShowInquiry] = useState(false);
+  const [viewerIndex, setViewerIndex] = useState(0);
+  const [showViewer, setShowViewer] = useState(false);
+  const viewerRef = useRef<FlatList>(null);
   const [message, setMessage] = useState('');
   const [phone, setPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -54,6 +85,26 @@ export default function PropertyDetailScreen() {
       },
       { dialogTitle: 'Share property' },
     );
+  };
+
+  const handleCallAgent = async () => {
+    console.log('handleCallAgent fired, agent:', property?.agent?.phone, 'user:', user?.id);
+    if (!property?.agent?.phone) { Alert.alert('No phone number', 'Agent phone not available.'); return; }
+    // Log first, then dial
+    try {
+      await submitInquiry({
+        propertyId: property.id,
+        userId: user?.id ?? null,
+        agentId: property.agentId,
+        message: 'Called agent directly.',
+        phone: property.agent.phone,
+        type: 'call',
+      });
+      console.log('Call inquiry inserted OK');
+    } catch (e) {
+      console.error('Call inquiry log failed:', JSON.stringify(e));
+    }
+    Linking.openURL(`tel:${property.agent.phone}`);
   };
 
   const handleSubmitInquiry = async () => {
@@ -122,7 +173,9 @@ export default function PropertyDetailScreen() {
             }
           >
             {property.images.map((uri, i) => (
-              <Image key={i} source={{ uri }} style={styles.carouselImg} contentFit="cover" />
+              <TouchableOpacity key={i} activeOpacity={0.95} onPress={() => { setViewerIndex(i); setShowViewer(true); }}>
+                <Image source={{ uri }} style={styles.carouselImg} contentFit="cover" />
+              </TouchableOpacity>
             ))}
           </ScrollView>
           {/* Dots */}
@@ -176,7 +229,7 @@ export default function PropertyDetailScreen() {
               <View style={styles.featuresWrap}>
                 {property.features.map((f, i) => (
                   <View key={i} style={styles.featureChip}>
-                    <Ionicons name="checkmark-circle" size={14} color={Colors.success} />
+                    <Ionicons name={getAmenityIcon(f)} size={15} color={Colors.primary} />
                     <Text style={styles.featureText}>{f}</Text>
                   </View>
                 ))}
@@ -210,6 +263,10 @@ export default function PropertyDetailScreen() {
 
       {/* CTA */}
       <View style={styles.cta}>
+        <TouchableOpacity style={styles.callBtn} onPress={handleCallAgent}>
+          <Ionicons name="call" size={20} color={Colors.primary} />
+          <Text style={styles.callBtnText}>Call</Text>
+        </TouchableOpacity>
         <Button
           title="Contact Agent"
           onPress={() => setShowInquiry(true)}
@@ -217,6 +274,56 @@ export default function PropertyDetailScreen() {
           size="lg"
         />
       </View>
+
+      {/* Image Viewer */}
+      <Modal visible={showViewer} animationType="fade" statusBarTranslucent>
+        <View style={styles.viewerBg}>
+          <StatusBar hidden />
+          <FlatList
+            ref={viewerRef}
+            data={property?.images ?? []}
+            keyExtractor={(_, i) => String(i)}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            initialScrollIndex={viewerIndex}
+            getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+            onMomentumScrollEnd={e => setViewerIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
+            renderItem={({ item }) => (
+              <View style={{ width, justifyContent: 'center', alignItems: 'center' }}>
+                <Image source={{ uri: item }} style={styles.viewerImg} contentFit="contain" />
+              </View>
+            )}
+          />
+          {/* Close */}
+          <TouchableOpacity style={styles.viewerClose} onPress={() => setShowViewer(false)}>
+            <Ionicons name="close" size={22} color="#fff" />
+          </TouchableOpacity>
+          {/* Counter */}
+          <View style={styles.viewerCounter}>
+            <Text style={styles.viewerCounterText}>{viewerIndex + 1} / {property?.images.length}</Text>
+          </View>
+          {/* Thumbnail strip */}
+          {(property?.images.length ?? 0) > 1 && (
+            <View style={styles.thumbStrip}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbRow}>
+                {property!.images.map((uri, i) => (
+                  <TouchableOpacity key={i} onPress={() => {
+                    setViewerIndex(i);
+                    viewerRef.current?.scrollToIndex({ index: i, animated: true });
+                  }}>
+                    <Image
+                      source={{ uri }}
+                      style={[styles.thumb, i === viewerIndex && styles.thumbActive]}
+                      contentFit="cover"
+                    />
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
+          )}
+        </View>
+      </Modal>
 
       {/* Inquiry Modal */}
       <Modal visible={showInquiry} animationType="slide" presentationStyle="pageSheet">
@@ -315,7 +422,7 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 16, fontWeight: '700', color: Colors.textPrimary, marginBottom: 12 },
   description: { fontSize: 14, color: Colors.textSecondary, lineHeight: 22 },
   featuresWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  featureChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.surface, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: Colors.border },
+  featureChip: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: Colors.surface, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: Colors.border },
   featureText: { fontSize: 13, color: Colors.textPrimary, fontWeight: '500' },
   agentCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.surface, borderRadius: 16, padding: 16, gap: 14, ...Shadows.sm },
   agentAvatar: { width: 56, height: 56, borderRadius: 28 },
@@ -325,8 +432,10 @@ const styles = StyleSheet.create({
   agentName: { fontSize: 16, fontWeight: '700', color: Colors.textPrimary },
   agentCompany: { fontSize: 13, color: Colors.textSecondary },
   agentLicense: { fontSize: 11, color: Colors.textMuted, marginTop: 2 },
-  cta: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 20, paddingBottom: 36, backgroundColor: Colors.surface, borderTopWidth: 1, borderColor: Colors.border },
-  ctaBtn: { width: '100%' },
+  cta: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 20, paddingBottom: 36, backgroundColor: Colors.surface, borderTopWidth: 1, borderColor: Colors.border, flexDirection: 'row', gap: 12 },
+  callBtn: { width: 64, height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: Colors.primary, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  callBtnText: { fontSize: 10, fontWeight: '700', color: Colors.primary },
+  ctaBtn: { flex: 1 },
   modal: { flex: 1, padding: 24, paddingTop: 20 },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   modalTitle: { fontSize: 20, fontWeight: '700', color: Colors.textPrimary },
@@ -342,4 +451,22 @@ const styles = StyleSheet.create({
     padding: 14, fontSize: 14, color: Colors.textPrimary, backgroundColor: Colors.surface, marginBottom: 24,
   },
   sendBtn: { width: '100%' },
+  viewerBg: { flex: 1, backgroundColor: '#000' },
+  viewerImg: { width, height: '100%' },
+  viewerClose: {
+    position: 'absolute', top: 52, right: 20,
+    width: 36, height: 36, borderRadius: 18,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  viewerCounter: {
+    position: 'absolute', top: 58, alignSelf: 'center',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    paddingHorizontal: 12, paddingVertical: 4, borderRadius: 20,
+  },
+  viewerCounterText: { color: '#fff', fontSize: 13, fontWeight: '600' },
+  thumbStrip: { position: 'absolute', bottom: 40, left: 0, right: 0 },
+  thumbRow: { paddingHorizontal: 16, gap: 8 },
+  thumb: { width: 56, height: 56, borderRadius: 8, borderWidth: 2, borderColor: 'transparent' },
+  thumbActive: { borderColor: Colors.primary },
 });

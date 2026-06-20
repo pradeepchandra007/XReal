@@ -141,7 +141,7 @@ export async function fetchSavedProperties(userId: string): Promise<Property[]> 
 // ─── Inquiries ─────────────────────────────────────────────────────────────────
 
 export async function submitInquiry(
-  inquiry: Omit<Inquiry, 'id' | 'status' | 'createdAt'>
+  inquiry: Omit<Inquiry, 'id' | 'status' | 'createdAt'> & { userId: string | null }
 ): Promise<void> {
   // Ensure profile row exists before inserting (FK references profiles)
   if (inquiry.userId) {
@@ -151,13 +151,17 @@ export async function submitInquiry(
     );
   }
 
-  const { error } = await supabase.from('inquiries').insert({
+  const payload = {
     property_id: inquiry.propertyId,
     user_id: inquiry.userId ?? null,
     agent_id: inquiry.agentId,
     message: inquiry.message,
     phone: inquiry.phone,
-  });
+    type: inquiry.type ?? 'message',
+  };
+  console.log('submitInquiry payload:', JSON.stringify(payload));
+  const { data, error } = await supabase.from('inquiries').insert(payload).select();
+  console.log('submitInquiry result — data:', JSON.stringify(data), 'error:', JSON.stringify(error));
   if (error) throw error;
 }
 
