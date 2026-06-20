@@ -1,0 +1,223 @@
+import { useState, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Upload, X, ArrowLeft, Plus } from 'lucide-react'
+import { supabase } from '../lib/supabase'
+import { useAuth } from '../context/AuthContext'
+
+const TYPES = ['apartment', 'house', 'villa', 'land']
+const LISTING_TYPES = [{ label: 'For Sale', value: 'sale' }, { label: 'For Lease', value: 'lease' }]
+const EMPTY = {
+  title: '', description: '', type: 'apartment', listing_type: 'sale',
+  price: '', price_unit: 'total', size: '', address: '', city: '', state: '', zip: '',
+}
+
+export default function PostListing() {
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [form, setForm] = useState<any>(EMPTY)
+  const [images, setImages] = useState<string[]>([])
+  const [amenities, setAmenities] = useState<string[]>([])
+  const [amenityInput, setAmenityInput] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  if (!user) return (
+    <div className="max-w-lg mx-auto px-4 py-24 text-center">
+      <h2 className="text-xl font-bold text-body mb-2">Sign in to post a listing</h2>
+      <p className="text-secondary mb-6">Create an account to list your property on XReal.</p>
+      <button onClick={() => navigate('/auth')} className="bg-primary hover:bg-primaryDk text-white px-6 py-2.5 rounded-xl font-semibold transition-colors">Sign In</button>
+    </div>
+  )
+
+  const set = (k: string, v: string) => setForm((f: any) => ({ ...f, [k]: v }))
+
+  const uploadImages = async (files: FileList) => {
+    setUploading(true)
+    const urls: string[] = []
+    for (const file of Array.from(files)) {
+      const ext = file.name.split('.').pop() ?? 'jpg'
+      const path = `properties/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
+      const { error } = await supabase.storage.from('property-images').upload(path, file, { contentType: file.type })
+      if (error) continue
+      const { data } = supabase.storage.from('property-images').getPublicUrl(path)
+      urls.push(data.publicUrl)
+    }
+    setImages(prev => [...prev, ...urls])
+    setUploading(false)
+  }
+
+  const addAmenity = () => {
+    const v = amenityInput.trim()
+    if (v && !amenities.includes(v)) { setAmenities(a => [...a, v]); setAmenityInput('') }
+  }
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setError('')
+    if (!form.title.trim()) { setError('Title is required'); return }
+    if (!form.price)        { setError('Price is required'); return }
+    if (!form.city.trim())  { setError('City is required'); return }
+    setSaving(true)
+    const { error } = await supabase.from('properties').insert({
+      title: form.title.trim(), description: form.description.trim(),
+      type: form.type, listing_type: form.listing_type,
+      price: Number(form.price), price_unit: form.price_unit,
+      size: Number(form.size) || 0,
+      address: form.address.trim(), city: form.city.trim(),
+      state: form.state.trim(), zip: form.zip.trim(),
+      images, features: amenities,
+      status: 'pending', latitude: 0, longitude: 0,
+      agent_id: null, user_id: user.id,
+    })
+    setSaving(false)
+    if (error) { setError(error.message); return }
+    navigate('/profile')
+    alert('Listing submitted for review!')
+  }
+
+  const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
+    <div className="bg-white border border-border rounded-2xl p-6 space-y-4 shadow-sm">
+      <h2 className="text-body font-bold">{title}</h2>
+      {children}
+    </div>
+  )
+
+  return (
+    <div className="max-w-2xl mx-auto px-4 py-10">
+      <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-secondary hover:text-body text-sm mb-8 transition-colors">
+        <ArrowLeft size={16} /> Back
+      </button>
+      <h1 className="text-3xl font-bold text-body mb-2">Post a Listing</h1>
+      <p className="text-secondary text-sm mb-8">Your listing will be reviewed before going live.</p>
+
+      <form onSubmit={submit} className="space-y-5">
+        {/* Photos */}
+        <Section title="Photos">
+          <div className="flex flex-wrap gap-3">
+            {images.map((url, i) => (
+              <div key={i} className="relative w-24 h-24 rounded-xl overflow-hidden group border border-border">
+                <img src={url} className="w-full h-full object-cover" alt="" />
+                {i === 0 && <span className="absolute bottom-1 left-1 bg-primary text-white text-[9px] font-bold px-1.5 py-0.5 rounded">Cover</span>}
+                <button type="button" onClick={() => setImages(imgs => imgs.filter((_, j) => j !== i))}
+                  className="absolute top-1 right-1 bg-black/40 hover:bg-black/60 text-white rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <X size={12} />
+                </button>
+              </div>
+            ))}
+            <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading}
+              className="w-24 h-24 rounded-xl border-2 border-dashed border-border hover:border-primary flex flex-col items-center justify-center gap-1 text-muted hover:text-primary transition-colors bg-surface2">
+              {uploading
+                ? <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                : <><Upload size={20} /><span className="text-xs font-medium">Add</span></>}
+            </button>
+            <input ref={fileRef} type="file" accept="image/*" multiple className="hidden"
+              onChange={e => e.target.files && uploadImages(e.target.files)} />
+          </div>
+        </Section>
+
+        {/* Basic info */}
+        <Section title="Basic Details">
+          <Field label="Title *" value={form.title} onChange={v => set('title', v)} placeholder="e.g. 3BHK Apartment in Banjara Hills" />
+          <Field label="Description" value={form.description} onChange={v => set('description', v)} placeholder="Describe the property..." multiline />
+          <div>
+            <label className="text-xs font-semibold text-secondary uppercase tracking-wider block mb-2">Property Type</label>
+            <div className="flex flex-wrap gap-2">
+              {TYPES.map(t => (
+                <button key={t} type="button" onClick={() => set('type', t)}
+                  className={`px-4 py-2 rounded-xl text-sm font-semibold capitalize border transition-colors ${form.type === t ? 'bg-primary border-primary text-white' : 'border-border text-secondary hover:text-body bg-white'}`}>
+                  {t}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <label className="text-xs font-semibold text-secondary uppercase tracking-wider block mb-2">Listing Type</label>
+            <div className="flex gap-2">
+              {LISTING_TYPES.map(lt => (
+                <button key={lt.value} type="button" onClick={() => set('listing_type', lt.value)}
+                  className={`px-4 py-2 rounded-xl text-sm font-semibold border transition-colors ${form.listing_type === lt.value ? 'bg-primary border-primary text-white' : 'border-border text-secondary hover:text-body bg-white'}`}>
+                  {lt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </Section>
+
+        {/* Pricing */}
+        <Section title="Pricing & Size">
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Price (₹) *" value={form.price} onChange={v => set('price', v)} placeholder="e.g. 5000000" type="number" />
+            <div>
+              <label className="text-xs font-semibold text-secondary uppercase tracking-wider block mb-2">Per</label>
+              <div className="flex gap-2">
+                {['total', 'sqft', 'month'].map(u => (
+                  <button key={u} type="button" onClick={() => set('price_unit', u)}
+                    className={`flex-1 py-2 rounded-xl text-xs font-semibold border transition-colors ${form.price_unit === u ? 'bg-primary border-primary text-white' : 'border-border text-secondary bg-white'}`}>
+                    {u}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <Field label="Size (sq ft)" value={form.size} onChange={v => set('size', v)} placeholder="e.g. 1200" type="number" />
+        </Section>
+
+        {/* Location */}
+        <Section title="Location">
+          <Field label="Street Address" value={form.address} onChange={v => set('address', v)} placeholder="Plot 10, MG Road" />
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="City *" value={form.city} onChange={v => set('city', v)} placeholder="Hyderabad" />
+            <Field label="State" value={form.state} onChange={v => set('state', v)} placeholder="Telangana" />
+          </div>
+          <Field label="ZIP" value={form.zip} onChange={v => set('zip', v)} placeholder="500001" />
+        </Section>
+
+        {/* Amenities */}
+        <Section title="Amenities">
+          <div className="flex gap-2">
+            <input value={amenityInput} onChange={e => setAmenityInput(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addAmenity())}
+              placeholder="e.g. Swimming Pool" className="flex-1 h-10 text-sm" />
+            <button type="button" onClick={addAmenity}
+              className="bg-primary hover:bg-primaryDk text-white px-4 rounded-xl font-semibold text-sm flex items-center gap-1 transition-colors">
+              <Plus size={15} /> Add
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {amenities.map((a, i) => (
+              <span key={i} className="flex items-center gap-1.5 bg-surface2 border border-border rounded-full px-3 py-1 text-sm text-secondary">
+                {a}
+                <button type="button" onClick={() => setAmenities(as => as.filter((_, j) => j !== i))}>
+                  <X size={12} className="hover:text-body" />
+                </button>
+              </span>
+            ))}
+            {amenities.length === 0 && <p className="text-muted text-sm">No amenities added yet.</p>}
+          </div>
+        </Section>
+
+        {error && <p className="text-red-500 text-sm">{error}</p>}
+
+        <button type="submit" disabled={saving}
+          className="w-full bg-primary hover:bg-primaryDk disabled:opacity-60 text-white py-3.5 rounded-xl font-bold text-base transition-colors shadow-sm">
+          {saving ? 'Submitting…' : 'Submit Listing'}
+        </button>
+      </form>
+    </div>
+  )
+}
+
+function Field({ label, value, onChange, placeholder, multiline, type }: {
+  label: string; value: string; onChange: (v: string) => void
+  placeholder?: string; multiline?: boolean; type?: string
+}) {
+  return (
+    <div>
+      <label className="text-xs font-semibold text-secondary uppercase tracking-wider block mb-2">{label}</label>
+      {multiline
+        ? <textarea value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} rows={4} className="resize-none text-sm" />
+        : <input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} type={type ?? 'text'} className="h-10 text-sm" />}
+    </div>
+  )
+}

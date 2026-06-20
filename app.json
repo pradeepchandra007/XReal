@@ -54,6 +54,11 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-image-picker", {
+        "photosPermission": "Allow XReal to access your photos to upload property images."
+      }
+    ],
       "expo-font",
       [
         "expo-location",
@@ -61,9 +66,7 @@
           "locationWhenInUsePermission": "XReal uses your location to show nearby commercial properties."
         }
       ],
-      "expo-web-browser",
-      "@react-native-firebase/app",
-      "@react-native-firebase/dynamic-links"
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true

@@ -92,14 +92,24 @@ export default function HomeScreen() {
           <View style={styles.heroContent}>
             <Text style={styles.heroTag}>✦  PREMIUM LISTINGS</Text>
             <Text style={styles.heroTitle}>Find Your Dream{'\n'}Apartment & Home</Text>
-            <TouchableOpacity
-              style={styles.heroBtn}
-              onPress={() => router.push('/(tabs)/listings')}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.heroBtnText}>Explore Now</Text>
-              <Ionicons name="arrow-forward" size={14} color={Colors.primary} />
-            </TouchableOpacity>
+            <View style={styles.heroBtns}>
+              <TouchableOpacity
+                style={styles.heroBtn}
+                onPress={() => router.push('/(tabs)/listings')}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.heroBtnText}>Explore Now</Text>
+                <Ionicons name="arrow-forward" size={14} color={Colors.primary} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.heroPostBtn}
+                onPress={() => router.push('/post-listing')}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="add" size={14} color="#fff" />
+                <Text style={styles.heroPostBtnText}>Post Listing</Text>
+              </TouchableOpacity>
+            </View>
           </View>
           {/* Decorative circles */}
           <View style={styles.heroCircle1} />
@@ -149,6 +159,11 @@ export default function HomeScreen() {
 
         <View style={{ height: 100 }} />
       </ScrollView>
+
+      {/* FAB */}
+      <TouchableOpacity style={styles.fab} onPress={() => router.push('/post-listing')} activeOpacity={0.85}>
+        <Ionicons name="add" size={28} color="#fff" />
+      </TouchableOpacity>
     </SafeAreaView>
   );
 }
@@ -219,6 +234,7 @@ const styles = StyleSheet.create({
   heroContent: { zIndex: 2 },
   heroTag: { fontSize: 10, fontWeight: '700', color: 'rgba(255,255,255,0.7)', letterSpacing: 1.5, marginBottom: 8 },
   heroTitle: { fontSize: 26, fontWeight: '800', color: '#fff', lineHeight: 34, marginBottom: 20 },
+  heroBtns: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   heroBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     backgroundColor: '#fff', alignSelf: 'flex-start',
@@ -226,6 +242,21 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   heroBtnText: { fontSize: 13, fontWeight: '700', color: Colors.primaryDark },
+  heroPostBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    paddingHorizontal: 16, paddingVertical: 10,
+    borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)',
+  },
+  heroPostBtnText: { fontSize: 13, fontWeight: '700', color: '#fff' },
+  fab: {
+    position: 'absolute', bottom: 90, right: 20,
+    width: 56, height: 56, borderRadius: 28,
+    backgroundColor: Colors.primary,
+    alignItems: 'center', justifyContent: 'center',
+    shadowColor: Colors.primary, shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4, shadowRadius: 12, elevation: 8,
+  },
   heroCircle1: {
     position: 'absolute', width: 160, height: 160, borderRadius: 80,
     backgroundColor: 'rgba(255,255,255,0.08)',

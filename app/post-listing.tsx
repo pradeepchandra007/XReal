@@ -1,0 +1,326 @@
+import React, { useState } from 'react';
+import {
+  View, Text, ScrollView, StyleSheet, TouchableOpacity,
+  TextInput, Alert, ActivityIndicator, Platform, KeyboardAvoidingView,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { router, Stack } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
+import { Colors, Shadows } from '@/constants/Colors';
+import { useAuthStore } from '@/store/authStore';
+import { supabase } from '@/lib/supabase';
+
+const TYPES = [
+  { label: 'Apartment', value: 'apartment' },
+  { label: 'House',     value: 'house' },
+  { label: 'Villa',     value: 'villa' },
+  { label: 'Land',      value: 'land' },
+];
+
+const LISTING_TYPES = [
+  { label: 'For Sale',  value: 'sale' },
+  { label: 'For Lease', value: 'lease' },
+];
+
+const EMPTY = {
+  title: '', description: '', type: 'apartment', listing_type: 'sale',
+  price: '', price_unit: 'total', size: '',
+  address: '', city: '', state: '', zip: '',
+};
+
+export default function PostListingScreen() {
+  const { user } = useAuthStore();
+  const [form, setForm] = useState<any>(EMPTY);
+  const [images, setImages] = useState<string[]>([]);
+  const [amenities, setAmenities] = useState<string[]>([]);
+  const [amenityInput, setAmenityInput] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const set = (key: string, val: string) => setForm((f: any) => ({ ...f, [key]: val }));
+
+  const pickImages = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') { Alert.alert('Permission needed', 'Allow photo access to upload images.'); return; }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsMultipleSelection: true,
+      quality: 0.8,
+    });
+    if (result.canceled) return;
+    setUploading(true);
+    const uploaded: string[] = [];
+    for (const asset of result.assets) {
+      const ext = (asset.uri.split('.').pop() ?? 'jpg').toLowerCase();
+      const mime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
+      const path = `properties/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+
+      const formData = new FormData();
+      formData.append('file', { uri: asset.uri, name: `photo.${ext}`, type: mime } as any);
+
+      const { error } = await supabase.storage.from('property-images').upload(path, formData, {
+        contentType: mime,
+        upsert: false,
+      });
+
+      if (error) { console.error('Image upload error:', JSON.stringify(error)); continue; }
+      const { data } = supabase.storage.from('property-images').getPublicUrl(path);
+      uploaded.push(data.publicUrl);
+    }
+    setImages(prev => [...prev, ...uploaded]);
+    setUploading(false);
+  };
+
+  const addAmenity = () => {
+    const val = amenityInput.trim();
+    if (val && !amenities.includes(val)) {
+      setAmenities(prev => [...prev, val]);
+      setAmenityInput('');
+    }
+  };
+
+  const submit = async () => {
+    if (!user) { Alert.alert('Sign in required'); return; }
+    if (!form.title.trim()) { Alert.alert('Title required'); return; }
+    if (!form.price) { Alert.alert('Price required'); return; }
+    if (!form.city.trim()) { Alert.alert('City required'); return; }
+
+    setSaving(true);
+    const { error } = await supabase.from('properties').insert({
+      title: form.title.trim(),
+      description: form.description.trim(),
+      type: form.type,
+      listing_type: form.listing_type,
+      price: Number(form.price),
+      price_unit: form.price_unit,
+      size: Number(form.size) || 0,
+      address: form.address.trim(),
+      city: form.city.trim(),
+      state: form.state.trim(),
+      zip: form.zip.trim(),
+      images,
+      features: amenities,
+      status: 'pending',
+      latitude: 0,
+      longitude: 0,
+      agent_id: null,
+      user_id: user.id,
+    });
+    setSaving(false);
+
+    if (error) { Alert.alert('Error', error.message); return; }
+    Alert.alert('Submitted!', 'Your listing has been submitted for review.', [
+      { text: 'OK', onPress: () => router.back() },
+    ]);
+  };
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+
+        {/* Header */}
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => router.back()} hitSlop={12}>
+            <Ionicons name="arrow-back" size={22} color={Colors.textPrimary} />
+          </TouchableOpacity>
+          <Text style={styles.heading}>Post a Listing</Text>
+          <View style={{ width: 22 }} />
+        </View>
+
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
+
+          {/* Photos */}
+          <Section title="Photos">
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photoRow}>
+              {images.map((uri, i) => (
+                <View key={i} style={styles.photoThumb}>
+                  <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                  <TouchableOpacity style={styles.removePhoto} onPress={() => setImages(p => p.filter((_, j) => j !== i))}>
+                    <Ionicons name="close-circle" size={20} color="#fff" />
+                  </TouchableOpacity>
+                  {i === 0 && <View style={styles.coverBadge}><Text style={styles.coverText}>Cover</Text></View>}
+                </View>
+              ))}
+              <TouchableOpacity style={styles.addPhoto} onPress={pickImages} disabled={uploading}>
+                {uploading
+                  ? <ActivityIndicator color={Colors.primary} />
+                  : <><Ionicons name="camera-outline" size={24} color={Colors.primary} /><Text style={styles.addPhotoText}>Add Photos</Text></>
+                }
+              </TouchableOpacity>
+            </ScrollView>
+          </Section>
+
+          {/* Basic Info */}
+          <Section title="Basic Details">
+            <Field label="Title *" value={form.title} onChange={v => set('title', v)} placeholder="e.g. 3BHK Apartment in Banjara Hills" />
+            <Field label="Description" value={form.description} onChange={v => set('description', v)} placeholder="Describe the property…" multiline />
+
+            <Text style={styles.fieldLabel}>Property Type</Text>
+            <View style={styles.chipRow}>
+              {TYPES.map(t => (
+                <TouchableOpacity key={t.value} style={[styles.chip, form.type === t.value && styles.chipActive]} onPress={() => set('type', t.value)}>
+                  <Text style={[styles.chipText, form.type === t.value && styles.chipTextActive]}>{t.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={styles.fieldLabel}>Listing Type</Text>
+            <View style={styles.chipRow}>
+              {LISTING_TYPES.map(t => (
+                <TouchableOpacity key={t.value} style={[styles.chip, form.listing_type === t.value && styles.chipActive]} onPress={() => set('listing_type', t.value)}>
+                  <Text style={[styles.chipText, form.listing_type === t.value && styles.chipTextActive]}>{t.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </Section>
+
+          {/* Pricing */}
+          <Section title="Pricing & Size">
+            <View style={styles.row}>
+              <View style={{ flex: 1 }}>
+                <Field label="Price (₹) *" value={form.price} onChange={v => set('price', v)} placeholder="e.g. 5000000" keyboardType="numeric" />
+              </View>
+              <View style={{ width: 12 }} />
+              <View style={{ width: 110 }}>
+                <Text style={styles.fieldLabel}>Per</Text>
+                <View style={styles.chipRow}>
+                  {['total','sqft','month'].map(u => (
+                    <TouchableOpacity key={u} style={[styles.chip, styles.chipSm, form.price_unit === u && styles.chipActive]} onPress={() => set('price_unit', u)}>
+                      <Text style={[styles.chipText, styles.chipTextSm, form.price_unit === u && styles.chipTextActive]}>{u}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            </View>
+            <Field label="Size (sq ft)" value={form.size} onChange={v => set('size', v)} placeholder="e.g. 1200" keyboardType="numeric" />
+          </Section>
+
+          {/* Location */}
+          <Section title="Location">
+            <Field label="Street Address" value={form.address} onChange={v => set('address', v)} placeholder="Plot 10, MG Road" />
+            <View style={styles.row}>
+              <View style={{ flex: 1 }}>
+                <Field label="City *" value={form.city} onChange={v => set('city', v)} placeholder="Hyderabad" />
+              </View>
+              <View style={{ width: 12 }} />
+              <View style={{ flex: 1 }}>
+                <Field label="State" value={form.state} onChange={v => set('state', v)} placeholder="Telangana" />
+              </View>
+            </View>
+            <Field label="ZIP" value={form.zip} onChange={v => set('zip', v)} placeholder="500001" keyboardType="numeric" />
+          </Section>
+
+          {/* Amenities */}
+          <Section title="Amenities">
+            <View style={styles.amenityRow}>
+              <TextInput
+                style={styles.amenityInput}
+                value={amenityInput}
+                onChangeText={setAmenityInput}
+                placeholder="e.g. Swimming Pool"
+                placeholderTextColor={Colors.textMuted}
+                onSubmitEditing={addAmenity}
+                returnKeyType="done"
+              />
+              <TouchableOpacity style={styles.amenityAddBtn} onPress={addAmenity}>
+                <Text style={styles.amenityAddText}>Add</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={styles.amenityChips}>
+              {amenities.map((a, i) => (
+                <View key={i} style={styles.amenityChip}>
+                  <Text style={styles.amenityChipText}>{a}</Text>
+                  <TouchableOpacity onPress={() => setAmenities(p => p.filter((_, j) => j !== i))}>
+                    <Ionicons name="close" size={13} color={Colors.textMuted} />
+                  </TouchableOpacity>
+                </View>
+              ))}
+              {amenities.length === 0 && <Text style={styles.emptyAmenity}>No amenities added yet</Text>}
+            </View>
+          </Section>
+
+          <View style={styles.notice}>
+            <Ionicons name="information-circle-outline" size={16} color={Colors.textMuted} />
+            <Text style={styles.noticeText}>Your listing will be reviewed before going live.</Text>
+          </View>
+
+          <TouchableOpacity style={styles.submitBtn} onPress={submit} disabled={saving} activeOpacity={0.85}>
+            {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Submit Listing</Text>}
+          </TouchableOpacity>
+
+          <View style={{ height: 40 }} />
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {children}
+    </View>
+  );
+}
+
+function Field({ label, value, onChange, placeholder, multiline, keyboardType }: any) {
+  return (
+    <View style={styles.fieldWrap}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      <TextInput
+        style={[styles.input, multiline && styles.inputMulti]}
+        value={value}
+        onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor={Colors.textMuted}
+        multiline={multiline}
+        numberOfLines={multiline ? 4 : 1}
+        keyboardType={keyboardType ?? 'default'}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: Colors.background },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 16 },
+  heading: { fontSize: 18, fontWeight: '700', color: Colors.textPrimary },
+  body: { paddingHorizontal: 16 },
+  section: { backgroundColor: Colors.surface, borderRadius: 16, padding: 16, marginBottom: 14, ...Shadows.sm },
+  sectionTitle: { fontSize: 14, fontWeight: '700', color: Colors.textPrimary, marginBottom: 14 },
+  fieldWrap: { marginBottom: 12 },
+  fieldLabel: { fontSize: 12, fontWeight: '600', color: Colors.textSecondary, marginBottom: 6 },
+  input: { borderWidth: 1.5, borderColor: Colors.border, borderRadius: 10, padding: 12, fontSize: 14, color: Colors.textPrimary, backgroundColor: Colors.background },
+  inputMulti: { height: 90, textAlignVertical: 'top' },
+  row: { flexDirection: 'row', alignItems: 'flex-start' },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1.5, borderColor: Colors.border, backgroundColor: Colors.background },
+  chipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  chipText: { fontSize: 13, color: Colors.textSecondary, fontWeight: '500' },
+  chipTextActive: { color: '#fff' },
+  chipSm: { paddingHorizontal: 10, paddingVertical: 6 },
+  chipTextSm: { fontSize: 11 },
+  photoRow: { gap: 10, paddingBottom: 4 },
+  photoThumb: { width: 90, height: 90, borderRadius: 12, overflow: 'hidden', backgroundColor: Colors.border },
+  removePhoto: { position: 'absolute', top: 4, right: 4 },
+  coverBadge: { position: 'absolute', bottom: 4, left: 4, backgroundColor: Colors.primary, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  coverText: { color: '#fff', fontSize: 9, fontWeight: '700' },
+  addPhoto: { width: 90, height: 90, borderRadius: 12, borderWidth: 1.5, borderColor: Colors.primary, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  addPhotoText: { fontSize: 10, color: Colors.primary, fontWeight: '600' },
+  amenityRow: { flexDirection: 'row', gap: 8, marginBottom: 10 },
+  amenityInput: { flex: 1, borderWidth: 1.5, borderColor: Colors.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: Colors.textPrimary, backgroundColor: Colors.background },
+  amenityAddBtn: { backgroundColor: Colors.primary, borderRadius: 10, paddingHorizontal: 16, justifyContent: 'center' },
+  amenityAddText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  amenityChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  amenityChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.background, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: Colors.border },
+  amenityChipText: { fontSize: 12, color: Colors.textPrimary },
+  emptyAmenity: { fontSize: 12, color: Colors.textMuted },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
+  noticeText: { fontSize: 12, color: Colors.textMuted, flex: 1 },
+  submitBtn: { backgroundColor: Colors.primary, borderRadius: 14, padding: 16, alignItems: 'center' },
+  submitText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+});

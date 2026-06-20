@@ -41,7 +41,8 @@ export default function AuthCallback() {
       } catch (e) {
         console.warn('Auth callback error:', e);
       } finally {
-        // Always go home regardless of success/failure
+        // Small delay so tunnel can reconnect after OAuth redirect
+        await new Promise(r => setTimeout(r, 800));
         router.replace('/(tabs)');
       }
     }

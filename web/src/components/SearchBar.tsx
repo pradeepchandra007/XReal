@@ -1,0 +1,210 @@
+import { useState, useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Search, MapPin, Home } from 'lucide-react'
+import { supabase } from '../lib/supabase'
+
+interface Suggestion {
+  type: 'city' | 'property'
+  label: string
+  sub?: string
+  id?: string
+}
+
+interface Props {
+  large?: boolean
+}
+
+export default function SearchBar({ large }: Props) {
+  const navigate = useNavigate()
+  const [query, setQuery] = useState('')
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([])
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(-1)
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // Close on outside click
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
+  }, [])
+
+  // Debounced fetch
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    if (!query.trim() || query.length < 2) {
+      setSuggestions([])
+      setOpen(false)
+      return
+    }
+    debounceRef.current = setTimeout(async () => {
+      const q = query.toLowerCase()
+
+      // Fetch matching properties (residential types only)
+      const { data } = await supabase
+        .from('properties')
+        .select('id, title, city, state, type')
+        .or(`title.ilike.%${q}%,city.ilike.%${q}%,state.ilike.%${q}%`)
+        .eq('status', 'active')
+        .in('type', ['apartment', 'house', 'villa', 'land'])
+        .limit(8)
+
+      if (!data) return
+
+      // Deduplicate cities
+      const citySet = new Set<string>()
+      const citySuggestions: Suggestion[] = []
+      const propertySuggestions: Suggestion[] = []
+
+      for (const p of data) {
+        if (p.city?.toLowerCase().includes(q) && !citySet.has(p.city)) {
+          citySet.add(p.city)
+          citySuggestions.push({ type: 'city', label: p.city, sub: p.state })
+        }
+        if (p.title?.toLowerCase().includes(q)) {
+          propertySuggestions.push({ type: 'property', label: p.title, sub: `${p.city} · ${p.type}`, id: p.id })
+        }
+      }
+
+      const combined = [...citySuggestions.slice(0, 3), ...propertySuggestions.slice(0, 5)]
+      setSuggestions(combined)
+      setOpen(combined.length > 0)
+      setActive(-1)
+    }, 220)
+  }, [query])
+
+  const pick = (s: Suggestion) => {
+    setOpen(false)
+    if (s.type === 'property' && s.id) {
+      navigate(`/property/${s.id}`)
+    } else {
+      navigate(`/listings?q=${encodeURIComponent(s.label)}`)
+    }
+    setQuery('')
+  }
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    setOpen(false)
+    if (active >= 0 && suggestions[active]) {
+      pick(suggestions[active])
+    } else if (query.trim()) {
+      navigate(`/listings?q=${encodeURIComponent(query)}`)
+      setQuery('')
+    }
+  }
+
+  const handleKey = (e: React.KeyboardEvent) => {
+    if (!open) return
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => Math.min(a + 1, suggestions.length - 1)) }
+    if (e.key === 'ArrowUp')   { e.preventDefault(); setActive(a => Math.max(a - 1, -1)) }
+    if (e.key === 'Escape')    { setOpen(false); setActive(-1) }
+  }
+
+  return (
+    <div ref={wrapRef} className="relative w-full">
+      <form onSubmit={handleSubmit} className="flex gap-3">
+        <div className="flex-1 relative">
+          <Search size={large ? 20 : 16} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+          <input
+            value={query}
+            onChange={e => { setQuery(e.target.value); setOpen(true) }}
+            onKeyDown={handleKey}
+            onFocus={() => suggestions.length > 0 && setOpen(true)}
+            placeholder="Search by city, area or property name..."
+            className={`pl-11 ${large ? 'h-12 text-base' : 'h-10 text-sm'}`}
+            autoComplete="off"
+          />
+        </div>
+        <button
+          type="submit"
+          className={`bg-primary hover:bg-primaryDk text-white px-6 rounded-lg font-semibold flex items-center gap-2 transition-colors shrink-0 shadow-sm ${large ? 'h-12' : 'h-10 text-sm'}`}
+        >
+          Search
+        </button>
+      </form>
+
+      {/* Dropdown */}
+      {open && suggestions.length > 0 && (
+        <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-border rounded-2xl shadow-lg overflow-hidden z-50">
+          {/* Cities group */}
+          {suggestions.some(s => s.type === 'city') && (
+            <>
+              <div className="px-4 pt-3 pb-1">
+                <p className="text-[10px] font-bold text-muted uppercase tracking-widest">Cities</p>
+              </div>
+              {suggestions.filter(s => s.type === 'city').map((s, i) => {
+                const idx = suggestions.indexOf(s)
+                return (
+                  <button
+                    key={`city-${i}`}
+                    onMouseDown={() => pick(s)}
+                    className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors ${active === idx ? 'bg-primary/8' : 'hover:bg-surface2'}`}
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                      <MapPin size={15} className="text-primary" />
+                    </div>
+                    <div>
+                      <p className="text-body text-sm font-semibold">{highlight(s.label, query)}</p>
+                      {s.sub && <p className="text-muted text-xs">{s.sub}</p>}
+                    </div>
+                  </button>
+                )
+              })}
+            </>
+          )}
+
+          {/* Properties group */}
+          {suggestions.some(s => s.type === 'property') && (
+            <>
+              <div className={`px-4 pb-1 ${suggestions.some(s => s.type === 'city') ? 'pt-2 border-t border-border mt-1' : 'pt-3'}`}>
+                <p className="text-[10px] font-bold text-muted uppercase tracking-widest">Properties</p>
+              </div>
+              {suggestions.filter(s => s.type === 'property').map((s, i) => {
+                const idx = suggestions.indexOf(s)
+                return (
+                  <button
+                    key={`prop-${i}`}
+                    onMouseDown={() => pick(s)}
+                    className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors ${active === idx ? 'bg-primary/8' : 'hover:bg-surface2'}`}
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-surface2 flex items-center justify-center shrink-0">
+                      <Home size={14} className="text-secondary" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-body text-sm font-medium truncate">{highlight(s.label, query)}</p>
+                      {s.sub && <p className="text-muted text-xs capitalize">{s.sub}</p>}
+                    </div>
+                  </button>
+                )
+              })}
+            </>
+          )}
+
+          {/* Footer hint */}
+          <div className="px-4 py-2.5 border-t border-border bg-surface2">
+            <p className="text-xs text-muted">Press Enter to search all results</p>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Highlight matching substring
+function highlight(text: string, query: string) {
+  const idx = text.toLowerCase().indexOf(query.toLowerCase())
+  if (idx === -1) return <span>{text}</span>
+  return (
+    <span>
+      {text.slice(0, idx)}
+      <mark className="bg-primary/20 text-primaryDk rounded px-0.5 font-semibold">{text.slice(idx, idx + query.length)}</mark>
+      {text.slice(idx + query.length)}
+    </span>
+  )
+}

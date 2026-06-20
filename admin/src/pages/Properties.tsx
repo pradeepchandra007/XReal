@@ -84,6 +84,7 @@ export default function Properties() {
       year_built: form.year_built ? Number(form.year_built) : null,
       images: form.images ?? [],
       features: form.features ?? [],
+      agent_id: form.agent_id || null,
     }
     delete payload.agent
 

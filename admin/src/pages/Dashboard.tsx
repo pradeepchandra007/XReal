@@ -1,7 +1,62 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { Building2, UserCheck, Users, MessageSquare, MapPin, ExternalLink, X, Star, Pencil, Car, Calendar, Tag } from 'lucide-react'
+import { Building2, UserCheck, Users, MessageSquare, MapPin, ExternalLink, X, Star, Pencil, Car, Calendar, Tag, ChevronDown, Check } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+
+const STATUS_OPTIONS = ['active', 'pending', 'sold', 'leased']
+const STATUS_STYLE: Record<string, { badge: string; dot: string }> = {
+  active:  { badge: 'bg-green-50 text-green-700 border-green-200',  dot: 'bg-green-500' },
+  pending: { badge: 'bg-amber-50 text-amber-700 border-amber-200',  dot: 'bg-amber-400' },
+  sold:    { badge: 'bg-gray-100 text-gray-500 border-gray-200',    dot: 'bg-gray-400' },
+  leased:  { badge: 'bg-purple-50 text-purple-700 border-purple-200', dot: 'bg-purple-400' },
+}
+
+function PropertyStatusPicker({ status, onChange }: { status: string; onChange: (s: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const s = STATUS_STYLE[status] ?? STATUS_STYLE.pending
+
+  useEffect(() => {
+    function handle(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    if (open) document.addEventListener('mousedown', handle)
+    return () => document.removeEventListener('mousedown', handle)
+  }, [open])
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen(o => !o)}
+        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border text-xs font-semibold capitalize ${s.badge}`}
+      >
+        <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
+        {status}
+        <ChevronDown size={11} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className="absolute left-0 top-9 z-[200] bg-white border border-gray-200 rounded-xl shadow-lg overflow-hidden w-36">
+          {STATUS_OPTIONS.map(opt => {
+            const st = STATUS_STYLE[opt]
+            return (
+              <button
+                key={opt}
+                onClick={() => { onChange(opt); setOpen(false) }}
+                className="w-full flex items-center justify-between px-3 py-2.5 text-xs font-medium capitalize hover:bg-gray-50 text-gray-700"
+              >
+                <div className="flex items-center gap-2">
+                  <span className={`w-2 h-2 rounded-full ${st.dot}`} />
+                  {opt}
+                </div>
+                {opt === status && <Check size={12} className="text-[#3ECF8E]" />}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
 
 interface Stats {
   properties: number; agents: number; users: number; inquiries: number
@@ -14,7 +69,16 @@ export default function Dashboard() {
   const [recentInquiries, setRecentInquiries] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [detail, setDetail] = useState<any>(null)
+  const [updatingStatus, setUpdatingStatus] = useState(false)
   const navigate = useNavigate()
+
+  async function updatePropertyStatus(id: string, status: string) {
+    setUpdatingStatus(true)
+    await supabase.from('properties').update({ status }).eq('id', id)
+    setDetail((d: any) => d ? { ...d, status } : d)
+    setRecentProperties(rows => rows.map(r => r.id === id ? { ...r, status } : r))
+    setUpdatingStatus(false)
+  }
 
   useEffect(() => {
     async function load() {
@@ -188,7 +252,10 @@ export default function Dashboard() {
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 flex-shrink-0">
               <div className="flex items-center gap-2">
                 <TypeBadge type={detail.type} />
-                <StatusBadge status={detail.status} />
+                <PropertyStatusPicker
+                  status={detail.status}
+                  onChange={s => updatePropertyStatus(detail.id, s)}
+                />
                 {detail.featured && <span className="flex items-center gap-1 text-xs text-amber-500 font-semibold"><Star size={11} className="fill-amber-400" />Featured</span>}
               </div>
               <div className="flex items-center gap-1">

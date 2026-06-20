@@ -8,6 +8,7 @@ import type { Property } from '@/types';
 
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = width * 0.74;
+const PLACEHOLDER = 'https://via.placeholder.com/400x220/EEF0F7/6C5CE7';
 
 interface PropertyCardProps {
   property: Property;
@@ -20,6 +21,8 @@ interface PropertyCardProps {
 export function PropertyCard({ property, isSaved, onToggleSave, onClose, compact }: PropertyCardProps) {
   const typeColor = Colors[property.type as keyof typeof Colors] as string ?? Colors.primary;
   const formattedPrice = formatPrice(property.price, property.priceUnit, property.listingType);
+  const images = property.images?.length ? property.images : [PLACEHOLDER];
+  const extra = images.length - 3; // images beyond the 3 we show
 
   return (
     <TouchableOpacity
@@ -27,14 +30,45 @@ export function PropertyCard({ property, isSaved, onToggleSave, onClose, compact
       activeOpacity={0.93}
       onPress={() => router.push(`/property/${property.id}`)}
     >
-      {/* Image */}
+      {/* Image grid */}
       <View style={[styles.imageWrap, compact && styles.imageWrapCompact]}>
-        <Image
-          source={{ uri: property.images[0] ?? 'https://via.placeholder.com/400x220/EEF0F7/6C5CE7' }}
-          style={styles.image}
-          contentFit="cover"
-          transition={300}
-        />
+        {images.length === 1 ? (
+          /* Single image — full width */
+          <Image source={{ uri: images[0] }} style={styles.imageFull} contentFit="cover" transition={300} />
+        ) : (
+          /* 2-col grid: main left + up to 2 stacked right */
+          <View style={styles.imageGrid}>
+            <Image source={{ uri: images[0] }} style={styles.imageMain} contentFit="cover" transition={300} />
+            <View style={styles.imageSide}>
+              <Image source={{ uri: images[1] ?? PLACEHOLDER }} style={styles.imageSmall} contentFit="cover" transition={300} />
+              <View style={styles.imageSmallWrap}>
+                <Image source={{ uri: images[2] ?? PLACEHOLDER }} style={styles.imageSmall} contentFit="cover" transition={300} />
+                {extra > 0 && (
+                  <View style={styles.moreOverlay}>
+                    <Text style={styles.moreText}>+{extra}</Text>
+                  </View>
+                )}
+              </View>
+            </View>
+          </View>
+        )}
+
+        {/* Sold / Leased overlay */}
+        {(property.status === 'sold' || property.status === 'leased') && (
+          <View style={styles.soldOverlay}>
+            <View style={[styles.soldBanner, property.status === 'leased' && styles.leasedBanner]}>
+              <Ionicons
+                name={property.status === 'sold' ? 'checkmark-circle' : 'key'}
+                size={15}
+                color="#fff"
+              />
+              <Text style={styles.soldText}>
+                {property.status === 'sold' ? 'SOLD' : 'LEASED'}
+              </Text>
+            </View>
+          </View>
+        )}
+
         {/* Badges */}
         <View style={styles.topRow}>
           <View style={[styles.badge, { backgroundColor: typeColor }]}>
@@ -46,6 +80,7 @@ export function PropertyCard({ property, isSaved, onToggleSave, onClose, compact
             </Text>
           </View>
         </View>
+
         {/* Close button (map) or Save button (listings) */}
         {onClose ? (
           <TouchableOpacity style={styles.saveBtn} onPress={onClose} hitSlop={10}>
@@ -108,7 +143,18 @@ const styles = StyleSheet.create({
   cardCompact: { width: '100%' },
   imageWrap: { height: 180, position: 'relative' },
   imageWrapCompact: { height: 200 },
-  image: { width: '100%', height: '100%' },
+  imageFull: { width: '100%', height: '100%' },
+  imageGrid: { flexDirection: 'row', flex: 1, gap: 2 },
+  imageMain: { flex: 2, height: '100%' },
+  imageSide: { flex: 1, flexDirection: 'column', gap: 2 },
+  imageSmall: { flex: 1, width: '100%' },
+  imageSmallWrap: { flex: 1, position: 'relative' },
+  moreOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  moreText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   topRow: {
     position: 'absolute', top: 12, left: 12,
     flexDirection: 'row', gap: 6,
@@ -139,4 +185,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8, paddingVertical: 4, borderRadius: 20,
   },
   statText: { fontSize: 11, color: Colors.textSecondary, fontWeight: '500' },
+  soldOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
+  },
+  soldBanner: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: '#C0392B',
+    paddingHorizontal: 16, paddingVertical: 8,
+    borderRadius: 8,
+    transform: [{ rotate: '-12deg' }],
+  },
+  leasedBanner: { backgroundColor: '#7B5EA7' },
+  soldText: { color: '#fff', fontSize: 16, fontWeight: '900', letterSpacing: 2 },
 });

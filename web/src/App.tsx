@@ -1,0 +1,36 @@
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { AuthProvider } from './context/AuthContext'
+import Layout from './components/Layout'
+import Home from './pages/Home'
+import MapView from './pages/MapView'
+import Listings from './pages/Listings'
+import PropertyDetail from './pages/PropertyDetail'
+import Auth from './pages/Auth'
+import AuthCallback from './pages/AuthCallback'
+import Profile from './pages/Profile'
+import Saved from './pages/Saved'
+import Inquiries from './pages/Inquiries'
+import PostListing from './pages/PostListing'
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/auth" element={<Auth />} />
+          <Route path="/auth/callback" element={<AuthCallback />} />
+          <Route element={<Layout />}>
+            <Route path="/" element={<Home />} />
+            <Route path="/listings" element={<Listings />} />
+            <Route path="/map" element={<MapView />} />
+            <Route path="/property/:id" element={<PropertyDetail />} />
+            <Route path="/saved" element={<Saved />} />
+            <Route path="/inquiries" element={<Inquiries />} />
+            <Route path="/profile" element={<Profile />} />
+            <Route path="/post-listing" element={<PostListing />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  )
+}

@@ -11,12 +11,14 @@ import { Colors, Shadows } from '@/constants/Colors';
 import { useAuthStore } from '@/store/authStore';
 
 const MENU_ITEMS = [
+  { icon: 'home-outline', label: 'My Listings', route: '/my-listings' },
   { icon: 'bookmark-outline', label: 'Saved Properties', route: '/(tabs)/saved' },
   { icon: 'mail-outline', label: 'My Inquiries', route: '/inquiries' },
   { icon: 'notifications-outline', label: 'Notifications', route: '/notifications' },
   { icon: 'help-circle-outline', label: 'Help & Support', route: '/support' },
   { icon: 'document-text-outline', label: 'Terms & Privacy', route: '/terms' },
 ];
+
 
 export default function ProfileScreen() {
   const { user, session, loading, signInWithGoogle, signOut } = useAuthStore();
@@ -102,6 +104,12 @@ export default function ProfileScreen() {
           </View>
         </View>
 
+        {/* Post listing CTA */}
+        <TouchableOpacity style={styles.postBtn} onPress={() => router.push('/post-listing')} activeOpacity={0.85}>
+          <Ionicons name="add-circle-outline" size={20} color="#fff" />
+          <Text style={styles.postBtnText}>Post a Listing</Text>
+        </TouchableOpacity>
+
         {/* Menu */}
         <View style={styles.menuCard}>
           {MENU_ITEMS.map((item, idx) => (
@@ -168,6 +176,8 @@ const styles = StyleSheet.create({
   userEmail: { fontSize: 14, color: Colors.textSecondary, marginTop: 2, marginBottom: 10 },
   roleBadge: { backgroundColor: `${Colors.accent}25`, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 4 },
   roleText: { fontSize: 11, fontWeight: '700', color: Colors.accent, letterSpacing: 1 },
+  postBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginHorizontal: 16, marginBottom: 14, backgroundColor: Colors.primary, borderRadius: 14, paddingVertical: 14, ...Shadows.sm },
+  postBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   menuCard: { marginHorizontal: 16, backgroundColor: Colors.surface, borderRadius: 16, ...Shadows.sm },
   menuItem: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 16 },
   menuItemBorder: { borderBottomWidth: 1, borderBottomColor: Colors.border },
