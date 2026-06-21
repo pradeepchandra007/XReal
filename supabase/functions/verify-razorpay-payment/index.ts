@@ -1,4 +1,4 @@
-const PRO_PLAN_CREDITS = 2
+const PRO_PLAN_CREDITS = 10
 
 const cors = {
   'Access-Control-Allow-Origin': '*',

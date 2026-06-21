@@ -1,0 +1,140 @@
+import { useState } from 'react'
+import { Mail, Phone, MapPin, Send } from 'lucide-react'
+import { supabase } from '../lib/supabase'
+
+export default function Contact() {
+  const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' })
+  const [sending, setSending] = useState(false)
+  const [sent, setSent] = useState(false)
+  const [error, setError] = useState('')
+
+  const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }))
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!form.name.trim() || !form.email.trim() || !form.message.trim()) {
+      setError('Please fill in all required fields.')
+      return
+    }
+    setSending(true)
+    setError('')
+    const { error: err } = await supabase.from('contact_messages').insert({
+      name: form.name.trim(),
+      email: form.email.trim(),
+      subject: form.subject.trim(),
+      message: form.message.trim(),
+    })
+    setSending(false)
+    if (err) { setError('Something went wrong. Please try emailing us directly.'); return }
+    setSent(true)
+  }
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 py-12">
+      <div className="text-center mb-12">
+        <h1 className="text-3xl font-bold text-body mb-2">Contact Us</h1>
+        <p className="text-secondary">Have a question or need help? We'd love to hear from you.</p>
+      </div>
+
+      <div className="grid md:grid-cols-2 gap-10">
+        {/* Info */}
+        <div className="space-y-6">
+          <div>
+            <h2 className="text-lg font-semibold text-body mb-4">Get in touch</h2>
+            <div className="space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                  <Mail size={16} className="text-primary" />
+                </div>
+                <div>
+                  <div className="text-sm font-medium text-body">Email</div>
+                  <a href="mailto:support@xreal.in" className="text-sm text-primary hover:underline">support@xreal.in</a>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                  <Phone size={16} className="text-primary" />
+                </div>
+                <div>
+                  <div className="text-sm font-medium text-body">Phone</div>
+                  <a href="tel:+914000000000" className="text-sm text-secondary hover:text-primary">+91 40 0000 0000</a>
+                  <div className="text-xs text-muted mt-0.5">Mon–Sat, 9am–6pm IST</div>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                  <MapPin size={16} className="text-primary" />
+                </div>
+                <div>
+                  <div className="text-sm font-medium text-body">Office</div>
+                  <div className="text-sm text-secondary">Hyderabad, Telangana, India</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-primary/5 border border-primary/20 p-5">
+            <div className="font-semibold text-body mb-1">Support hours</div>
+            <div className="text-sm text-secondary space-y-1">
+              <div className="flex justify-between"><span>Monday – Friday</span><span>9:00 AM – 6:00 PM IST</span></div>
+              <div className="flex justify-between"><span>Saturday</span><span>10:00 AM – 4:00 PM IST</span></div>
+              <div className="flex justify-between"><span>Sunday</span><span>Closed</span></div>
+            </div>
+          </div>
+        </div>
+
+        {/* Form */}
+        <div>
+          {sent ? (
+            <div className="h-full flex flex-col items-center justify-center text-center p-8 bg-primary/5 rounded-2xl border border-primary/20">
+              <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center mb-4">
+                <Send size={24} className="text-primary" />
+              </div>
+              <h3 className="text-lg font-bold text-body mb-2">Message sent!</h3>
+              <p className="text-secondary text-sm">Thanks for reaching out. We'll get back to you within 1–2 business days.</p>
+              <button onClick={() => { setSent(false); setForm({ name: '', email: '', subject: '', message: '' }) }}
+                className="mt-5 text-sm text-primary hover:underline">Send another message</button>
+            </div>
+          ) : (
+            <form onSubmit={submit} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-body mb-1.5">Name <span className="text-red-500">*</span></label>
+                  <input value={form.name} onChange={e => set('name', e.target.value)}
+                    placeholder="Your name"
+                    className="w-full px-3 py-2.5 rounded-xl border border-border bg-white text-body text-sm focus:outline-none focus:border-primary transition-colors" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-body mb-1.5">Email <span className="text-red-500">*</span></label>
+                  <input type="email" value={form.email} onChange={e => set('email', e.target.value)}
+                    placeholder="you@email.com"
+                    className="w-full px-3 py-2.5 rounded-xl border border-border bg-white text-body text-sm focus:outline-none focus:border-primary transition-colors" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-body mb-1.5">Subject</label>
+                <input value={form.subject} onChange={e => set('subject', e.target.value)}
+                  placeholder="How can we help?"
+                  className="w-full px-3 py-2.5 rounded-xl border border-border bg-white text-body text-sm focus:outline-none focus:border-primary transition-colors" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-body mb-1.5">Message <span className="text-red-500">*</span></label>
+                <textarea value={form.message} onChange={e => set('message', e.target.value)}
+                  rows={5} placeholder="Tell us more..."
+                  className="w-full px-3 py-2.5 rounded-xl border border-border bg-white text-body text-sm focus:outline-none focus:border-primary transition-colors resize-none" />
+              </div>
+
+              {error && <p className="text-red-500 text-sm">{error}</p>}
+
+              <button type="submit" disabled={sending}
+                className="w-full flex items-center justify-center gap-2 bg-primary hover:bg-primaryDk text-white font-semibold py-3 rounded-xl transition-colors disabled:opacity-60">
+                {sending ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <Send size={15} />}
+                {sending ? 'Sending…' : 'Send message'}
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

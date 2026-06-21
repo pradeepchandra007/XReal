@@ -1,6 +1,6 @@
-const LISTING_PRICE_PAISE = 19900  // ₹199
-const PRO_PLAN_PRICE_PAISE = 30000 // ₹300
-const PRO_PLAN_CREDITS = 2
+const LISTING_PRICE_PAISE = 19900   // ₹199
+const PRO_PLAN_PRICE_PAISE = 120000 // ₹1,200
+const PRO_PLAN_CREDITS = 10
 
 const cors = {
   'Access-Control-Allow-Origin': '*',

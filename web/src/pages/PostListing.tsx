@@ -169,7 +169,7 @@ export default function PostListing() {
 
     if (orderData.error) { setError(orderData.error); return }
 
-    const description = plan === 'pro' ? 'Pro Plan — 2 listings for ₹300' : 'Listing fee — ₹199'
+    const description = plan === 'pro' ? 'Pro Plan — 10 listings for ₹1,200' : 'Listing fee — ₹199'
     setPaymentPending(true)
     const options = {
       key: orderData.key_id,
@@ -199,7 +199,7 @@ export default function PostListing() {
         if (err) { setError(err.message); return }
         navigate('/my-listings')
         const msg = plan === 'pro'
-          ? 'Payment successful! You have 1 listing credit remaining. Listing submitted for review.'
+          ? 'Payment successful! You have 9 listing credits remaining. Listing submitted for review.'
           : 'Payment successful! Listing submitted for review.'
         alert(msg)
       },
@@ -236,9 +236,9 @@ export default function PostListing() {
               className="w-full flex items-center justify-between p-4 rounded-xl border-2 border-primary bg-primary/5 hover:bg-primary/10 transition-all mb-4 text-left relative">
               <div>
                 <div className="font-semibold text-body">Pro Plan <span className="ml-2 text-[10px] bg-primary text-white px-2 py-0.5 rounded-full font-bold">BEST VALUE</span></div>
-                <div className="text-secondary text-sm">2 listings — save ₹98</div>
+                <div className="text-secondary text-sm">10 listings — save ₹790</div>
               </div>
-              <div className="text-primary font-bold text-lg">₹300</div>
+              <div className="text-primary font-bold text-lg">₹1,200</div>
             </button>
 
             <button onClick={() => setShowPlanPicker(false)}

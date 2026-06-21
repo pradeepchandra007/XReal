@@ -31,7 +31,7 @@ export default function PropertyDetail() {
   const [loading, setLoading] = useState(true)
   const [isSaved, setIsSaved] = useState(false)
   const [lightbox, setLightbox] = useState<number | null>(null)
-  const [form, setForm] = useState({ name: '', email: '', phone: '', message: '' })
+  const [form, setForm] = useState({ phone: '', message: '' })
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState(false)
 
@@ -58,13 +58,19 @@ export default function PropertyDetail() {
   const sendInquiry = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!id) return
+    if (!form.phone.trim()) {
+      alert('Please enter your phone number so the owner can contact you.')
+      return
+    }
     setSending(true)
-    await supabase.from('inquiries').insert({
+    const { error } = await supabase.from('inquiries').insert({
       property_id: id, user_id: user?.id ?? null,
-      message: form.message, phone: form.phone || null, type: 'message',
+      message: form.message, phone: form.phone.trim(), type: 'message',
     })
-    setSending(false); setSent(true)
-    setForm({ name: '', email: '', phone: '', message: '' })
+    setSending(false)
+    if (error) { alert(`Failed to send: ${error.message}`); return }
+    setSent(true)
+    setForm({ phone: '', message: '' })
   }
 
   const images = property?.images?.length ? property.images : []
@@ -215,9 +221,7 @@ export default function PropertyDetail() {
               </div>
             ) : (
               <form onSubmit={sendInquiry} className="space-y-3">
-                <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Your name" className="h-10 text-sm" />
-                <input value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="Email address" type="email" className="h-10 text-sm" />
-                <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="Phone (optional)" className="h-10 text-sm" />
+                <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="Phone number *" type="tel" required className="h-10 text-sm" />
                 <textarea value={form.message} onChange={e => setForm(f => ({ ...f, message: e.target.value }))}
                   placeholder="I'm interested in this property..." rows={4} required className="resize-none text-sm" />
                 <button type="submit" disabled={sending}

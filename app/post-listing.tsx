@@ -210,7 +210,7 @@ export default function PostListingScreen() {
     if (orderData.error) { Alert.alert('Error', orderData.error); return; }
 
     try {
-      const description = plan === 'pro' ? 'Pro Plan — 2 listings for ₹300' : 'Listing fee — ₹199';
+      const description = plan === 'pro' ? 'Pro Plan — 10 listings for ₹1,200' : 'Listing fee — ₹199';
       const payment = await RazorpayCheckout.open({
         key: orderData.key_id,
         amount: String(orderData.amount),
@@ -241,7 +241,7 @@ export default function PostListingScreen() {
       setSaving(false);
       if (error) { Alert.alert('Error', error.message); return; }
       const msg = plan === 'pro'
-        ? 'Payment successful! You have 1 listing credit remaining. Listing submitted for review.'
+        ? 'Payment successful! You have 9 listing credits remaining. Listing submitted for review.'
         : 'Payment successful! Listing submitted for review.';
       Alert.alert('Payment successful!', msg, [
         { text: 'OK', onPress: () => router.push('/my-listings') },
@@ -277,7 +277,7 @@ export default function PostListingScreen() {
               style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderRadius: 12, borderWidth: 2, borderColor: Colors.primary, backgroundColor: Colors.primary + '15', marginBottom: 20 }}>
               <View>
                 <Text style={{ fontWeight: '600', color: Colors.textPrimary }}>Pro Plan  <Text style={{ fontSize: 11, color: Colors.primary, fontWeight: '700' }}>BEST VALUE</Text></Text>
-                <Text style={{ fontSize: 13, color: Colors.textSecondary }}>2 listings — save ₹98</Text>
+                <Text style={{ fontSize: 13, color: Colors.textSecondary }}>10 listings — save ₹790</Text>
               </View>
               <Text style={{ fontSize: 18, fontWeight: '700', color: Colors.primary }}>₹5,000</Text>
             </TouchableOpacity>

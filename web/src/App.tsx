@@ -12,6 +12,10 @@ import Saved from './pages/Saved'
 import Inquiries from './pages/Inquiries'
 import PostListing from './pages/PostListing'
 import MyListings from './pages/MyListings'
+import Pricing from './pages/Pricing'
+import Terms from './pages/Terms'
+import RefundPolicy from './pages/RefundPolicy'
+import Contact from './pages/Contact'
 
 export default function App() {
   return (
@@ -30,6 +34,10 @@ export default function App() {
             <Route path="/profile" element={<Profile />} />
             <Route path="/post-listing" element={<PostListing />} />
             <Route path="/my-listings" element={<MyListings />} />
+            <Route path="/pricing" element={<Pricing />} />
+            <Route path="/terms" element={<Terms />} />
+            <Route path="/refund-policy" element={<RefundPolicy />} />
+            <Route path="/contact" element={<Contact />} />
           </Route>
         </Routes>
       </BrowserRouter>

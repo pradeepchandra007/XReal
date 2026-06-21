@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase, supabaseAdmin } from '../lib/supabase'
 import { Search, MessageSquare, ChevronDown, ChevronUp, Phone, Check, Copy, UserPlus } from 'lucide-react'
 
-const STATUS_OPTIONS = ['pending', 'replied', 'closed']
+const STATUS_OPTIONS = ['pending', 'answered', 'closed']
 
 export default function Inquiries() {
   const [rows, setRows] = useState<any[]>([])
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [updating, setUpdating] = useState<string | null>(null)
   const [callerInputs, setCallerInputs] = useState<Record<string, string>>({})
@@ -16,12 +17,16 @@ export default function Inquiries() {
 
   async function load() {
     setLoading(true)
-    const query = supabase
+    setLoadError(null)
+    const query = supabaseAdmin
       .from('inquiries')
       .select('*, property:properties(title, city, contact_phone)')
       .order('created_at', { ascending: false })
     const { data, error } = filter !== 'all' ? await query.eq('status', filter) : await query
-    if (error) console.error('Inquiries load error:', error)
+    if (error) {
+      console.error('Inquiries load error:', error)
+      setLoadError(`${error.message} (code: ${error.code})`)
+    }
     setRows(data ?? [])
     setLoading(false)
   }
@@ -32,7 +37,7 @@ export default function Inquiries() {
     const phone = callerInputs[id]?.trim()
     if (!phone) return
     setSavingCaller(id)
-    const { error } = await supabase.from('inquiries').update({ caller_phone: phone }).eq('id', id)
+    const { error } = await supabaseAdmin.from('inquiries').update({ caller_phone: phone }).eq('id', id)
     if (error) { alert(`Failed to save: ${error.message}`); setSavingCaller(null); return }
     setSavingCaller(null)
     load()
@@ -40,7 +45,7 @@ export default function Inquiries() {
 
   async function updateStatus(id: string, status: string) {
     setUpdating(id)
-    const { error } = await supabase.from('inquiries').update({ status }).eq('id', id)
+    const { error } = await supabaseAdmin.from('inquiries').update({ status }).eq('id', id)
     if (error) {
       console.error('Status update failed:', error)
       alert(`Failed to update status: ${error.message}`)
@@ -84,6 +89,13 @@ export default function Inquiries() {
         </div>
       </div>
 
+      {loadError && (
+        <div className="mb-4 bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700">
+          <strong>Error loading inquiries:</strong> {loadError}
+          <br /><span className="text-xs text-red-500">Try running in Supabase SQL Editor: <code>GRANT SELECT, UPDATE ON public.inquiries TO service_role;</code></span>
+        </div>
+      )}
+
       <div className="space-y-3">
         {loading ? (
           <div className="py-20 text-center text-gray-400">Loading…</div>
@@ -117,12 +129,6 @@ export default function Inquiries() {
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                <StatusPicker
-                  status={inq.status}
-                  disabled={updating === inq.id}
-                  onChange={s => { updateStatus(inq.id, s) }}
-                  onClick={e => e.stopPropagation()}
-                />
                 {expanded === inq.id ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
               </div>
             </div>
@@ -240,14 +246,16 @@ function StatusPicker({ status, onChange, onClick, disabled }: {
   }, [open])
 
   const badge: Record<string, string> = {
-    pending: 'bg-yellow-50 text-yellow-700 border-yellow-200',
-    replied: 'bg-blue-50 text-blue-700 border-blue-200',
-    closed:  'bg-gray-100 text-gray-500 border-gray-200',
+    pending:  'bg-yellow-50 text-yellow-700 border-yellow-200',
+    replied:  'bg-blue-50 text-blue-700 border-blue-200',
+    answered: 'bg-green-50 text-green-700 border-green-200',
+    closed:   'bg-gray-100 text-gray-500 border-gray-200',
   }
   const dot: Record<string, string> = {
-    pending: 'bg-yellow-400',
-    replied: 'bg-blue-400',
-    closed:  'bg-gray-400',
+    pending:  'bg-yellow-400',
+    replied:  'bg-blue-400',
+    answered: 'bg-green-400',
+    closed:   'bg-gray-400',
   }
 
   return (

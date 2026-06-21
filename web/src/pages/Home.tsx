@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, Building2, Home as HomeIcon, Castle, TreePine } from 'lucide-react'
+import { ArrowRight, Building, House, Landmark, Trees } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import PropertyCard from '../components/PropertyCard'
 import SearchBar from '../components/SearchBar'
 import type { Property } from '../types'
 
 const TYPES = [
-  { value: 'apartment', label: 'Apartments', icon: Building2, color: '#3ECF8E' },
-  { value: 'house',     label: 'Houses',     icon: HomeIcon,  color: '#E84393' },
-  { value: 'villa',     label: 'Villas',     icon: Castle,    color: '#F0B429' },
-  { value: 'land',      label: 'Land',       icon: TreePine,  color: '#3D9CF5' },
+  { value: 'apartment', label: 'Apartments', icon: Building,  color: '#3ECF8E' },
+  { value: 'house',     label: 'Houses',     icon: House,     color: '#E84393' },
+  { value: 'villa',     label: 'Villas',     icon: Landmark,  color: '#F0B429' },
+  { value: 'land',      label: 'Land',       icon: Trees,     color: '#3D9CF5' },
 ]
 
 export default function Home() {

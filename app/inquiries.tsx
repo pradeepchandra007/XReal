@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  View, Text, FlatList, StyleSheet, TouchableOpacity, ActivityIndicator,
+  View, Text, FlatList, StyleSheet, TouchableOpacity, ActivityIndicator, Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, Stack } from 'expo-router';
@@ -9,30 +9,55 @@ import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/authStore';
 import { Colors, Shadows } from '@/constants/Colors';
 
-const STATUS_COLOR: Record<string, string> = {
-  pending:  '#F0B429',
-  replied:  '#3D9CF5',
-  closed:   '#A0ABBE',
-};
-
 export default function MyInquiriesScreen() {
   const { user } = useAuthStore();
-  const [rows, setRows] = useState<any[]>([]);
+  const [tab, setTab] = useState<'sent' | 'received'>('sent');
+  const [sent, setSent] = useState<any[]>([]);
+  const [received, setReceived] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!user) return;
-    supabase
-      .from('inquiries')
-      .select('*, property:properties(title, city, images)')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false })
-      .then(({ data, error }) => {
-        if (error) console.error('My inquiries error:', error);
-        setRows(data ?? []);
-        setLoading(false);
-      });
+    const fetchAll = async () => {
+      setLoading(true);
+
+      const { data: sentData } = await supabase
+        .from('inquiries')
+        .select('*, property:properties(title, city, images)')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+
+      const { data: myProps } = await supabase
+        .from('properties')
+        .select('id')
+        .eq('user_id', user.id);
+
+      const propIds = (myProps ?? []).map((p: any) => p.id);
+      let receivedData: any[] = [];
+      if (propIds.length > 0) {
+        const { data } = await supabase
+          .from('inquiries')
+          .select('*, property:properties(title, city, images)')
+          .in('property_id', propIds)
+          .order('created_at', { ascending: false });
+        receivedData = data ?? [];
+      }
+
+      setSent(sentData ?? []);
+      setReceived(receivedData);
+      setLoading(false);
+    };
+    fetchAll();
   }, [user]);
+
+  const rows = tab === 'sent' ? sent : received;
+
+  const handlePhonePress = async (inqId: string, phone: string) => {
+    const { error } = await supabase.from('inquiries').update({ status: 'answered' }).eq('id', inqId);
+    if (error) console.error('mark answered failed:', error.message);
+    else setReceived(prev => prev.map(r => r.id === inqId ? { ...r, status: 'answered' } : r));
+    Linking.openURL(`tel:${phone}`);
+  };
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -43,8 +68,35 @@ export default function MyInquiriesScreen() {
         <TouchableOpacity onPress={() => router.back()} hitSlop={12}>
           <Ionicons name="arrow-back" size={22} color={Colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.heading}>My Inquiries</Text>
+        <Text style={styles.heading}>Inquiries</Text>
         <View style={{ width: 22 }} />
+      </View>
+
+      {/* Tabs */}
+      <View style={styles.tabBar}>
+        <TouchableOpacity
+          style={[styles.tab, tab === 'sent' && styles.tabActive]}
+          onPress={() => setTab('sent')}
+        >
+          <Text style={[styles.tabText, tab === 'sent' && styles.tabTextActive]}>
+            Sent{sent.length > 0 ? ` (${sent.length})` : ''}
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.tab, tab === 'received' && styles.tabActive]}
+          onPress={() => setTab('received')}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={[styles.tabText, tab === 'received' && styles.tabTextActive]}>
+              Received{received.length > 0 && received.filter(r => r.status === 'pending').length === 0 ? ` (${received.length})` : ''}
+            </Text>
+            {received.filter(r => r.status === 'pending').length > 0 && (
+              <View style={styles.unreadBadge}>
+                <Text style={styles.unreadBadgeText}>{received.filter(r => r.status === 'pending').length}</Text>
+              </View>
+            )}
+          </View>
+        </TouchableOpacity>
       </View>
 
       {loading ? (
@@ -54,10 +106,14 @@ export default function MyInquiriesScreen() {
       ) : rows.length === 0 ? (
         <View style={styles.center}>
           <Ionicons name="mail-outline" size={52} color={Colors.textMuted} />
-          <Text style={styles.emptyText}>No inquiries yet.</Text>
-          <TouchableOpacity onPress={() => router.push('/(tabs)/listings')}>
-            <Text style={styles.browseLink}>Browse listings →</Text>
-          </TouchableOpacity>
+          <Text style={styles.emptyText}>
+            {tab === 'sent' ? 'No inquiries sent yet.' : 'No inquiries received yet.'}
+          </Text>
+          {tab === 'sent' && (
+            <TouchableOpacity onPress={() => router.push('/(tabs)/listings')}>
+              <Text style={styles.browseLink}>Browse listings →</Text>
+            </TouchableOpacity>
+          )}
         </View>
       ) : (
         <FlatList
@@ -83,23 +139,46 @@ export default function MyInquiriesScreen() {
                     {item.property?.city ?? ''}
                   </Text>
                 </View>
-                <View style={[styles.statusBadge, { backgroundColor: `${STATUS_COLOR[item.status] ?? Colors.textMuted}20` }]}>
-                  <View style={[styles.statusDot, { backgroundColor: STATUS_COLOR[item.status] ?? Colors.textMuted }]} />
-                  <Text style={[styles.statusText, { color: STATUS_COLOR[item.status] ?? Colors.textMuted }]}>
-                    {item.status}
+                <View style={[
+                  styles.statusBadge,
+                  item.status === 'answered' ? styles.statusAnswered :
+                  item.status === 'closed' ? styles.statusClosed : styles.statusUnread,
+                ]}>
+                  <Text style={[
+                    styles.statusText,
+                    item.status === 'answered' ? styles.statusAnsweredText :
+                    item.status === 'closed' ? styles.statusClosedText : styles.statusUnreadText,
+                  ]}>
+                    {item.status === 'answered' ? 'Answered' : item.status === 'closed' ? 'Closed' : 'Unread'}
                   </Text>
                 </View>
               </View>
 
+              {tab === 'received' && (
+                <View style={styles.buyerRow}>
+                  <Ionicons name="person-outline" size={12} color={Colors.textMuted} />
+                  <Text style={styles.buyerName}>{item.name}</Text>
+                  {item.phone ? (
+                    <Text style={styles.buyerContact}>· {item.phone}</Text>
+                  ) : null}
+                  {item.email ? (
+                    <Text style={styles.buyerContact}>· {item.email}</Text>
+                  ) : null}
+                </View>
+              )}
+
               <Text style={styles.message} numberOfLines={2}>{item.message}</Text>
 
               <View style={styles.cardBottom}>
-                <Ionicons name="call-outline" size={12} color={Colors.textMuted} />
-                <Text style={styles.metaText}>{item.phone}</Text>
-                <Text style={styles.dot}>·</Text>
                 <Text style={styles.metaText}>
                   {new Date(item.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                 </Text>
+                {tab === 'received' && item.phone && (
+                  <TouchableOpacity style={styles.callBtn} onPress={() => handlePhonePress(item.id, item.phone)}>
+                    <Ionicons name="call" size={17} color="#fff" />
+                    <Text style={styles.callBtnText}>Call</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             </TouchableOpacity>
           )}
@@ -116,6 +195,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20, paddingVertical: 16,
   },
   heading: { fontSize: 18, fontWeight: '700', color: Colors.textPrimary },
+  tabBar: {
+    flexDirection: 'row', marginHorizontal: 16, marginBottom: 16,
+    backgroundColor: Colors.surface2 ?? '#F3F4F6', borderRadius: 12, padding: 4,
+  },
+  tab: { flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: 'center' },
+  tabActive: { backgroundColor: Colors.surface },
+  tabText: { fontSize: 13, fontWeight: '600', color: Colors.textSecondary },
+  tabTextActive: { color: Colors.textPrimary },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   emptyText: { fontSize: 16, color: Colors.textSecondary },
   browseLink: { fontSize: 14, color: Colors.primary, fontWeight: '600' },
@@ -133,14 +220,27 @@ const styles = StyleSheet.create({
   cardInfo: { flex: 1 },
   propertyTitle: { fontSize: 14, fontWeight: '600', color: Colors.textPrimary },
   propertyCity: { fontSize: 12, color: Colors.textMuted, marginTop: 1 },
-  statusBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    paddingHorizontal: 8, paddingVertical: 4, borderRadius: 20,
-  },
-  statusDot: { width: 6, height: 6, borderRadius: 3 },
-  statusText: { fontSize: 11, fontWeight: '600', textTransform: 'capitalize' },
+  buyerRow: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' },
+  buyerName: { fontSize: 12, fontWeight: '600', color: Colors.textSecondary },
+  buyerContact: { fontSize: 12, color: Colors.primary },
   message: { fontSize: 13, color: Colors.textSecondary, lineHeight: 19 },
-  cardBottom: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  cardBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   metaText: { fontSize: 11, color: Colors.textMuted },
-  dot: { color: Colors.textMuted, fontSize: 11 },
+  callBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: '#22C55E', borderRadius: 14, paddingHorizontal: 18, paddingVertical: 10,
+  },
+  callBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },
+  unreadBadge: {
+    backgroundColor: '#F97316', borderRadius: 10, paddingHorizontal: 6, paddingVertical: 2,
+  },
+  unreadBadgeText: { fontSize: 10, fontWeight: '700', color: '#fff' },
+  statusBadge: { borderRadius: 8, paddingHorizontal: 7, paddingVertical: 3 },
+  statusUnread: { backgroundColor: '#FFF0E5' },
+  statusAnswered: { backgroundColor: '#ECFDF5' },
+  statusClosed: { backgroundColor: '#F3F4F6' },
+  statusText: { fontSize: 10, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
+  statusUnreadText: { color: '#EA580C' },
+  statusAnsweredText: { color: '#059669' },
+  statusClosedText: { color: '#6B7280' },
 });
