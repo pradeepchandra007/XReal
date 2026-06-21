@@ -29,6 +29,9 @@ export default function PostListing() {
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [paymentPending, setPaymentPending] = useState(false)
+  const [showPlanPicker, setShowPlanPicker] = useState(false)
+  const [pendingToken, setPendingToken] = useState<string | undefined>()
   const [phoneSuggestions, setPhoneSuggestions] = useState<string[]>([])
   const [showPhoneSuggestions, setShowPhoneSuggestions] = useState(false)
 
@@ -75,14 +78,7 @@ export default function PostListing() {
     if (v && !amenities.includes(v)) { setAmenities(a => [...a, v]); setAmenityInput('') }
   }
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault(); setError('')
-    if (!form.title.trim()) { setError('Title is required'); return }
-    if (!form.price)        { setError('Price is required'); return }
-    if (!form.city.trim())    { setError('City is required'); return }
-    if (!form.address.trim()) { setError('Street address is required'); return }
-    if (!form.contact_phone.trim()) { setError('Contact number is required'); return }
-    setSaving(true)
+  const doInsert = async () => {
     const phone = form.contact_phone.trim()
     const [{ error }] = await Promise.all([
       supabase.from('properties').insert({
@@ -99,15 +95,160 @@ export default function PostListing() {
       }),
       supabase.from('profiles').update({ phone }).eq('id', user.id),
     ])
+    return error
+  }
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setError('')
+    if (!form.title.trim()) { setError('Title is required'); return }
+    if (!form.price)        { setError('Price is required'); return }
+    if (!form.city.trim())    { setError('City is required'); return }
+    if (!form.address.trim()) { setError('Street address is required'); return }
+    if (!form.contact_phone.trim()) { setError('Contact number is required'); return }
+
+    setSaving(true)
+
+    const { data: session } = await supabase.auth.getSession()
+    const token = session?.session?.access_token
+
+    // Call edge function without a plan first — checks free/credits
+    let orderData: any = {}
+    try {
+      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/create-razorpay-order`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      })
+      if (!res.ok) { const t = await res.text(); throw new Error(t || `Server error ${res.status}`) }
+      orderData = await res.json()
+    } catch (e: any) {
+      setSaving(false)
+      setError(e.message || 'Could not initiate payment. Please try again.')
+      return
+    }
     setSaving(false)
-    if (error) { setError(error.message); return }
-    navigate('/profile')
-    alert('Listing submitted for review!')
+
+    if (orderData.error) { setError(orderData.error); return }
+
+    if (orderData.free) {
+      const err = await doInsert()
+      if (err) { setError(err.message); return }
+      navigate('/my-listings')
+      alert('Listing submitted for review!')
+      return
+    }
+
+    if (orderData.needs_payment) {
+      // Show plan picker — store token for later use
+      setPendingToken(token)
+      setShowPlanPicker(true)
+      return
+    }
+  }
+
+  async function launchPayment(plan: 'single' | 'pro') {
+    setShowPlanPicker(false)
+    const token = pendingToken
+    setSaving(true)
+
+    let orderData: any = {}
+    try {
+      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/create-razorpay-order`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan }),
+      })
+      if (!res.ok) { const t = await res.text(); throw new Error(t || `Server error ${res.status}`) }
+      orderData = await res.json()
+    } catch (e: any) {
+      setSaving(false)
+      setError(e.message || 'Could not initiate payment. Please try again.')
+      return
+    }
+    setSaving(false)
+
+    if (orderData.error) { setError(orderData.error); return }
+
+    const description = plan === 'pro' ? 'Pro Plan — 2 listings for ₹300' : 'Listing fee — ₹199'
+    setPaymentPending(true)
+    const options = {
+      key: orderData.key_id,
+      amount: orderData.amount,
+      currency: orderData.currency,
+      name: 'XReal',
+      description,
+      order_id: orderData.order_id,
+      method: { upi: true, card: true, netbanking: true, wallet: true },
+      handler: async (response: any) => {
+        setPaymentPending(false)
+        setSaving(true)
+        const verifyRes = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/verify-razorpay-payment`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            razorpay_order_id: response.razorpay_order_id,
+            razorpay_payment_id: response.razorpay_payment_id,
+            razorpay_signature: response.razorpay_signature,
+            plan,
+          }),
+        })
+        const verifyData = await verifyRes.json()
+        if (!verifyData.verified) { setSaving(false); setError('Payment verification failed. Contact support.'); return }
+        const err = await doInsert()
+        setSaving(false)
+        if (err) { setError(err.message); return }
+        navigate('/my-listings')
+        const msg = plan === 'pro'
+          ? 'Payment successful! You have 1 listing credit remaining. Listing submitted for review.'
+          : 'Payment successful! Listing submitted for review.'
+        alert(msg)
+      },
+      modal: { ondismiss: () => setPaymentPending(false) },
+      prefill: { contact: form.contact_phone },
+      theme: { color: '#3ECF8E' },
+    }
+    // @ts-ignore
+    const rzp = new window.Razorpay(options)
+    rzp.open()
   }
 
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-10">
+
+      {/* Plan Picker Modal */}
+      {showPlanPicker && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
+          <div className="bg-surface rounded-2xl p-6 w-full max-w-sm shadow-2xl border border-border">
+            <h2 className="text-lg font-bold text-body mb-1">Choose a plan</h2>
+            <p className="text-secondary text-sm mb-5">Your first listing was free. Select a plan to continue.</p>
+
+            <button onClick={() => launchPayment('single')}
+              className="w-full flex items-center justify-between p-4 rounded-xl border border-border hover:border-primary bg-surface2 hover:bg-primary/5 transition-all mb-3 text-left">
+              <div>
+                <div className="font-semibold text-body">Single Listing</div>
+                <div className="text-secondary text-sm">Post 1 listing</div>
+              </div>
+              <div className="text-primary font-bold text-lg">₹199</div>
+            </button>
+
+            <button onClick={() => launchPayment('pro')}
+              className="w-full flex items-center justify-between p-4 rounded-xl border-2 border-primary bg-primary/5 hover:bg-primary/10 transition-all mb-4 text-left relative">
+              <div>
+                <div className="font-semibold text-body">Pro Plan <span className="ml-2 text-[10px] bg-primary text-white px-2 py-0.5 rounded-full font-bold">BEST VALUE</span></div>
+                <div className="text-secondary text-sm">2 listings — save ₹98</div>
+              </div>
+              <div className="text-primary font-bold text-lg">₹300</div>
+            </button>
+
+            <button onClick={() => setShowPlanPicker(false)}
+              className="w-full text-center text-secondary text-sm hover:text-body transition-colors">
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
       <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-secondary hover:text-body text-sm mb-8 transition-colors">
         <ArrowLeft size={16} /> Back
       </button>
@@ -291,7 +432,7 @@ export default function PostListing() {
 
         <button type="submit" disabled={saving}
           className="w-full bg-primary hover:bg-primaryDk disabled:opacity-60 text-white py-3.5 rounded-xl font-bold text-base transition-colors shadow-sm">
-          {saving ? 'Submitting…' : 'Submit Listing'}
+          {saving ? 'Please wait…' : paymentPending ? 'Complete Payment…' : 'Submit Listing'}
         </button>
       </form>
     </div>
