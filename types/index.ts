@@ -9,37 +9,22 @@ export interface Property {
   type: PropertyType;
   listingType: ListingType;
   status: PropertyStatus;
-  price: number;          // USD — sale price or annual lease rate
+  price: number;
   priceUnit: 'total' | 'sqft' | 'month';
-  size: number;           // square feet
+  size: number;
   address: string;
   city: string;
   state: string;
   zip: string;
   latitude: number;
   longitude: number;
-  images: string[];       // Supabase Storage URLs
+  images: string[];
   features: string[];
   parkingSpaces?: number;
   yearBuilt?: number;
-  zoning?: string;
-  agentId: string;
-  agent?: Agent;
+  userId: string;
   createdAt: string;
   updatedAt: string;
-}
-
-export interface Agent {
-  id: string;
-  userId: string;
-  name: string;
-  email: string;
-  phone: string;
-  avatar?: string;
-  company: string;
-  bio?: string;
-  licenseNumber: string;
-  propertiesCount?: number;
 }
 
 export interface User {
@@ -48,7 +33,6 @@ export interface User {
   name: string;
   avatar?: string;
   savedProperties: string[];
-  role: 'buyer' | 'agent' | 'admin';
   createdAt: string;
 }
 
@@ -56,7 +40,6 @@ export interface Inquiry {
   id: string;
   propertyId: string;
   userId: string;
-  agentId: string;
   message: string;
   phone?: string;
   type: 'message' | 'call';

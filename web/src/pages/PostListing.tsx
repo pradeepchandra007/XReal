@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Upload, X, ArrowLeft, Check, Plus } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -15,6 +15,7 @@ const LISTING_TYPES = [{ label: 'For Sale', value: 'sale' }, { label: 'For Lease
 const EMPTY = {
   title: '', description: '', type: 'apartment', listing_type: 'sale',
   price: '', price_unit: 'total', size: '', address: '', city: '', state: '', zip: '',
+  contact_phone: '',
 }
 
 export default function PostListing() {
@@ -28,6 +29,18 @@ export default function PostListing() {
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [phoneSuggestions, setPhoneSuggestions] = useState<string[]>([])
+  const [showPhoneSuggestions, setShowPhoneSuggestions] = useState(false)
+
+  // Load phone numbers from user's existing listings once
+  useEffect(() => {
+    if (!user) return
+    supabase.from('properties').select('contact_phone').eq('user_id', user.id).not('contact_phone', 'is', null)
+      .then(({ data }) => {
+        const unique = [...new Set((data ?? []).map((r: any) => r.contact_phone).filter(Boolean))]
+        setPhoneSuggestions(unique)
+      })
+  }, [user])
 
   if (!user) return (
     <div className="max-w-lg mx-auto px-4 py-24 text-center">
@@ -68,18 +81,24 @@ export default function PostListing() {
     if (!form.price)        { setError('Price is required'); return }
     if (!form.city.trim())    { setError('City is required'); return }
     if (!form.address.trim()) { setError('Street address is required'); return }
+    if (!form.contact_phone.trim()) { setError('Contact number is required'); return }
     setSaving(true)
-    const { error } = await supabase.from('properties').insert({
-      title: form.title.trim(), description: form.description.trim(),
-      type: form.type, listing_type: form.listing_type,
-      price: Number(form.price), price_unit: form.price_unit,
-      size: Number(form.size) || 0,
-      address: form.address.trim(), city: form.city.trim(),
-      state: form.state.trim(), zip: form.zip.trim(),
-      images, features: amenities,
-      status: 'pending', latitude: 0, longitude: 0,
-      agent_id: null, user_id: user.id,
-    })
+    const phone = form.contact_phone.trim()
+    const [{ error }] = await Promise.all([
+      supabase.from('properties').insert({
+        title: form.title.trim(), description: form.description.trim(),
+        type: form.type, listing_type: form.listing_type,
+        price: Number(form.price), price_unit: form.price_unit,
+        size: Number(form.size) || 0,
+        address: form.address.trim(), city: form.city.trim(),
+        state: form.state.trim(), zip: form.zip.trim(),
+        images, features: amenities,
+        contact_phone: phone,
+        status: 'pending', latitude: 0, longitude: 0,
+        user_id: user.id,
+      }),
+      supabase.from('profiles').update({ phone }).eq('id', user.id),
+    ])
     setSaving(false)
     if (error) { setError(error.message); return }
     navigate('/profile')
@@ -175,6 +194,40 @@ export default function PostListing() {
             <Field label="State" value={form.state} onChange={v => set('state', v)} placeholder="Telangana" />
           </div>
           <Field label="ZIP" value={form.zip} onChange={v => set('zip', v)} placeholder="500001" />
+        </Section>
+
+        {/* Contact */}
+        <Section title="Contact">
+          <div>
+            <label className="text-xs font-semibold text-secondary uppercase tracking-wider block mb-2">Contact Number *</label>
+            <div className="relative">
+              <input
+                value={form.contact_phone}
+                onChange={e => set('contact_phone', e.target.value)}
+                onFocus={() => phoneSuggestions.length > 0 && setShowPhoneSuggestions(true)}
+                onBlur={() => setTimeout(() => setShowPhoneSuggestions(false), 150)}
+                placeholder="+91 98765 43210"
+                type="tel"
+                className="h-10 text-sm w-full"
+              />
+              {showPhoneSuggestions && phoneSuggestions.filter(p => !form.contact_phone || p.includes(form.contact_phone)).length > 0 && (
+                <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-border rounded-xl shadow-lg z-20 overflow-hidden">
+                  <p className="text-[10px] font-bold text-muted uppercase tracking-widest px-3 pt-2.5 pb-1">Your previous numbers</p>
+                  {phoneSuggestions.filter(p => !form.contact_phone || p.includes(form.contact_phone)).map(p => (
+                    <button
+                      key={p}
+                      type="button"
+                      onMouseDown={() => { set('contact_phone', p); setShowPhoneSuggestions(false) }}
+                      className="w-full text-left px-3 py-2 text-sm text-body hover:bg-surface2 transition-colors"
+                    >
+                      {p}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <p className="text-xs text-muted mt-1.5">This number will be shown to interested buyers/tenants.</p>
+          </div>
         </Section>
 
         {/* Amenities */}

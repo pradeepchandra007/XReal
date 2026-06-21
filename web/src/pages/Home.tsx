@@ -21,7 +21,7 @@ export default function Home() {
   useEffect(() => {
     supabase
       .from('properties')
-      .select('*, agent:agents(*)')
+      .select('*')
       .eq('status', 'active')
       .order('created_at', { ascending: false })
       .limit(6)

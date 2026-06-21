@@ -126,10 +126,13 @@ function StatPill({ icon, value }: { icon: any; value: string }) {
 }
 
 function formatPrice(price: number, unit: string, listingType: string): string {
-  const formatted = `₹${Number(price).toLocaleString('en-IN')}`;
-  if (unit === 'sqft') return `${formatted}/SF`;
-  if (unit === 'month') return `${formatted}/mo`;
-  return formatted;
+  const n = Number(price);
+  const base = n >= 10000000 ? `₹${(n / 10000000).toFixed(2).replace(/\.?0+$/, '')}Cr`
+             : n >= 100000   ? `₹${(n / 100000).toFixed(2).replace(/\.?0+$/, '')}L`
+             : `₹${n.toLocaleString('en-IN')}`;
+  if (unit === 'sqft') return `${base}/SF`;
+  if (unit === 'month') return `${base}/mo`;
+  return base;
 }
 
 const styles = StyleSheet.create({

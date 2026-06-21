@@ -1,19 +1,20 @@
-import React, { useEffect, useRef, useState, KeyboardEvent } from 'react'
+import React, { useEffect, useRef, useState, KeyboardEvent, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
-import { Plus, Pencil, Trash2, Search, X, Upload, ImagePlus, ChevronDown, Check, MapPin, Building2, DollarSign, Calendar, Car, Tag, Star } from 'lucide-react'
+import { Plus, Pencil, Trash2, Search, X, Upload, ImagePlus, ChevronDown, Check, MapPin, Building2, DollarSign, Calendar, Car, Tag, Star, ZoomIn, ChevronLeft, ChevronRight } from 'lucide-react'
 
 const EMPTY = {
   title: '', description: '', type: 'apartment', listing_type: 'lease',
   status: 'active', featured: false, price: '', price_unit: 'month',
   size: '', address: '', city: '', state: '', zip: '',
   latitude: '', longitude: '', parking_spaces: '', year_built: '',
-  zoning: '', agent_id: '',
+  zoning: '', contact_phone: '',
 }
 
 export default function Properties() {
   const [rows, setRows] = useState<any[]>([])
-  const [agents, setAgents] = useState<any[]>([])
   const [search, setSearch] = useState('')
+  const [suggestions, setSuggestions] = useState<any[]>([])
+  const [showSuggestions, setShowSuggestions] = useState(false)
   const [loading, setLoading] = useState(true)
   const [modal, setModal] = useState<'add' | 'edit' | null>(null)
   const [form, setForm] = useState<any>(EMPTY)
@@ -22,32 +23,58 @@ export default function Properties() {
   const [detail, setDetail] = useState<any>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [amenityInput, setAmenityInput] = useState('')
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null)
 
-  async function load() {
+  async function load(q = '') {
     setLoading(true)
-    const { data } = await supabase
-      .from('properties')
-      .select('*, agent:agents(name)')
-      .order('created_at', { ascending: false })
+    let query = supabase.from('properties').select('*').order('created_at', { ascending: false })
+    if (q) {
+      query = query.or(
+        `title.ilike.%${q}%,city.ilike.%${q}%,contact_phone.ilike.%${q}%,address.ilike.%${q}%`
+      )
+    }
+    const { data } = await query
     setRows(data ?? [])
     setLoading(false)
   }
 
-  async function loadAgents() {
-    const { data } = await supabase.from('agents').select('id, name')
-    setAgents(data ?? [])
+  const fetchSuggestions = useCallback(async (q: string) => {
+    if (!q.trim()) { setSuggestions([]); return }
+    const { data } = await supabase
+      .from('properties')
+      .select('id, title, city, contact_phone, images, type')
+      .or(`title.ilike.%${q}%,city.ilike.%${q}%,contact_phone.ilike.%${q}%`)
+      .limit(6)
+    setSuggestions(data ?? [])
+  }, [])
+
+  useEffect(() => { load() }, [])
+
+  function handleSearchChange(value: string) {
+    setSearch(value)
+    setShowSuggestions(true)
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    debounceRef.current = setTimeout(() => fetchSuggestions(value), 250)
   }
 
-  useEffect(() => { load(); loadAgents() }, [])
+  function applySearch(q: string) {
+    setSearch(q)
+    setShowSuggestions(false)
+    setSuggestions([])
+    load(q)
+  }
 
-  const filtered = rows.filter(r =>
-    r.title.toLowerCase().includes(search.toLowerCase()) ||
-    r.city.toLowerCase().includes(search.toLowerCase())
-  )
+  function clearSearch() {
+    setSearch('')
+    setSuggestions([])
+    setShowSuggestions(false)
+    load('')
+  }
 
-  function openAdd() { setForm({ ...EMPTY, agent_id: agents[0]?.id ?? '' }); setModal('add') }
+  function openAdd() { setForm({ ...EMPTY }); setModal('add') }
   function openEdit(row: any) {
-    setForm({ ...row, agent_id: row.agent_id ?? '' })
+    setForm({ ...row })
     setModal('edit')
   }
 
@@ -84,9 +111,8 @@ export default function Properties() {
       year_built: form.year_built ? Number(form.year_built) : null,
       images: form.images ?? [],
       features: form.features ?? [],
-      agent_id: form.agent_id || null,
+      contact_phone: form.contact_phone || null,
     }
-    delete payload.agent
 
     const { error } = modal === 'add'
       ? await supabase.from('properties').insert(payload)
@@ -124,13 +150,54 @@ export default function Properties() {
 
       {/* Search */}
       <div className="relative mb-5">
-        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 z-10" />
         <input
-          className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-          placeholder="Search by title or city…"
+          className="w-full pl-9 pr-8 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+          placeholder="Search by title, city or phone…"
           value={search}
-          onChange={e => setSearch(e.target.value)}
+          onChange={e => handleSearchChange(e.target.value)}
+          onFocus={() => search && setShowSuggestions(true)}
+          onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+          onKeyDown={e => e.key === 'Enter' && applySearch(search)}
         />
+        {search && (
+          <button onClick={clearSearch} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+            <X size={14} />
+          </button>
+        )}
+        {showSuggestions && suggestions.length > 0 && (
+          <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg z-20 overflow-hidden">
+            {suggestions.map(p => (
+              <button
+                key={p.id}
+                onMouseDown={() => applySearch(p.title)}
+                className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 transition-colors text-left"
+              >
+                {(p.images ?? [])[0] ? (
+                  <img src={p.images[0]} alt="" className="w-8 h-8 rounded-lg object-cover flex-shrink-0" />
+                ) : (
+                  <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center flex-shrink-0">
+                    <Building2 size={14} className="text-gray-400" />
+                  </div>
+                )}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-gray-900 truncate">{p.title}</p>
+                  <div className="flex items-center gap-2 text-xs text-gray-400">
+                    {p.city && <span className="flex items-center gap-1"><MapPin size={10} />{p.city}</span>}
+                    {p.contact_phone && <span>· {p.contact_phone}</span>}
+                  </div>
+                </div>
+                <TypeBadge type={p.type} />
+              </button>
+            ))}
+            <button
+              onMouseDown={() => applySearch(search)}
+              className="w-full px-4 py-2.5 text-xs font-medium text-[#3ECF8E] hover:bg-gray-50 transition-colors text-left border-t border-gray-100"
+            >
+              Search all results for "{search}" →
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Table */}
@@ -143,24 +210,24 @@ export default function Properties() {
               <th className="px-6 py-3 text-left">City</th>
               <th className="px-6 py-3 text-left">Price</th>
               <th className="px-6 py-3 text-left">Status</th>
-              <th className="px-6 py-3 text-left">Agent</th>
+              <th className="px-6 py-3 text-left">Contact</th>
               <th className="px-6 py-3 text-left">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-50">
             {loading ? (
               <tr><td colSpan={7} className="px-6 py-10 text-center text-gray-400">Loading…</td></tr>
-            ) : filtered.length === 0 ? (
+            ) : rows.length === 0 ? (
               <tr><td colSpan={7} className="px-6 py-10 text-center text-gray-400">No properties found</td></tr>
-            ) : filtered.map(p => (
+            ) : rows.map(p => (
               <tr key={p.id} onClick={() => setDetail(p)} className="hover:bg-gray-50 transition-colors cursor-pointer">
                 <td className="px-6 py-4 text-sm font-medium text-gray-900 max-w-xs">
                   <div className="flex items-center gap-3">
                     {(p.images ?? [])[0] ? (
-                      <img src={p.images[0]} alt="" className="w-9 h-9 rounded-lg object-cover flex-shrink-0 border border-gray-100" />
+                      <img src={p.images[0]} alt="" className="w-14 h-14 rounded-xl object-cover flex-shrink-0 border border-gray-100" />
                     ) : (
-                      <div className="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center flex-shrink-0">
-                        <Building2 size={14} className="text-gray-400" />
+                      <div className="w-14 h-14 rounded-xl bg-gray-100 flex items-center justify-center flex-shrink-0">
+                        <Building2 size={18} className="text-gray-300" />
                       </div>
                     )}
                     <div className="min-w-0">
@@ -176,7 +243,7 @@ export default function Properties() {
                   <span className="text-gray-400 text-xs">/{p.price_unit}</span>
                 </td>
                 <td className="px-6 py-4"><StatusBadge status={p.status} /></td>
-                <td className="px-6 py-4 text-sm text-gray-500">{p.agent?.name ?? '—'}</td>
+                <td className="px-6 py-4 text-sm text-gray-500">{p.contact_phone ?? '—'}</td>
                 <td className="px-6 py-4" onClick={e => e.stopPropagation()}>
                   <div className="flex items-center gap-2">
                     <button onClick={() => openEdit(p)} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-primary transition-colors"><Pencil size={15} /></button>
@@ -216,21 +283,31 @@ export default function Properties() {
               {/* Image gallery */}
               {(detail.images ?? []).length > 0 && (
                 <div className="bg-gray-100">
-                  {/* Main image */}
-                  <div className="h-52 w-full overflow-hidden">
+                  {/* Main image — click to open lightbox */}
+                  <div
+                    className="relative h-72 w-full overflow-hidden cursor-zoom-in group"
+                    onClick={() => setLightbox({ images: detail.images, index: 0 })}
+                  >
                     <img src={detail.images[0]} alt={detail.title} className="w-full h-full object-cover" />
+                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
+                      <ZoomIn size={28} className="text-white opacity-0 group-hover:opacity-100 transition-opacity drop-shadow-lg" />
+                    </div>
+                    {detail.images.length > 1 && (
+                      <span className="absolute bottom-2 right-2 bg-black/50 text-white text-xs px-2 py-0.5 rounded-full">
+                        1 / {detail.images.length}
+                      </span>
+                    )}
                   </div>
                   {/* Thumbnail strip */}
                   {detail.images.length > 1 && (
-                    <div className="flex gap-1.5 p-2 overflow-x-auto bg-gray-50 border-b border-gray-100">
+                    <div className="flex gap-2 p-2.5 overflow-x-auto bg-gray-50 border-b border-gray-100">
                       {detail.images.map((url: string, i: number) => (
                         <img
                           key={i}
                           src={url}
                           alt=""
-                          className={`w-16 h-16 flex-shrink-0 rounded-md object-cover cursor-pointer transition-all ${i === 0 ? 'ring-2 ring-[#3ECF8E]' : 'opacity-70 hover:opacity-100'}`}
+                          className={`w-20 h-20 flex-shrink-0 rounded-lg object-cover cursor-pointer transition-all hover:opacity-100 ${i === 0 ? 'ring-2 ring-[#3ECF8E] opacity-100' : 'opacity-60'}`}
                           onClick={() => {
-                            // swap clicked image to front
                             const imgs = [...detail.images]
                             imgs.splice(i, 1)
                             imgs.unshift(url)
@@ -284,7 +361,7 @@ export default function Properties() {
               <div className="px-6 py-5 border-b border-gray-100">
                 <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-3">Details</p>
                 <div className="space-y-2.5">
-                  {detail.agent?.name && <DetailRow icon={<Tag size={13} />} label="Agent" value={detail.agent.name} />}
+                  {detail.contact_phone && <DetailRow icon={<Tag size={13} />} label="Contact" value={detail.contact_phone} />}
                   {detail.parking_spaces && <DetailRow icon={<Car size={13} />} label="Parking" value={`${detail.parking_spaces} spaces`} />}
                   {detail.year_built && <DetailRow icon={<Calendar size={13} />} label="Year built" value={detail.year_built} />}
                   {detail.zoning && <DetailRow icon={<Building2 size={13} />} label="Zoning" value={detail.zoning} />}
@@ -300,6 +377,51 @@ export default function Properties() {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Lightbox */}
+      {lightbox && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/90 flex items-center justify-center"
+          onClick={() => setLightbox(null)}
+        >
+          <button onClick={() => setLightbox(null)} className="absolute top-4 right-4 w-9 h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors">
+            <X size={18} />
+          </button>
+          {lightbox.images.length > 1 && (
+            <>
+              <button
+                onClick={e => { e.stopPropagation(); setLightbox(lb => lb ? { ...lb, index: (lb.index - 1 + lb.images.length) % lb.images.length } : null) }}
+                className="absolute left-4 w-9 h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+              >
+                <ChevronLeft size={20} />
+              </button>
+              <button
+                onClick={e => { e.stopPropagation(); setLightbox(lb => lb ? { ...lb, index: (lb.index + 1) % lb.images.length } : null) }}
+                className="absolute right-4 w-9 h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+              >
+                <ChevronRight size={20} />
+              </button>
+            </>
+          )}
+          <img
+            src={lightbox.images[lightbox.index]}
+            alt=""
+            className="max-h-[90vh] max-w-[90vw] object-contain rounded-lg shadow-2xl"
+            onClick={e => e.stopPropagation()}
+          />
+          {lightbox.images.length > 1 && (
+            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-1.5">
+              {lightbox.images.map((_, i) => (
+                <button
+                  key={i}
+                  onClick={e => { e.stopPropagation(); setLightbox(lb => lb ? { ...lb, index: i } : null) }}
+                  className={`w-1.5 h-1.5 rounded-full transition-colors ${i === lightbox.index ? 'bg-white' : 'bg-white/40'}`}
+                />
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -359,7 +481,7 @@ export default function Properties() {
                   <Field label="Property type" value={form.type} onChange={v => setForm((f:any)=>({...f,type:v}))} options={[{value:'apartment',label:'Apartment'},{value:'house',label:'Individual House'},{value:'villa',label:'Villa'},{value:'land',label:'Land'}]} />
                   <Field label="Listing type" value={form.listing_type} onChange={v => setForm((f:any)=>({...f,listing_type:v}))} options={[{value:'sale',label:'For Sale'},{value:'lease',label:'For Lease'}]} />
                   <Field label="Status" value={form.status} onChange={v => setForm((f:any)=>({...f,status:v}))} options={['active','pending','sold','leased'].map(v=>({value:v,label:v.charAt(0).toUpperCase()+v.slice(1)}))} />
-                  <Field label="Assigned agent" value={form.agent_id} onChange={v => setForm((f:any)=>({...f,agent_id:v}))} options={agents.map(a=>({value:a.id,label:a.name}))} />
+                  <Field label="Contact phone" value={form.contact_phone} onChange={v => setForm((f:any)=>({...f,contact_phone:v}))} />
                 </div>
                 <label className="flex items-center gap-2.5 cursor-pointer mt-1">
                   <input type="checkbox" checked={form.featured} onChange={e => setForm((f:any)=>({...f,featured:e.target.checked}))} className="w-4 h-4 accent-[#3ECF8E]" />

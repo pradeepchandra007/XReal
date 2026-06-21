@@ -60,7 +60,7 @@ export default function MapView() {
   useEffect(() => {
     supabase
       .from('properties')
-      .select('*, agent:agents(*)')
+      .select('*')
       .eq('status', 'active')
       .in('type', ['apartment', 'house', 'villa', 'land'])
       .then(({ data }) => {

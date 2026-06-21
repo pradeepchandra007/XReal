@@ -17,7 +17,7 @@ export default function Saved() {
     if (!user) { setLoading(false); return }
     supabase
       .from('saved_properties')
-      .select('property:properties(*, agent:agents(*))')
+      .select('property:properties(*)')
       .eq('user_id', user.id)
       .then(({ data }) => {
         const props = (data ?? []).map((r: any) => r.property).filter(Boolean) as Property[]

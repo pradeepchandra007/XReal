@@ -22,27 +22,15 @@ export interface Property {
   features: string[]
   parking_spaces?: number
   year_built?: number
-  agent_id: string
-  agent?: Agent
+  user_id: string
   created_at: string
   updated_at: string
-}
-
-export interface Agent {
-  id: string
-  name: string
-  email: string
-  phone: string
-  avatar?: string
-  company: string
-  bio?: string
 }
 
 export interface Inquiry {
   id: string
   property_id: string
   user_id: string | null
-  agent_id: string | null
   message: string
   phone?: string
   type: 'message' | 'call'

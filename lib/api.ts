@@ -9,15 +9,9 @@ function mapProperty(row: any): Property {
     listingType: row.listing_type ?? row.listingType,
     parkingSpaces: row.parking_spaces ?? row.parkingSpaces,
     yearBuilt: row.year_built ?? row.yearBuilt,
-    agentId: row.agent_id ?? row.agentId,
+    userId: row.user_id ?? row.userId,
     createdAt: row.created_at ?? row.createdAt,
     updatedAt: row.updated_at ?? row.updatedAt,
-    agent: row.agent ? {
-      ...row.agent,
-      userId: row.agent.user_id ?? row.agent.userId,
-      licenseNumber: row.agent.license_number ?? row.agent.licenseNumber,
-      createdAt: row.agent.created_at ?? row.agent.createdAt,
-    } : undefined,
   };
 }
 
@@ -26,7 +20,7 @@ function mapProperty(row: any): Property {
 export async function fetchProperties(filters: SearchFilters = {}): Promise<Property[]> {
   let query = supabase
     .from('properties')
-    .select(`*, agent:agents(*)`)
+    .select('*')
     .eq('status', 'active')
     .order('created_at', { ascending: false });
 
@@ -52,7 +46,7 @@ export async function fetchProperties(filters: SearchFilters = {}): Promise<Prop
 export async function fetchPropertyById(id: string): Promise<Property> {
   const { data, error } = await supabase
     .from('properties')
-    .select(`*, agent:agents(*)`)
+    .select('*')
     .eq('id', id)
     .single();
   if (error) throw error;
@@ -62,7 +56,7 @@ export async function fetchPropertyById(id: string): Promise<Property> {
 export async function fetchFeaturedProperties(): Promise<Property[]> {
   const { data, error } = await supabase
     .from('properties')
-    .select(`*, agent:agents(*)`)
+    .select('*')
     .eq('status', 'active')
     .eq('featured', true)
     .limit(6);
@@ -99,18 +93,6 @@ export async function fetchSuggestions(query: string): Promise<string[]> {
   return suggestions.slice(0, 6);
 }
 
-// ─── Agents ────────────────────────────────────────────────────────────────────
-
-export async function fetchAgentById(id: string): Promise<Agent> {
-  const { data, error } = await supabase
-    .from('agents')
-    .select('*')
-    .eq('id', id)
-    .single();
-  if (error) throw error;
-  return data as Agent;
-}
-
 // ─── Saved Properties ──────────────────────────────────────────────────────────
 
 export async function toggleSavedProperty(userId: string, propertyId: string, saved: boolean) {
@@ -132,36 +114,24 @@ export async function toggleSavedProperty(userId: string, propertyId: string, sa
 export async function fetchSavedProperties(userId: string): Promise<Property[]> {
   const { data, error } = await supabase
     .from('saved_properties')
-    .select(`property:properties(*, agent:agents(*))`)
+    .select('property:properties(*)')
     .eq('user_id', userId);
   if (error) throw error;
-  return (data?.map((row: any) => row.property) ?? []) as Property[];
+  return (data?.map((row: any) => mapProperty(row.property)) ?? []);
 }
 
 // ─── Inquiries ─────────────────────────────────────────────────────────────────
 
 export async function submitInquiry(
-  inquiry: Omit<Inquiry, 'id' | 'status' | 'createdAt'> & { userId: string | null }
+  inquiry: { propertyId: string; userId: string | null; message: string; phone?: string; type?: string }
 ): Promise<void> {
-  // Ensure profile row exists before inserting (FK references profiles)
-  if (inquiry.userId) {
-    await supabase.from('profiles').upsert(
-      { id: inquiry.userId },
-      { onConflict: 'id', ignoreDuplicates: true }
-    );
-  }
-
-  const payload = {
+  const { error } = await supabase.from('inquiries').insert({
     property_id: inquiry.propertyId,
     user_id: inquiry.userId ?? null,
-    agent_id: inquiry.agentId,
     message: inquiry.message,
-    phone: inquiry.phone,
+    phone: inquiry.phone ?? null,
     type: inquiry.type ?? 'message',
-  };
-  console.log('submitInquiry payload:', JSON.stringify(payload));
-  const { data, error } = await supabase.from('inquiries').insert(payload).select();
-  console.log('submitInquiry result — data:', JSON.stringify(data), 'error:', JSON.stringify(error));
+  });
   if (error) throw error;
 }
 

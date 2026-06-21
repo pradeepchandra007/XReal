@@ -10,11 +10,13 @@ const TYPE_COLORS: Record<string, string> = {
 }
 
 function formatPrice(price: number, unit: string): string {
-  const fmt = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })
-  const p = fmt.format(price)
-  if (unit === 'sqft') return `${p}/sqft`
-  if (unit === 'month') return `${p}/mo`
-  return p
+  const n = Number(price)
+  const base = n >= 10000000 ? `₹${(n / 10000000).toFixed(2).replace(/\.?0+$/, '')}Cr`
+             : n >= 100000   ? `₹${(n / 100000).toFixed(2).replace(/\.?0+$/, '')}L`
+             : `₹${n.toLocaleString('en-IN')}`
+  if (unit === 'sqft') return `${base}/sqft`
+  if (unit === 'month') return `${base}/mo`
+  return base
 }
 
 interface Props {

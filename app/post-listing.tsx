@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
   TextInput, Alert, ActivityIndicator, Platform, KeyboardAvoidingView,
@@ -35,6 +35,7 @@ const EMPTY = {
   title: '', description: '', type: 'apartment', listing_type: 'sale',
   price: '', price_unit: 'total', size: '',
   address: '', city: '', state: '', zip: '',
+  contact_phone: '',
 };
 
 export default function PostListingScreen() {
@@ -44,6 +45,16 @@ export default function PostListingScreen() {
   const [amenities, setAmenities] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [phoneSuggestions, setPhoneSuggestions] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+    supabase.from('properties').select('contact_phone').eq('user_id', user.id).not('contact_phone', 'is', null)
+      .then(({ data }) => {
+        const unique = [...new Set((data ?? []).map((r: any) => r.contact_phone).filter(Boolean))];
+        setPhoneSuggestions(unique);
+      });
+  }, [user]);
 
   const set = (key: string, val: string) => setForm((f: any) => ({ ...f, [key]: val }));
 
@@ -98,28 +109,33 @@ export default function PostListingScreen() {
     if (!form.price) { Alert.alert('Price required'); return; }
     if (!form.city.trim())    { Alert.alert('City required'); return; }
     if (!form.address.trim()) { Alert.alert('Address required', 'Please enter a street address.'); return; }
+    if (!form.contact_phone.trim()) { Alert.alert('Contact number required', 'Please enter a contact phone number.'); return; }
 
     setSaving(true);
-    const { error } = await supabase.from('properties').insert({
-      title: form.title.trim(),
-      description: form.description.trim(),
-      type: form.type,
-      listing_type: form.listing_type,
-      price: Number(form.price),
-      price_unit: form.price_unit,
-      size: Number(form.size) || 0,
-      address: form.address.trim(),
-      city: form.city.trim(),
-      state: form.state.trim(),
-      zip: form.zip.trim(),
-      images,
-      features: amenities,
-      status: 'pending',
-      latitude: 0,
-      longitude: 0,
-      agent_id: null,
-      user_id: user.id,
-    });
+    const phone = form.contact_phone.trim();
+    const [{ error }] = await Promise.all([
+      supabase.from('properties').insert({
+        title: form.title.trim(),
+        description: form.description.trim(),
+        type: form.type,
+        listing_type: form.listing_type,
+        price: Number(form.price),
+        price_unit: form.price_unit,
+        size: Number(form.size) || 0,
+        address: form.address.trim(),
+        city: form.city.trim(),
+        state: form.state.trim(),
+        zip: form.zip.trim(),
+        images,
+        features: amenities,
+        contact_phone: phone,
+        status: 'pending',
+        latitude: 0,
+        longitude: 0,
+        user_id: user.id,
+      }),
+      supabase.from('profiles').update({ phone }).eq('id', user.id),
+    ]);
     setSaving(false);
 
     if (error) { Alert.alert('Error', error.message); return; }
@@ -223,6 +239,24 @@ export default function PostListingScreen() {
               </View>
             </View>
             <Field label="ZIP" value={form.zip} onChange={v => set('zip', v)} placeholder="500001" keyboardType="numeric" />
+          </Section>
+
+          {/* Contact */}
+          <Section title="Contact">
+            <Field label="Contact Number *" value={form.contact_phone} onChange={v => set('contact_phone', v)} placeholder="+91 98765 43210" keyboardType="phone-pad" />
+            {phoneSuggestions.filter(p => !form.contact_phone || p.includes(form.contact_phone)).length > 0 && (
+              <>
+                <Text style={styles.contactHintLabel}>Your previous numbers</Text>
+                <View style={styles.phoneSuggestions}>
+                  {phoneSuggestions.filter(p => !form.contact_phone || p.includes(form.contact_phone)).map(p => (
+                    <TouchableOpacity key={p} style={styles.phoneChip} onPress={() => set('contact_phone', p)}>
+                      <Text style={styles.phoneChipText}>{p}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </>
+            )}
+            <Text style={styles.contactHint}>This number will be shown to interested buyers/tenants.</Text>
           </Section>
 
           {/* Amenities */}
@@ -364,6 +398,11 @@ const styles = StyleSheet.create({
   customChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.background, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: Colors.border },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
   noticeText: { fontSize: 12, color: Colors.textMuted, flex: 1 },
+  contactHintLabel: { fontSize: 11, fontWeight: '600', color: Colors.textMuted, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 },
+  phoneSuggestions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
+  phoneChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, borderWidth: 1.5, borderColor: Colors.primary, backgroundColor: `${Colors.primary}10` },
+  phoneChipText: { fontSize: 13, color: Colors.primary, fontWeight: '600' },
+  contactHint: { fontSize: 11, color: Colors.textMuted, marginTop: 2 },
   submitBtn: { backgroundColor: Colors.primary, borderRadius: 14, padding: 16, alignItems: 'center' },
   submitText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 });

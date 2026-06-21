@@ -4,7 +4,7 @@ import Layout from './components/Layout'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import Properties from './pages/Properties'
-import Agents from './pages/Agents'
+import Employees from './pages/Agents'
 import Users from './pages/Users'
 import Inquiries from './pages/Inquiries'
 
@@ -26,10 +26,10 @@ function AppRoutes() {
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="properties" element={<Properties />} />
-        <Route path="agents" element={
+        <Route path="employees" element={
           role === 'employee'
             ? <Navigate to="/dashboard" replace />
-            : <Agents />
+            : <Employees />
         } />
         <Route path="users" element={<Users />} />
         <Route path="inquiries" element={<Inquiries />} />

@@ -87,29 +87,9 @@ export default function PropertyDetailScreen() {
     );
   };
 
-  const handleCallAgent = async () => {
-    console.log('handleCallAgent fired, agent:', property?.agent?.phone, 'user:', user?.id);
-    if (!property?.agent?.phone) { Alert.alert('No phone number', 'Agent phone not available.'); return; }
-    // Log first, then dial
-    try {
-      await submitInquiry({
-        propertyId: property.id,
-        userId: user?.id ?? null,
-        agentId: property.agentId,
-        message: 'Called agent directly.',
-        phone: property.agent.phone,
-        type: 'call',
-      });
-      console.log('Call inquiry inserted OK');
-    } catch (e) {
-      console.error('Call inquiry log failed:', JSON.stringify(e));
-    }
-    Linking.openURL(`tel:${property.agent.phone}`);
-  };
-
   const handleSubmitInquiry = async () => {
     if (!user) { setShowInquiry(false); router.push('/(auth)/sign-in'); return; }
-    if (!phone.trim()) { Alert.alert('Phone required', 'Please enter your phone number so the agent can contact you.'); return; }
+    if (!phone.trim()) { Alert.alert('Phone required', 'Please enter your phone number so the owner can contact you.'); return; }
     if (!message.trim()) { Alert.alert('Please enter a message'); return; }
     if (!property) return;
     setSubmitting(true);
@@ -117,13 +97,12 @@ export default function PropertyDetailScreen() {
       await submitInquiry({
         propertyId: property.id,
         userId: user.id,
-        agentId: property.agentId,
         message: message.trim(),
         phone: phone.trim(),
       });
       setShowInquiry(false);
       setMessage('');
-      Alert.alert('Inquiry Sent', 'The agent will contact you shortly.');
+      Alert.alert('Inquiry Sent', 'The owner will contact you shortly.');
     } catch (e: any) {
       Alert.alert('Error', e.message);
     } finally {
@@ -237,25 +216,6 @@ export default function PropertyDetailScreen() {
             </Section>
           )}
 
-          {/* Agent */}
-          {property.agent && (
-            <Section title="Listing Agent">
-              <View style={styles.agentCard}>
-                {property.agent.avatar ? (
-                  <Image source={{ uri: property.agent.avatar }} style={styles.agentAvatar} contentFit="cover" />
-                ) : (
-                  <View style={styles.agentAvatarPlaceholder}>
-                    <Text style={styles.agentInitial}>{property.agent.name.charAt(0)}</Text>
-                  </View>
-                )}
-                <View style={styles.agentInfo}>
-                  <Text style={styles.agentName}>{property.agent.name}</Text>
-                  <Text style={styles.agentCompany}>{property.agent.company}</Text>
-                  <Text style={styles.agentLicense}>Lic# {property.agent.licenseNumber}</Text>
-                </View>
-              </View>
-            </Section>
-          )}
 
           <View style={{ height: 100 }} />
         </View>
@@ -263,12 +223,8 @@ export default function PropertyDetailScreen() {
 
       {/* CTA */}
       <View style={styles.cta}>
-        <TouchableOpacity style={styles.callBtn} onPress={handleCallAgent}>
-          <Ionicons name="call" size={20} color={Colors.primary} />
-          <Text style={styles.callBtnText}>Call</Text>
-        </TouchableOpacity>
         <Button
-          title="Contact Agent"
+          title="Contact Owner"
           onPress={() => setShowInquiry(true)}
           style={styles.ctaBtn}
           size="lg"
@@ -386,10 +342,13 @@ function StatItem({ icon, label, value }: { icon: any; label: string; value: str
 }
 
 function formatPrice(price: number, unit: string, listingType: string): string {
-  const f = Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
-  if (unit === 'sqft') return `${f.format(price)}/SF${listingType === 'lease' ? '/yr' : ''}`;
-  if (unit === 'month') return `${f.format(price)}/mo`;
-  return f.format(price);
+  const n = Number(price);
+  const base = n >= 10000000 ? `₹${(n / 10000000).toFixed(2).replace(/\.?0+$/, '')}Cr`
+             : n >= 100000   ? `₹${(n / 100000).toFixed(2).replace(/\.?0+$/, '')}L`
+             : `₹${n.toLocaleString('en-IN')}`;
+  if (unit === 'sqft') return `${base}/SF${listingType === 'lease' ? '/yr' : ''}`;
+  if (unit === 'month') return `${base}/mo`;
+  return base;
 }
 
 const styles = StyleSheet.create({
@@ -424,14 +383,6 @@ const styles = StyleSheet.create({
   featuresWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   featureChip: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: Colors.surface, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: Colors.border },
   featureText: { fontSize: 13, color: Colors.textPrimary, fontWeight: '500' },
-  agentCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.surface, borderRadius: 16, padding: 16, gap: 14, ...Shadows.sm },
-  agentAvatar: { width: 56, height: 56, borderRadius: 28 },
-  agentAvatarPlaceholder: { width: 56, height: 56, borderRadius: 28, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' },
-  agentInitial: { color: '#fff', fontSize: 22, fontWeight: '700' },
-  agentInfo: { flex: 1 },
-  agentName: { fontSize: 16, fontWeight: '700', color: Colors.textPrimary },
-  agentCompany: { fontSize: 13, color: Colors.textSecondary },
-  agentLicense: { fontSize: 11, color: Colors.textMuted, marginTop: 2 },
   cta: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 20, paddingBottom: 36, backgroundColor: Colors.surface, borderTopWidth: 1, borderColor: Colors.border, flexDirection: 'row', gap: 12 },
   callBtn: { width: 64, height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: Colors.primary, alignItems: 'center', justifyContent: 'center', gap: 2 },
   callBtnText: { fontSize: 10, fontWeight: '700', color: Colors.primary },

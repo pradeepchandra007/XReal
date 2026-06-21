@@ -173,6 +173,26 @@ export default function SearchBar({ large, onSearch, value: controlledValue }: P
       {/* Dropdown */}
       {open && suggestions.length > 0 && (
         <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-border rounded-2xl shadow-lg overflow-hidden z-50">
+          {/* Footer — clickable "Search all" at top */}
+          <button
+            onMouseDown={() => {
+              setOpen(false)
+              if (query.trim()) {
+                if (onSearch) {
+                  onSearch(query)
+                  setQuery('')
+                } else {
+                  navigate(`/listings?q=${encodeURIComponent(query)}`)
+                  setQuery('')
+                }
+              }
+            }}
+            className="w-full flex items-center justify-between px-4 py-2.5 border-b border-border bg-surface2 hover:bg-primary/5 transition-colors"
+          >
+            <span className="text-xs text-muted">Search all results for</span>
+            <span className="text-xs font-semibold text-primary">"{query}" →</span>
+          </button>
+
           {/* Cities group */}
           {suggestions.some(s => s.type === 'city') && (
             <>
@@ -227,10 +247,6 @@ export default function SearchBar({ large, onSearch, value: controlledValue }: P
             </>
           )}
 
-          {/* Footer hint */}
-          <div className="px-4 py-2.5 border-t border-border bg-surface2">
-            <p className="text-xs text-muted">Press Enter to search all results</p>
-          </div>
         </div>
       )}
     </div>

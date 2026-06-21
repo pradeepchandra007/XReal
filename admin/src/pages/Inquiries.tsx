@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabase, supabaseAdmin } from '../lib/supabase'
 import { Search, MessageSquare, ChevronDown, ChevronUp, Phone, Check, Copy, UserPlus } from 'lucide-react'
 
 const STATUS_OPTIONS = ['pending', 'replied', 'closed']
@@ -18,7 +18,7 @@ export default function Inquiries() {
     setLoading(true)
     const query = supabase
       .from('inquiries')
-      .select('*, property:properties(title, city), agent:agents(name)')
+      .select('*, property:properties(title, city, contact_phone)')
       .order('created_at', { ascending: false })
     const { data, error } = filter !== 'all' ? await query.eq('status', filter) : await query
     if (error) console.error('Inquiries load error:', error)
@@ -111,7 +111,7 @@ export default function Inquiries() {
                     )}
                   </div>
                   <p className="text-xs text-gray-400 mt-0.5">
-                    {inq.property?.city} · {inq.phone ?? 'No phone'} {inq.agent?.name ? `· ${inq.agent.name}` : ''} ·{' '}
+                    {inq.property?.city} · {inq.phone ?? 'No phone'} ·{' '}
                     {new Date(inq.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                   </p>
                 </div>
@@ -187,14 +187,17 @@ export default function Inquiries() {
                       {inq.phone && (
                         <div className="flex items-center gap-2">
                           <Phone size={13} className="text-gray-400" />
+                          <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Buyer</span>
                           <a href={`tel:${inq.phone}`} className="text-gray-700 hover:text-primary transition-colors text-sm font-medium">{inq.phone}</a>
                           <CopyButton text={inq.phone} />
                         </div>
                       )}
-                      {inq.agent?.name && (
-                        <div className="flex items-center gap-2 text-gray-500">
-                          <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Agent</span>
-                          <span className="text-gray-700 font-medium">{inq.agent.name}</span>
+                      {inq.property?.contact_phone && (
+                        <div className="flex items-center gap-2">
+                          <Phone size={13} className="text-[#3ECF8E]" />
+                          <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Seller</span>
+                          <a href={`tel:${inq.property.contact_phone}`} className="text-gray-700 hover:text-primary transition-colors text-sm font-medium">{inq.property.contact_phone}</a>
+                          <CopyButton text={inq.property.contact_phone} />
                         </div>
                       )}
                     </div>

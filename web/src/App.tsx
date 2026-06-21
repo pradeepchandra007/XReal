@@ -11,6 +11,7 @@ import Profile from './pages/Profile'
 import Saved from './pages/Saved'
 import Inquiries from './pages/Inquiries'
 import PostListing from './pages/PostListing'
+import MyListings from './pages/MyListings'
 
 export default function App() {
   return (
@@ -28,6 +29,7 @@ export default function App() {
             <Route path="/inquiries" element={<Inquiries />} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/post-listing" element={<PostListing />} />
+            <Route path="/my-listings" element={<MyListings />} />
           </Route>
         </Routes>
       </BrowserRouter>

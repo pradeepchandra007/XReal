@@ -29,7 +29,7 @@ export default function Profile() {
       <div className="bg-white border border-border rounded-2xl overflow-hidden mb-4 shadow-sm">
         {[
           { icon: Plus,          label: 'Post a Listing',   to: '/post-listing', highlight: true },
-          { icon: Home,          label: 'My Listings',      to: '/listings' },
+          { icon: Home,          label: 'My Listings',      to: '/my-listings' },
           { icon: Bookmark,      label: 'Saved Properties', to: '/saved' },
           { icon: MessageSquare, label: 'My Inquiries',     to: '/inquiries' },
         ].map(({ icon: Icon, label, to, highlight }, i, arr) => (

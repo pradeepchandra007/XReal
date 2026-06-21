@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, MapPin, Maximize2, Phone, Mail, Bookmark, BookmarkCheck, X, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowLeft, MapPin, Maximize2, Bookmark, BookmarkCheck, X, ChevronLeft, ChevronRight, User } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import type { Property } from '../types'
@@ -14,11 +14,13 @@ function amenityIcon(name: string) {
   return Object.entries(AMENITY_ICONS).find(([k]) => n.includes(k))?.[1] ?? AMENITY_ICONS.default
 }
 function formatPrice(price: number, unit: string) {
-  const fmt = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })
-  const p = fmt.format(price)
-  if (unit === 'sqft') return `${p}/sqft`
-  if (unit === 'month') return `${p}/mo`
-  return p
+  const n = Number(price)
+  const base = n >= 10000000 ? `₹${(n / 10000000).toFixed(2).replace(/\.?0+$/, '')}Cr`
+             : n >= 100000   ? `₹${(n / 100000).toFixed(2).replace(/\.?0+$/, '')}L`
+             : `₹${n.toLocaleString('en-IN')}`
+  if (unit === 'sqft') return `${base}/sqft`
+  if (unit === 'month') return `${base}/mo`
+  return base
 }
 
 export default function PropertyDetail() {
@@ -35,7 +37,7 @@ export default function PropertyDetail() {
 
   useEffect(() => {
     if (!id) return
-    supabase.from('properties').select('*, agent:agents(*)').eq('id', id).single()
+    supabase.from('properties').select('*').eq('id', id).single()
       .then(({ data }) => { setProperty(data as Property); setLoading(false) })
     if (user) {
       supabase.from('saved_properties').select('id').eq('user_id', user.id).eq('property_id', id).single()
@@ -59,7 +61,6 @@ export default function PropertyDetail() {
     setSending(true)
     await supabase.from('inquiries').insert({
       property_id: id, user_id: user?.id ?? null,
-      agent_id: property?.agent_id ?? null,
       message: form.message, phone: form.phone || null, type: 'message',
     })
     setSending(false); setSent(true)
@@ -190,38 +191,18 @@ export default function PropertyDetail() {
 
         {/* Right */}
         <div className="space-y-4">
-          {property.agent && (
-            <div className="bg-white border border-border rounded-2xl p-5 shadow-sm">
-              <p className="text-xs font-semibold text-muted uppercase tracking-wider mb-3">Listed by</p>
-              <div className="flex items-center gap-3 mb-4">
-                {property.agent.avatar ? (
-                  <img src={property.agent.avatar} className="w-12 h-12 rounded-full object-cover" alt="" />
-                ) : (
-                  <div className="w-12 h-12 rounded-full bg-primary flex items-center justify-center text-white font-bold text-lg">
-                    {property.agent.name?.[0] ?? 'A'}
-                  </div>
-                )}
-                <div>
-                  <p className="text-body font-semibold">{property.agent.name}</p>
-                  <p className="text-secondary text-xs">{property.agent.company}</p>
-                </div>
+          <div className="bg-white border border-border rounded-2xl p-5 shadow-sm">
+            <p className="text-xs font-semibold text-muted uppercase tracking-wider mb-3">Listed by</p>
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                <User size={18} className="text-primary" />
               </div>
-              <div className="flex flex-col gap-2">
-                {property.agent.phone && (
-                  <a href={`tel:${property.agent.phone}`}
-                    className="flex items-center justify-center gap-2 bg-primary/10 hover:bg-primary/20 text-primaryDk border border-primary/20 rounded-xl py-2.5 text-sm font-semibold transition-colors">
-                    <Phone size={15} /> {property.agent.phone}
-                  </a>
-                )}
-                {property.agent.email && (
-                  <a href={`mailto:${property.agent.email}`}
-                    className="flex items-center justify-center gap-2 bg-surface2 hover:bg-border text-secondary border border-border rounded-xl py-2.5 text-sm font-semibold transition-colors">
-                    <Mail size={15} /> Email Agent
-                  </a>
-                )}
+              <div>
+                <p className="text-body font-semibold text-sm">Private Owner</p>
+                <p className="text-muted text-xs">Contact via inquiry form below</p>
               </div>
             </div>
-          )}
+          </div>
 
           {/* Inquiry form */}
           <div className="bg-white border border-border rounded-2xl p-5 shadow-sm">
@@ -229,7 +210,7 @@ export default function PropertyDetail() {
             {sent ? (
               <div className="text-center py-6">
                 <p className="text-primary font-semibold mb-1">Message sent! ✓</p>
-                <p className="text-secondary text-sm">The agent will get back to you soon.</p>
+                <p className="text-secondary text-sm">The owner will get back to you soon.</p>
                 <button onClick={() => setSent(false)} className="mt-3 text-primary text-sm font-medium">Send another</button>
               </div>
             ) : (

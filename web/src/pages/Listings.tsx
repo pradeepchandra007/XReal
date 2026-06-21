@@ -48,27 +48,19 @@ export default function Listings() {
     let cancelled = false
     const load = async () => {
       setLoading(true)
-      let q = supabase.from('properties').select('*, agent:agents(*)').eq('status', 'active')
+      let q = supabase.from('properties').select('*').eq('status', 'active')
       if (selectedTypes.length) q = q.in('type', selectedTypes)
       if (listingType)  q = q.eq('listing_type', listingType)
       if (priceRange)   q = q.gte('price', priceRange.min).lte('price', priceRange.max)
+      if (queries.length) {
+        const orClauses = queries.map(term =>
+          `title.ilike.%${term}%,city.ilike.%${term}%,state.ilike.%${term}%,address.ilike.%${term}%`
+        ).join(',')
+        q = q.or(orClauses)
+      }
       const { data } = await q.order('created_at', { ascending: false })
       if (cancelled) return
-      let result = (data ?? []) as Property[]
-      if (queries.length) {
-        result = result.filter(p =>
-          queries.some(q => {
-            const lq = q.toLowerCase()
-            return (
-              p.title?.toLowerCase().includes(lq) ||
-              p.city?.toLowerCase().includes(lq) ||
-              p.state?.toLowerCase().includes(lq) ||
-              p.address?.toLowerCase().includes(lq)
-            )
-          })
-        )
-      }
-      setProperties(result)
+      setProperties((data ?? []) as Property[])
       setLoading(false)
     }
     load()

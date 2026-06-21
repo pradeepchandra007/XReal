@@ -38,7 +38,7 @@ export default function Inquiries() {
           <MessageSquare size={32} className="text-primary" />
         </div>
         <h2 className="text-xl font-bold text-body mb-2">Track your inquiries</h2>
-        <p className="text-secondary mb-6">Sign in to see all the messages you've sent to agents.</p>
+        <p className="text-secondary mb-6">Sign in to see all the messages you've sent to property owners.</p>
         <button onClick={() => navigate('/auth')} className="bg-primary hover:bg-primaryDk text-white px-6 py-2.5 rounded-xl font-semibold transition-colors">Sign In</button>
       </div>
     )
@@ -59,7 +59,7 @@ export default function Inquiries() {
             <MessageSquare size={32} className="text-primary" />
           </div>
           <p className="text-body font-semibold mb-1">No inquiries yet</p>
-          <p className="text-secondary text-sm mb-6">Contact an agent on any listing to start a conversation.</p>
+          <p className="text-secondary text-sm mb-6">Contact an owner on any listing to start a conversation.</p>
           <button onClick={() => navigate('/listings')} className="text-primary font-semibold">Browse listings →</button>
         </div>
       ) : (

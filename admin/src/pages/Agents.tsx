@@ -1,190 +1,419 @@
-import { useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase'
-import { Plus, Pencil, Trash2, Search, X, Star, Phone, Mail } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { supabase, supabaseAdmin } from '../lib/supabase'
+import { Search, Mail, Phone, ShieldCheck, X, Plus, Pencil, Eye, EyeOff, Loader2 } from 'lucide-react'
 
-const EMPTY = {
-  name: '', email: '', phone: '', bio: '',
-  license_number: '', experience_years: '', specializations: '',
-  rating: '', review_count: '', avatar: '', active: true,
+type Employee = {
+  id: string
+  name: string | null
+  email: string | null
+  phone: string | null
+  avatar: string | null
+  created_at: string | null
 }
 
-export default function Agents() {
-  const [rows, setRows] = useState<any[]>([])
+type PanelMode = 'create' | 'edit'
+
+const EMPTY_FORM = { name: '', email: '', phone: '', password: '' }
+
+export default function Employees() {
+  const [rows, setRows] = useState<Employee[]>([])
+  const [allRows, setAllRows] = useState<Employee[]>([])
   const [search, setSearch] = useState('')
+  const [suggestions, setSuggestions] = useState<Employee[]>([])
+  const [showSuggestions, setShowSuggestions] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [modal, setModal] = useState<'add' | 'edit' | null>(null)
-  const [form, setForm] = useState<any>(EMPTY)
+
+  // Panel state
+  const [panel, setPanel] = useState<{ mode: PanelMode; row?: Employee } | null>(null)
+  const [form, setForm] = useState(EMPTY_FORM)
+  const [showPassword, setShowPassword] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [panelError, setPanelError] = useState('')
+
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   async function load() {
     setLoading(true)
-    const { data } = await supabase
-      .from('agents')
-      .select('*')
-      .order('name')
-    setRows(data ?? [])
+    const { data, error } = await supabase.rpc('get_employees')
+    if (error) console.error('get_employees error:', error)
+    const employees = (data ?? []) as Employee[]
+    setAllRows(employees)
+    setRows(employees)
     setLoading(false)
   }
 
   useEffect(() => { load() }, [])
 
-  const filtered = rows.filter(r =>
-    r.name.toLowerCase().includes(search.toLowerCase()) ||
-    (r.email ?? '').toLowerCase().includes(search.toLowerCase())
-  )
-
-  function openAdd() { setForm(EMPTY); setModal('add') }
-  function openEdit(row: any) { setForm({ ...row, specializations: (row.specializations ?? []).join(', ') }); setModal('edit') }
-
-  async function save() {
-    setSaving(true)
-    const payload = {
-      ...form,
-      experience_years: Number(form.experience_years) || 0,
-      rating: Number(form.rating) || null,
-      review_count: Number(form.review_count) || 0,
-      specializations: form.specializations
-        ? form.specializations.split(',').map((s: string) => s.trim()).filter(Boolean)
-        : [],
-    }
-    if (modal === 'add') {
-      await supabase.from('agents').insert(payload)
-    } else {
-      await supabase.from('agents').update(payload).eq('id', form.id)
-    }
-    setSaving(false)
-    setModal(null)
-    load()
+  // Search
+  function handleSearchChange(value: string) {
+    setSearch(value)
+    setShowSuggestions(true)
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    debounceRef.current = setTimeout(() => {
+      const q = value.toLowerCase().trim()
+      if (!q) { setSuggestions([]); return }
+      setSuggestions(
+        allRows.filter(r =>
+          (r.name ?? '').toLowerCase().includes(q) ||
+          (r.email ?? '').toLowerCase().includes(q) ||
+          (r.phone ?? '').toLowerCase().includes(q)
+        ).slice(0, 5)
+      )
+    }, 200)
   }
 
-  async function del(id: string) {
-    if (!confirm('Delete this agent?')) return
-    await supabase.from('agents').delete().eq('id', id)
-    load()
+  function applySearch(q: string) {
+    setSearch(q)
+    setShowSuggestions(false)
+    setSuggestions([])
+    const lq = q.toLowerCase().trim()
+    setRows(!lq ? allRows : allRows.filter(r =>
+      (r.name ?? '').toLowerCase().includes(lq) ||
+      (r.email ?? '').toLowerCase().includes(lq) ||
+      (r.phone ?? '').toLowerCase().includes(lq)
+    ))
+  }
+
+  function clearSearch() {
+    setSearch('')
+    setSuggestions([])
+    setShowSuggestions(false)
+    setRows(allRows)
+  }
+
+  // Panel helpers
+  function openCreate() {
+    setForm(EMPTY_FORM)
+    setPanelError('')
+    setShowPassword(false)
+    setPanel({ mode: 'create' })
+  }
+
+  function openEdit(row: Employee) {
+    setForm({ name: row.name ?? '', email: row.email ?? '', phone: row.phone ?? '', password: '' })
+    setPanelError('')
+    setShowPassword(false)
+    setPanel({ mode: 'edit', row })
+  }
+
+  function closePanel() {
+    setPanel(null)
+    setPanelError('')
+  }
+
+  const set = (k: keyof typeof EMPTY_FORM, v: string) => setForm(f => ({ ...f, [k]: v }))
+
+  async function save() {
+    setPanelError('')
+    if (!form.name.trim()) { setPanelError('Name is required'); return }
+    if (!form.email.trim()) { setPanelError('Email is required'); return }
+    if (panel?.mode === 'create' && !form.password.trim()) { setPanelError('Password is required'); return }
+
+    setSaving(true)
+    try {
+      if (panel?.mode === 'create') {
+        const { data, error } = await supabaseAdmin.auth.admin.createUser({
+          email: form.email.trim(),
+          password: form.password,
+          email_confirm: true,
+          user_metadata: {
+            name: form.name.trim(),
+            role: 'employee',
+            phone: form.phone.trim(),
+          },
+        })
+        if (error) { setPanelError(error.message); setSaving(false); return }
+
+        if (data.user) {
+          await supabase.from('profiles').upsert({
+            id: data.user.id,
+            name: form.name.trim(),
+            email: form.email.trim(),
+            phone: form.phone.trim() || null,
+            role: 'employee',
+          })
+        }
+      } else if (panel?.mode === 'edit' && panel.row) {
+        const metaUpdate: any = {
+          user_metadata: {
+            name: form.name.trim(),
+            role: 'employee',
+            phone: form.phone.trim(),
+          },
+        }
+        if (form.password.trim()) {
+          metaUpdate.password = form.password
+        }
+        const { error: authErr } = await supabaseAdmin.auth.admin.updateUserById(
+          panel.row.id,
+          metaUpdate
+        )
+        if (authErr) { setPanelError(authErr.message); setSaving(false); return }
+
+        await supabase.from('profiles').update({
+          name: form.name.trim(),
+          phone: form.phone.trim() || null,
+        }).eq('id', panel.row.id)
+      }
+
+      await load()
+      closePanel()
+    } catch (err: any) {
+      setPanelError(err.message ?? 'Something went wrong')
+    }
+    setSaving(false)
   }
 
   return (
     <div className="p-8">
-      <div className="flex items-center justify-between mb-6">
+      <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Agents</h1>
-          <p className="text-gray-500 mt-1">{rows.length} registered agents</p>
+          <h1 className="text-2xl font-bold text-gray-900">Employees</h1>
+          <p className="text-gray-500 mt-1">{rows.length} team members</p>
         </div>
-        <button onClick={openAdd} className="flex items-center gap-2 bg-[#3ECF8E] text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-[#2db97d] transition-colors">
-          <Plus size={16} /> Add Agent
+        <button
+          onClick={openCreate}
+          className="flex items-center gap-2 bg-[#3ECF8E] hover:bg-[#2eb97e] text-white px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors shadow-sm"
+        >
+          <Plus size={16} /> Add Employee
         </button>
       </div>
 
+      {/* Search */}
       <div className="relative mb-5">
-        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 z-10" />
         <input
-          className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-          placeholder="Search by name or email…"
+          className="w-full pl-9 pr-8 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+          placeholder="Search by name, email or phone…"
           value={search}
-          onChange={e => setSearch(e.target.value)}
+          onChange={e => handleSearchChange(e.target.value)}
+          onFocus={() => search && setShowSuggestions(true)}
+          onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+          onKeyDown={e => e.key === 'Enter' && applySearch(search)}
         />
+        {search && (
+          <button onClick={clearSearch} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+            <X size={14} />
+          </button>
+        )}
+        {showSuggestions && suggestions.length > 0 && (
+          <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg z-20 overflow-hidden">
+            {suggestions.map(u => (
+              <button
+                key={u.id}
+                onMouseDown={() => applySearch(u.name ?? u.email ?? '')}
+                className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 transition-colors text-left"
+              >
+                <div className="w-8 h-8 rounded-full bg-[#3ECF8E]/10 flex items-center justify-center flex-shrink-0">
+                  <span className="text-[#3ECF8E] font-bold text-xs">{(u.name ?? 'E')[0].toUpperCase()}</span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-gray-900 truncate">{u.name ?? '—'}</p>
+                  <div className="flex items-center gap-2 text-xs text-gray-400">
+                    {u.email && <span className="flex items-center gap-1"><Mail size={10} />{u.email}</span>}
+                    {u.phone && <span className="flex items-center gap-1"><Phone size={10} />{u.phone}</span>}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1">
+                  <ShieldCheck size={10} className="text-[#3ECF8E]" />
+                  <span className="text-[10px] text-[#3ECF8E] font-semibold">Employee</span>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      <div className="grid grid-cols-3 gap-5">
-        {loading ? (
-          <div className="col-span-3 py-20 text-center text-gray-400">Loading…</div>
-        ) : filtered.length === 0 ? (
-          <div className="col-span-3 py-20 text-center text-gray-400">No agents found</div>
-        ) : filtered.map(a => (
-          <div key={a.id} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-shadow">
-            <div className="flex items-start justify-between mb-4">
-              <div className="flex items-center gap-3">
-                {a.avatar ? (
-                  <img src={a.avatar} alt={a.name} className="w-12 h-12 rounded-full object-cover" />
-                ) : (
-                  <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
-                    <span className="text-primary font-bold text-lg">{a.name[0]}</span>
-                  </div>
-                )}
-                <div>
-                  <p className="font-semibold text-gray-900 text-sm">{a.name}</p>
-                  {a.rating && (
-                    <div className="flex items-center gap-1 mt-0.5">
-                      <Star size={11} className="fill-yellow-400 text-yellow-400" />
-                      <span className="text-xs text-gray-500">{a.rating} ({a.review_count ?? 0})</span>
+      {/* Table */}
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        <table className="w-full">
+          <thead>
+            <tr className="text-xs font-semibold text-gray-400 uppercase tracking-wider bg-gray-50">
+              <th className="px-6 py-3 text-left">Employee</th>
+              <th className="px-6 py-3 text-left">Email</th>
+              <th className="px-6 py-3 text-left">Phone</th>
+              <th className="px-6 py-3 text-left">Joined</th>
+              <th className="px-6 py-3 text-left"></th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-50">
+            {loading ? (
+              <tr><td colSpan={5} className="px-6 py-10 text-center text-gray-400">Loading…</td></tr>
+            ) : rows.length === 0 ? (
+              <tr><td colSpan={5} className="px-6 py-10 text-center text-gray-400">No employees found.</td></tr>
+            ) : rows.map(u => (
+              <tr key={u.id} className="hover:bg-gray-50 transition-colors">
+                <td className="px-6 py-4">
+                  <div className="flex items-center gap-3">
+                    {u.avatar ? (
+                      <img src={u.avatar} alt={u.name ?? ''} className="w-9 h-9 rounded-full object-cover" />
+                    ) : (
+                      <div className="w-9 h-9 rounded-full bg-[#3ECF8E]/10 flex items-center justify-center">
+                        <span className="text-[#3ECF8E] font-bold text-sm">{(u.name ?? 'E')[0].toUpperCase()}</span>
+                      </div>
+                    )}
+                    <div>
+                      <p className="text-sm font-medium text-gray-900">{u.name ?? '—'}</p>
+                      <div className="flex items-center gap-1 mt-0.5">
+                        <ShieldCheck size={10} className="text-[#3ECF8E]" />
+                        <span className="text-[10px] text-[#3ECF8E] font-semibold">Employee</span>
+                      </div>
                     </div>
+                  </div>
+                </td>
+                <td className="px-6 py-4">
+                  <div className="flex items-center gap-1.5 text-sm text-gray-500">
+                    <Mail size={13} className="text-gray-400" />
+                    {u.email ?? '—'}
+                  </div>
+                </td>
+                <td className="px-6 py-4">
+                  {u.phone ? (
+                    <div className="flex items-center gap-1.5 text-sm text-gray-500">
+                      <Phone size={13} className="text-gray-400" />
+                      {u.phone}
+                    </div>
+                  ) : (
+                    <span className="text-sm text-gray-300">—</span>
                   )}
+                </td>
+                <td className="px-6 py-4 text-sm text-gray-400">
+                  {u.created_at ? new Date(u.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
+                </td>
+                <td className="px-6 py-4">
+                  <button
+                    onClick={() => openEdit(u)}
+                    className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-700 bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg transition-colors"
+                  >
+                    <Pencil size={12} /> Edit
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Slide-over panel */}
+      {panel && (
+        <div className="fixed inset-0 z-40 flex">
+          <div className="flex-1 bg-black/30" onClick={closePanel} />
+          <div className="w-[420px] bg-white h-full shadow-2xl flex flex-col overflow-hidden">
+            {/* Header */}
+            <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
+              <div>
+                <h2 className="text-lg font-bold text-gray-900">
+                  {panel.mode === 'create' ? 'Add Employee' : 'Edit Employee'}
+                </h2>
+                <p className="text-xs text-gray-400 mt-0.5">
+                  {panel.mode === 'create' ? 'Creates a new employee account' : `Editing ${panel.row?.name ?? panel.row?.email}`}
+                </p>
+              </div>
+              <button onClick={closePanel} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
+                <X size={18} className="text-gray-500" />
+              </button>
+            </div>
+
+            {/* Form */}
+            <div className="flex-1 overflow-y-auto px-6 py-6 space-y-5">
+              {panel.mode === 'edit' && panel.row && (
+                <div className="flex items-center gap-3 pb-2">
+                  <div className="w-14 h-14 rounded-full bg-[#3ECF8E]/10 flex items-center justify-center">
+                    <span className="text-[#3ECF8E] font-bold text-xl">{(panel.row.name ?? 'E')[0].toUpperCase()}</span>
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-gray-900">{panel.row.name ?? '—'}</p>
+                    <p className="text-xs text-gray-400">{panel.row.email}</p>
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider block mb-1.5">Full Name *</label>
+                <input
+                  value={form.name}
+                  onChange={e => set('name', e.target.value)}
+                  placeholder="e.g. Ravi Kumar"
+                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#3ECF8E]/30"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider block mb-1.5">
+                  Email *
+                  {panel.mode === 'edit' && <span className="text-gray-300 font-normal ml-1">(cannot be changed)</span>}
+                </label>
+                <input
+                  value={form.email}
+                  onChange={e => set('email', e.target.value)}
+                  placeholder="employee@example.com"
+                  type="email"
+                  disabled={panel.mode === 'edit'}
+                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#3ECF8E]/30 disabled:bg-gray-50 disabled:text-gray-400"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider block mb-1.5">Phone</label>
+                <input
+                  value={form.phone}
+                  onChange={e => set('phone', e.target.value)}
+                  placeholder="+91 98765 43210"
+                  type="tel"
+                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#3ECF8E]/30"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider block mb-1.5">
+                  {panel.mode === 'create' ? 'Password *' : 'New Password'}
+                  {panel.mode === 'edit' && <span className="text-gray-300 font-normal ml-1">(leave blank to keep current)</span>}
+                </label>
+                <div className="relative">
+                  <input
+                    value={form.password}
+                    onChange={e => set('password', e.target.value)}
+                    placeholder={panel.mode === 'edit' ? 'Enter to change password' : 'Min. 6 characters'}
+                    type={showPassword ? 'text' : 'password'}
+                    className="w-full px-3 py-2.5 pr-10 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#3ECF8E]/30"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(v => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  >
+                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
                 </div>
               </div>
-              <div className="flex gap-1">
-                <button onClick={() => openEdit(a)} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-primary transition-colors"><Pencil size={14} /></button>
-                <button onClick={() => del(a.id)} className="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-600 transition-colors"><Trash2 size={14} /></button>
-              </div>
-            </div>
-            <div className="space-y-1.5 text-xs text-gray-500">
-              {a.email && <div className="flex items-center gap-2"><Mail size={12} />{a.email}</div>}
-              {a.phone && <div className="flex items-center gap-2"><Phone size={12} />{a.phone}</div>}
-              {a.experience_years > 0 && <div>{a.experience_years} yrs experience</div>}
-              {a.license_number && <div>License: {a.license_number}</div>}
-            </div>
-            {a.specializations?.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 mt-3">
-                {a.specializations.slice(0, 3).map((s: string) => (
-                  <span key={s} className="px-2 py-0.5 bg-blue-50 text-blue-700 text-xs rounded-full">{s}</span>
-                ))}
-              </div>
-            )}
-            <div className="mt-3">
-              <span className={`px-2 py-0.5 text-xs rounded-full font-semibold ${a.active ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                {a.active ? 'Active' : 'Inactive'}
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
 
-      {modal && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-              <h2 className="font-bold text-lg text-gray-900">{modal === 'add' ? 'Add Agent' : 'Edit Agent'}</h2>
-              <button onClick={() => setModal(null)} className="p-2 hover:bg-gray-100 rounded-lg"><X size={18} /></button>
+              {panelError && (
+                <div className="bg-red-50 border border-red-100 text-red-600 text-sm px-4 py-3 rounded-xl">
+                  {panelError}
+                </div>
+              )}
             </div>
-            <div className="p-6 grid grid-cols-2 gap-4">
-              <div className="col-span-2"><AF label="Full Name" value={form.name} onChange={v => setForm((f:any)=>({...f,name:v}))} /></div>
-              <AF label="Email" value={form.email} onChange={v => setForm((f:any)=>({...f,email:v}))} type="email" />
-              <AF label="Phone" value={form.phone} onChange={v => setForm((f:any)=>({...f,phone:v}))} />
-              <div className="col-span-2"><AF label="Bio" value={form.bio} onChange={v => setForm((f:any)=>({...f,bio:v}))} textarea /></div>
-              <AF label="License Number" value={form.license_number} onChange={v => setForm((f:any)=>({...f,license_number:v}))} />
-              <AF label="Years of Experience" value={form.experience_years} onChange={v => setForm((f:any)=>({...f,experience_years:v}))} type="number" />
-              <AF label="Rating (0–5)" value={form.rating} onChange={v => setForm((f:any)=>({...f,rating:v}))} type="number" />
-              <AF label="Review Count" value={form.review_count} onChange={v => setForm((f:any)=>({...f,review_count:v}))} type="number" />
-              <div className="col-span-2"><AF label="Avatar URL" value={form.avatar} onChange={v => setForm((f:any)=>({...f,avatar:v}))} /></div>
-              <div className="col-span-2"><AF label="Specializations (comma-separated)" value={form.specializations} onChange={v => setForm((f:any)=>({...f,specializations:v}))} /></div>
-              <div className="col-span-2 flex items-center gap-2">
-                <input type="checkbox" id="active" checked={form.active} onChange={e => setForm((f: any) => ({ ...f, active: e.target.checked }))} className="w-4 h-4" />
-                <label htmlFor="active" className="text-sm font-medium text-gray-700">Active</label>
-              </div>
-            </div>
-            <div className="px-6 py-4 border-t border-gray-100 flex justify-end gap-3">
-              <button onClick={() => setModal(null)} className="px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-100 rounded-xl transition-colors">Cancel</button>
-              <button onClick={save} disabled={saving} className="px-4 py-2 text-sm font-medium bg-[#3ECF8E] text-white rounded-md hover:bg-[#2db97d] disabled:opacity-60 transition-colors">
-                {saving ? 'Saving…' : 'Save Agent'}
+
+            {/* Footer */}
+            <div className="px-6 py-4 border-t border-gray-100 flex items-center gap-3">
+              <button
+                onClick={save}
+                disabled={saving}
+                className="flex-1 flex items-center justify-center gap-2 bg-[#3ECF8E] hover:bg-[#2eb97e] disabled:opacity-60 text-white py-2.5 rounded-xl font-semibold text-sm transition-colors"
+              >
+                {saving
+                  ? <><Loader2 size={15} className="animate-spin" /> Saving…</>
+                  : panel.mode === 'create' ? 'Create Employee' : 'Save Changes'}
+              </button>
+              <button
+                onClick={closePanel}
+                className="px-4 py-2.5 border border-gray-200 hover:bg-gray-50 text-gray-600 rounded-xl font-semibold text-sm transition-colors"
+              >
+                Cancel
               </button>
             </div>
           </div>
         </div>
-      )}
-    </div>
-  )
-}
-
-function AF({ label, value, onChange, type = 'text', textarea = false }: {
-  label: string; value: any; onChange: (v: string) => void; type?: string; textarea?: boolean
-}) {
-  const cls = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30'
-  return (
-    <div>
-      <label className="block text-xs font-semibold text-gray-500 mb-1">{label}</label>
-      {textarea ? (
-        <textarea rows={3} className={`${cls} resize-none`} value={value ?? ''} onChange={e => onChange(e.target.value)} />
-      ) : (
-        <input type={type} className={cls} value={value ?? ''} onChange={e => onChange(e.target.value)} />
       )}
     </div>
   )
