@@ -149,7 +149,7 @@ export default function MyInquiriesScreen() {
                     item.status === 'answered' ? styles.statusAnsweredText :
                     item.status === 'closed' ? styles.statusClosedText : styles.statusUnreadText,
                   ]}>
-                    {item.status === 'answered' ? 'Answered' : item.status === 'closed' ? 'Closed' : 'Unread'}
+                    {item.status === 'pending' ? 'Unread' : item.status === 'answered' ? 'Answered' : 'Closed'}
                   </Text>
                 </View>
               </View>
@@ -208,8 +208,8 @@ const styles = StyleSheet.create({
   browseLink: { fontSize: 14, color: Colors.primary, fontWeight: '600' },
   list: { paddingHorizontal: 16, paddingBottom: 40 },
   card: {
-    backgroundColor: Colors.surface, borderRadius: 16, padding: 16,
-    gap: 10, ...Shadows.sm,
+    backgroundColor: Colors.surface, borderRadius: 12, padding: 14,
+    gap: 8, borderWidth: 1, borderColor: '#E5E7EB',
   },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   iconWrap: {
@@ -235,12 +235,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#F97316', borderRadius: 10, paddingHorizontal: 6, paddingVertical: 2,
   },
   unreadBadgeText: { fontSize: 10, fontWeight: '700', color: '#fff' },
-  statusBadge: { borderRadius: 8, paddingHorizontal: 7, paddingVertical: 3 },
-  statusUnread: { backgroundColor: '#FFF0E5' },
-  statusAnswered: { backgroundColor: '#ECFDF5' },
-  statusClosed: { backgroundColor: '#F3F4F6' },
-  statusText: { fontSize: 10, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
-  statusUnreadText: { color: '#EA580C' },
-  statusAnsweredText: { color: '#059669' },
+  statusBadge: { borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, borderWidth: 1 },
+  statusUnread: { backgroundColor: '#FFF7ED', borderColor: '#FED7AA' },
+  statusAnswered: { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' },
+  statusClosed: { backgroundColor: '#F3F4F6', borderColor: '#E5E7EB' },
+  statusText: { fontSize: 10, fontWeight: '600' },
+  statusUnreadText: { color: '#C2410C' },
+  statusAnsweredText: { color: '#15803D' },
   statusClosedText: { color: '#6B7280' },
 });

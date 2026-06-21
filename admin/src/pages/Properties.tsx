@@ -137,14 +137,14 @@ export default function Properties() {
   }
 
   return (
-    <div className="p-8">
+    <div className="p-6 max-w-6xl">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Properties</h1>
-          <p className="text-gray-500 mt-1">{rows.length} total listings</p>
+          <h2 className="text-base font-semibold text-gray-900">Properties</h2>
+          <p className="text-sm text-gray-500 mt-0.5">{rows.length} total listings</p>
         </div>
-        <button onClick={openAdd} className="flex items-center gap-2 bg-[#3ECF8E] text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-[#2db97d] transition-colors">
-          <Plus size={16} /> Add Property
+        <button onClick={openAdd} className="flex items-center gap-2 bg-[#3ECF8E] text-white px-3 py-1.5 rounded-md text-xs font-medium hover:bg-[#2db97d] transition-colors">
+          <Plus size={14} /> Add Property
         </button>
       </div>
 
@@ -201,53 +201,55 @@ export default function Properties() {
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="border border-gray-200 rounded-lg overflow-hidden bg-white">
         <table className="w-full">
           <thead>
-            <tr className="text-xs font-semibold text-gray-400 uppercase tracking-wider bg-gray-50">
-              <th className="px-6 py-3 text-left">Title</th>
-              <th className="px-6 py-3 text-left">Type</th>
-              <th className="px-6 py-3 text-left">City</th>
-              <th className="px-6 py-3 text-left">Price</th>
-              <th className="px-6 py-3 text-left">Status</th>
-              <th className="px-6 py-3 text-left">Contact</th>
-              <th className="px-6 py-3 text-left">Actions</th>
+            <tr className="border-b border-gray-100 bg-gray-50">
+              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Property</th>
+              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Type</th>
+              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">City</th>
+              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Price</th>
+              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Status</th>
+              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Contact</th>
+              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500"></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-50">
             {loading ? (
-              <tr><td colSpan={7} className="px-6 py-10 text-center text-gray-400">Loading…</td></tr>
+              <tr><td colSpan={7} className="px-4 py-8 text-center text-xs text-gray-400">Loading…</td></tr>
             ) : rows.length === 0 ? (
-              <tr><td colSpan={7} className="px-6 py-10 text-center text-gray-400">No properties found</td></tr>
+              <tr><td colSpan={7} className="px-4 py-8 text-center text-xs text-gray-400">No properties found</td></tr>
             ) : rows.map(p => (
-              <tr key={p.id} onClick={() => setDetail(p)} className="hover:bg-gray-50 transition-colors cursor-pointer">
-                <td className="px-6 py-4 text-sm font-medium text-gray-900 max-w-xs">
-                  <div className="flex items-center gap-3">
-                    {(p.images ?? [])[0] ? (
-                      <img src={p.images[0]} alt="" className="w-14 h-14 rounded-xl object-cover flex-shrink-0 border border-gray-100" />
-                    ) : (
-                      <div className="w-14 h-14 rounded-xl bg-gray-100 flex items-center justify-center flex-shrink-0">
-                        <Building2 size={18} className="text-gray-300" />
-                      </div>
-                    )}
+              <tr key={p.id} onClick={() => setDetail(p)} className="hover:bg-gray-50/50 transition-colors cursor-pointer">
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-md overflow-hidden bg-gray-100 flex-shrink-0">
+                      {(p.images ?? [])[0]
+                        ? <img src={p.images[0]} alt="" className="w-full h-full object-cover" />
+                        : <div className="w-full h-full flex items-center justify-center"><Building2 size={12} className="text-gray-300" /></div>}
+                    </div>
                     <div className="min-w-0">
-                      <div className="truncate">{p.title}</div>
-                      {p.featured && <span className="text-xs text-amber-500 font-semibold">★ Featured</span>}
+                      <p className="text-sm text-gray-800 font-medium truncate max-w-[160px]">{p.title}</p>
+                      {p.featured && <span className="text-[10px] text-amber-500 font-semibold">★ Featured</span>}
                     </div>
                   </div>
                 </td>
-                <td className="px-6 py-4"><TypeBadge type={p.type} /></td>
-                <td className="px-6 py-4 text-sm text-gray-500">{p.city}</td>
-                <td className="px-6 py-4 text-sm font-medium">
-                  ₹{Number(p.price).toLocaleString('en-IN')}
-                  <span className="text-gray-400 text-xs">/{p.price_unit}</span>
+                <td className="px-4 py-3"><TypeBadge type={p.type} /></td>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-1 text-xs text-gray-500">
+                    <MapPin size={10} className="text-gray-300" />{p.city}
+                  </div>
                 </td>
-                <td className="px-6 py-4"><StatusBadge status={p.status} /></td>
-                <td className="px-6 py-4 text-sm text-gray-500">{p.contact_phone ?? '—'}</td>
-                <td className="px-6 py-4" onClick={e => e.stopPropagation()}>
-                  <div className="flex items-center gap-2">
-                    <button onClick={() => openEdit(p)} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-primary transition-colors"><Pencil size={15} /></button>
-                    <button onClick={() => del(p.id)} className="p-1.5 rounded-lg hover:bg-red-50 text-gray-500 hover:text-red-600 transition-colors"><Trash2 size={15} /></button>
+                <td className="px-4 py-3 text-xs text-gray-700 font-medium whitespace-nowrap">
+                  ₹{Number(p.price).toLocaleString('en-IN')}
+                  <span className="text-gray-400 font-normal">/{p.price_unit}</span>
+                </td>
+                <td className="px-4 py-3"><StatusBadge status={p.status} /></td>
+                <td className="px-4 py-3 text-xs text-gray-500">{p.contact_phone ?? '—'}</td>
+                <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
+                  <div className="flex items-center gap-1">
+                    <button onClick={() => openEdit(p)} className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition-colors"><Pencil size={13} /></button>
+                    <button onClick={() => del(p.id)} className="p-1 rounded hover:bg-red-50 text-gray-400 hover:text-red-500 transition-colors"><Trash2 size={13} /></button>
                   </div>
                 </td>
               </tr>
@@ -695,16 +697,20 @@ function DetailRow({ icon, label, value }: { icon: React.ReactNode; label: strin
 
 function TypeBadge({ type }: { type: string }) {
   const map: Record<string, string> = {
-    apartment: 'bg-blue-50 text-blue-700', house: 'bg-purple-50 text-purple-700',
-    villa: 'bg-orange-50 text-orange-700', land: 'bg-green-50 text-green-700',
+    apartment: 'bg-blue-50 text-blue-700 border border-blue-200',
+    house:     'bg-purple-50 text-purple-700 border border-purple-200',
+    villa:     'bg-orange-50 text-orange-700 border border-orange-200',
+    land:      'bg-green-50 text-green-700 border border-green-200',
   }
-  return <span className={`px-2 py-1 rounded-full text-xs font-semibold capitalize ${map[type] ?? 'bg-gray-100 text-gray-600'}`}>{type}</span>
+  return <span className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium capitalize ${map[type] ?? 'bg-gray-100 text-gray-600 border border-gray-200'}`}>{type}</span>
 }
 
 function StatusBadge({ status }: { status: string }) {
   const map: Record<string, string> = {
-    active: 'bg-green-50 text-green-700', pending: 'bg-yellow-50 text-yellow-700',
-    sold: 'bg-gray-100 text-gray-600', leased: 'bg-purple-50 text-purple-700',
+    active:  'bg-green-50 text-green-700 border border-green-200',
+    pending: 'bg-amber-50 text-amber-700 border border-amber-200',
+    sold:    'bg-gray-100 text-gray-500 border border-gray-200',
+    leased:  'bg-purple-50 text-purple-700 border border-purple-200',
   }
-  return <span className={`px-2 py-1 rounded-full text-xs font-semibold capitalize ${map[status] ?? 'bg-gray-100 text-gray-600'}`}>{status}</span>
+  return <span className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium capitalize ${map[status] ?? 'bg-gray-100 text-gray-500 border border-gray-200'}`}>{status}</span>
 }

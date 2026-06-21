@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { MessageSquare, Phone, Mail, Building2, User } from 'lucide-react'
+import { MessageSquare, Phone, Building2, User } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import type { Inquiry } from '../types'
@@ -22,12 +22,18 @@ interface ReceivedInquiry {
   property?: { title: string; city: string; images: string[] }
 }
 
+const STATUS_STYLE: Record<string, string> = {
+  pending:  'bg-orange-50 text-orange-600 border border-orange-200',
+  answered: 'bg-green-50 text-green-700 border border-green-200',
+  closed:   'bg-gray-100 text-gray-500 border border-gray-200',
+}
+
 function StatusBadge({ status }: { status: string }) {
-  if (status === 'answered')
-    return <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-green-100 text-green-700">Answered</span>
-  if (status === 'closed')
-    return <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">Closed</span>
-  return <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-orange-100 text-orange-600">Unread</span>
+  return (
+    <span className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium capitalize ${STATUS_STYLE[status] ?? STATUS_STYLE.pending}`}>
+      {status === 'pending' ? 'Unread' : status}
+    </span>
+  )
 }
 
 export default function Inquiries() {
@@ -49,9 +55,7 @@ export default function Inquiries() {
       .order('created_at', { ascending: false })
 
     const { data: myProps } = await supabase
-      .from('properties')
-      .select('id')
-      .eq('user_id', user.id)
+      .from('properties').select('id').eq('user_id', user.id)
 
     const propIds = (myProps ?? []).map((p: any) => p.id)
     let receivedData: ReceivedInquiry[] = []
@@ -75,7 +79,6 @@ export default function Inquiries() {
     e.stopPropagation()
     const { error } = await supabase.from('inquiries').update({ status: 'answered' }).eq('id', inqId)
     if (error) { alert(`Could not mark as answered: ${error.message}`); return }
-    // Optimistically update UI
     setReceived(prev => prev.map(r => r.id === inqId ? { ...r, status: 'answered' } : r))
   }
 
@@ -96,117 +99,132 @@ export default function Inquiries() {
   const list = tab === 'sent' ? sent : received
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-10">
-      <h1 className="text-3xl font-bold text-body mb-6">Inquiries</h1>
+    <div className="max-w-4xl mx-auto px-4 py-10">
+      <h1 className="text-xl font-bold text-body mb-5">Inquiries</h1>
 
       {/* Tabs */}
-      <div className="flex gap-1 bg-surface2 p-1 rounded-xl mb-6 w-fit">
+      <div className="flex gap-1.5 mb-5">
         <button onClick={() => setTab('sent')}
-          className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors ${tab === 'sent' ? 'bg-white text-body shadow-sm' : 'text-secondary hover:text-body'}`}>
-          Sent {sent.length > 0 && <span className="ml-1 text-xs text-muted">({sent.length})</span>}
+          className={`px-3 py-1.5 rounded text-xs font-medium transition-colors ${tab === 'sent' ? 'bg-primary text-white' : 'bg-white border border-border text-secondary hover:bg-surface2'}`}>
+          Sent {sent.length > 0 && `(${sent.length})`}
         </button>
         <button onClick={() => setTab('received')}
-          className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors ${tab === 'received' ? 'bg-white text-body shadow-sm' : 'text-secondary hover:text-body'}`}>
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition-colors ${tab === 'received' ? 'bg-primary text-white' : 'bg-white border border-border text-secondary hover:bg-surface2'}`}>
           Received
-          {unreadCount > 0
-            ? <span className="ml-1.5 bg-orange-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">{unreadCount}</span>
-            : received.length > 0 && <span className="ml-1 text-xs text-muted">({received.length})</span>}
+          {unreadCount > 0 && (
+            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${tab === 'received' ? 'bg-white/30 text-white' : 'bg-orange-500 text-white'}`}>{unreadCount}</span>
+          )}
+          {unreadCount === 0 && received.length > 0 && ` (${received.length})`}
         </button>
       </div>
 
       {loading ? (
-        <div className="space-y-4">
-          {[...Array(3)].map((_, i) => <div key={i} className="bg-white rounded-2xl h-28 animate-pulse border border-border" />)}
+        <div className="border border-border rounded-lg overflow-hidden">
+          {[...Array(3)].map((_, i) => <div key={i} className="h-14 animate-pulse bg-surface2 border-b border-border last:border-0" />)}
         </div>
       ) : list.length === 0 ? (
-        <div className="text-center py-20">
-          <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-4">
-            <MessageSquare size={32} className="text-primary" />
+        <div className="border border-border rounded-lg bg-white text-center py-20">
+          <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center mx-auto mb-3">
+            <MessageSquare size={24} className="text-primary" />
           </div>
           {tab === 'sent' ? (
             <>
-              <p className="text-body font-semibold mb-1">No inquiries sent yet</p>
-              <p className="text-secondary text-sm mb-6">Contact an owner on any listing to start a conversation.</p>
-              <button onClick={() => navigate('/listings')} className="text-primary font-semibold">Browse listings →</button>
+              <p className="text-body font-semibold text-sm mb-1">No inquiries sent yet</p>
+              <p className="text-secondary text-xs mb-4">Contact an owner on any listing to start a conversation.</p>
+              <button onClick={() => navigate('/listings')} className="text-primary text-xs font-semibold">Browse listings →</button>
             </>
           ) : (
             <>
-              <p className="text-body font-semibold mb-1">No inquiries received yet</p>
-              <p className="text-secondary text-sm">When buyers contact you about your listings, they'll appear here.</p>
+              <p className="text-body font-semibold text-sm mb-1">No inquiries received yet</p>
+              <p className="text-secondary text-xs">When buyers contact you about your listings, they'll appear here.</p>
             </>
           )}
         </div>
       ) : (
-        <div className="space-y-4">
-          {tab === 'sent' ? (
-            sent.map(inq => (
-              <div key={inq.id}
-                className="bg-white border border-border rounded-2xl p-5 hover:border-primary/30 hover:shadow-sm transition-all cursor-pointer"
-                onClick={() => inq.property_id && navigate(`/property/${inq.property_id}`)}>
-                <div className="flex items-start gap-4">
-                  <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0 bg-surface2">
-                    {inq.property?.images?.[0]
-                      ? <img src={inq.property.images[0]} className="w-full h-full object-cover" alt="" />
-                      : <Building2 size={24} className="m-auto mt-4 text-muted" />}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1 flex-wrap">
-                      <span className="text-body font-semibold text-sm truncate">{inq.property?.title ?? 'Unknown property'}</span>
-                      <span className={`flex items-center gap-1 text-xs px-2 py-0.5 rounded-full ${inq.type === 'call' ? 'bg-primary/10 text-primaryDk' : 'bg-surface2 text-secondary'}`}>
-                        {inq.type === 'call' ? <><Phone size={10} /> Call</> : <><Mail size={10} /> Message</>}
-                      </span>
-                      <StatusBadge status={(inq as any).status ?? 'pending'} />
+        <div className="border border-border rounded-lg overflow-hidden bg-white">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-border bg-surface2">
+                <th className="text-left px-4 py-2.5 text-xs font-medium text-secondary">Property</th>
+                <th className="text-left px-4 py-2.5 text-xs font-medium text-secondary">Message</th>
+                {tab === 'received' && <th className="text-left px-4 py-2.5 text-xs font-medium text-secondary">Contact</th>}
+                <th className="text-left px-4 py-2.5 text-xs font-medium text-secondary">Status</th>
+                <th className="text-left px-4 py-2.5 text-xs font-medium text-secondary">Date</th>
+                {tab === 'received' && <th className="px-4 py-2.5" />}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {tab === 'sent' ? sent.map(inq => (
+                <tr key={inq.id}
+                  onClick={() => inq.property_id && navigate(`/property/${inq.property_id}`)}
+                  className="hover:bg-surface2/50 transition-colors cursor-pointer">
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-md overflow-hidden bg-surface2 shrink-0">
+                        {inq.property?.images?.[0]
+                          ? <img src={inq.property.images[0]} className="w-full h-full object-cover" alt="" />
+                          : <Building2 size={14} className="m-auto mt-1.5 text-muted" />}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-body truncate max-w-[160px]">{inq.property?.title ?? 'Unknown'}</p>
+                        {inq.property?.city && <p className="text-xs text-muted">{inq.property.city}</p>}
+                      </div>
                     </div>
-                    {inq.property?.city && <p className="text-muted text-xs mb-2">{inq.property.city}</p>}
-                    <p className="text-secondary text-sm line-clamp-2">{inq.message}</p>
-                  </div>
-                  <p className="text-muted text-xs shrink-0">{new Date(inq.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</p>
-                </div>
-              </div>
-            ))
-          ) : (
-            received.map(inq => (
-              <div key={inq.id}
-                className={`bg-white border rounded-2xl p-5 hover:border-primary/30 hover:shadow-sm transition-all cursor-pointer ${inq.status === 'pending' ? 'border-orange-200' : 'border-border'}`}
-                onClick={() => inq.property_id && navigate(`/property/${inq.property_id}`)}>
-                <div className="flex items-start gap-4">
-                  <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0 bg-surface2">
-                    {inq.property?.images?.[0]
-                      ? <img src={inq.property.images[0]} className="w-full h-full object-cover" alt="" />
-                      : <Building2 size={24} className="m-auto mt-4 text-muted" />}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1 flex-wrap">
-                      <span className="text-body font-semibold text-sm truncate">{inq.property?.title ?? 'Unknown property'}</span>
-                      <span className={`flex items-center gap-1 text-xs px-2 py-0.5 rounded-full ${inq.type === 'call' ? 'bg-primary/10 text-primaryDk' : 'bg-surface2 text-secondary'}`}>
-                        {inq.type === 'call' ? <><Phone size={10} /> Call</> : <><Mail size={10} /> Message</>}
-                      </span>
-                      <StatusBadge status={inq.status} />
+                  </td>
+                  <td className="px-4 py-3 text-xs text-secondary max-w-[200px]">
+                    <p className="truncate">{inq.message}</p>
+                  </td>
+                  <td className="px-4 py-3"><StatusBadge status={(inq as any).status ?? 'pending'} /></td>
+                  <td className="px-4 py-3 text-xs text-muted whitespace-nowrap">
+                    {new Date(inq.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  </td>
+                </tr>
+              )) : received.map(inq => (
+                <tr key={inq.id}
+                  onClick={() => inq.property_id && navigate(`/property/${inq.property_id}`)}
+                  className="hover:bg-surface2/50 transition-colors cursor-pointer">
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-md overflow-hidden bg-surface2 shrink-0">
+                        {inq.property?.images?.[0]
+                          ? <img src={inq.property.images[0]} className="w-full h-full object-cover" alt="" />
+                          : <Building2 size={14} className="m-auto mt-1.5 text-muted" />}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-body truncate max-w-[160px]">{inq.property?.title ?? 'Unknown'}</p>
+                        {inq.property?.city && <p className="text-xs text-muted">{inq.property.city}</p>}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1 mb-1 flex-wrap">
-                      <User size={11} className="text-muted" />
-                      <span className="text-xs text-secondary font-medium">{inq.name}</span>
-                      {inq.phone && <><span className="text-muted text-xs">·</span><span className="text-xs text-secondary">{inq.phone}</span></>}
-                      {inq.email && <><span className="text-muted text-xs">·</span><a href={`mailto:${inq.email}`} onClick={e => e.stopPropagation()} className="text-xs text-primary hover:underline">{inq.email}</a></>}
+                  </td>
+                  <td className="px-4 py-3 text-xs text-secondary max-w-[180px]">
+                    <p className="truncate">{inq.message}</p>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-1.5">
+                      <User size={11} className="text-muted shrink-0" />
+                      <span className="text-xs font-medium text-secondary truncate max-w-[100px]">{inq.name ?? '—'}</span>
+                      {inq.phone && <span className="text-xs text-muted">· {inq.phone}</span>}
                     </div>
-                    <p className="text-secondary text-sm line-clamp-2">{inq.message}</p>
-                  </div>
-                  <div className="flex flex-col items-end gap-2 shrink-0">
-                    <p className="text-muted text-xs">{new Date(inq.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</p>
+                  </td>
+                  <td className="px-4 py-3"><StatusBadge status={inq.status} /></td>
+                  <td className="px-4 py-3 text-xs text-muted whitespace-nowrap">
+                    {new Date(inq.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  </td>
+                  <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
                     {inq.phone && (
                       <a
                         href={`tel:${inq.phone}`}
                         onClick={e => handlePhoneClick(e, inq.id)}
-                        className="flex items-center gap-2 bg-green-500 hover:bg-green-600 text-white text-sm font-semibold px-4 py-2 rounded-xl transition-colors"
+                        className="flex items-center gap-1.5 bg-green-500 hover:bg-green-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap"
                       >
-                        <Phone size={15} /> Call
+                        <Phone size={12} /> Call
                       </a>
                     )}
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </div>

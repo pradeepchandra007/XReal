@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabase, supabaseAdmin } from '../lib/supabase'
 import { Building2, UserCheck, Users, MessageSquare, MapPin, ExternalLink, X, Star, Pencil, Car, Calendar, Tag, ChevronDown, Check } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 
@@ -90,9 +90,9 @@ export default function Dashboard() {
         supabase.from('properties').select('*', { count: 'exact', head: true }),
         supabase.from('agents').select('*', { count: 'exact', head: true }),
         supabase.from('profiles').select('*', { count: 'exact', head: true }),
-        supabase.from('inquiries').select('*', { count: 'exact', head: true }),
+        supabaseAdmin.from('inquiries').select('*', { count: 'exact', head: true }),
         supabase.from('properties').select('*', { count: 'exact', head: true }).eq('status', 'active'),
-        supabase.from('inquiries').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+        supabaseAdmin.from('inquiries').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
       ])
       setStats({
         properties: propCount ?? 0, agents: agentCount ?? 0,
@@ -108,7 +108,7 @@ export default function Dashboard() {
       setRecentProperties(recent ?? [])
 
       // Recent inquiries (no join)
-      const { data: inqList, error: inqErr } = await supabase
+      const { data: inqList, error: inqErr } = await supabaseAdmin
         .from('inquiries').select('id,property_id,phone,message,status,created_at')
         .order('created_at', { ascending: false }).limit(5)
       if (inqErr) console.error('inquiries error:', inqErr)

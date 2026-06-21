@@ -212,21 +212,20 @@ export default function Users() {
                 )}
                 <div>
                   <p className="font-semibold text-gray-900 text-sm">{u.name ?? '—'}</p>
-                  <div className="flex items-center gap-2 mt-0.5">
+                  <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                     <div className="flex items-center gap-1 text-xs text-gray-400">
                       <Mail size={11} />{u.email ?? '—'}
                     </div>
                     <span className="text-gray-200">·</span>
                     <RoleBadge role={u.role} />
+                    <span className="text-gray-200">·</span>
+                    {listingCounts[u.id]
+                      ? <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#3ECF8E]/10 text-[#3ECF8E] border border-[#3ECF8E]/20">{listingCounts[u.id]} listing{listingCounts[u.id] !== 1 ? 's' : ''}</span>
+                      : <span className="text-[10px] text-gray-300">0 listings</span>}
                   </div>
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                {listingCounts[u.id] ? (
-                  <span className="px-2 py-0.5 bg-[#3ECF8E]/10 text-[#3ECF8E] text-xs font-semibold rounded-full">
-                    {listingCounts[u.id]} listing{listingCounts[u.id] !== 1 ? 's' : ''}
-                  </span>
-                ) : <span className="text-xs text-gray-300">No listings</span>}
                 <span className="text-xs text-gray-400">
                   {u.created_at ? new Date(u.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
                 </span>
@@ -488,15 +487,17 @@ function DetailRow({ icon, label, value }: { icon: React.ReactNode; label: strin
 }
 
 function RoleBadge({ role }: { role: string }) {
-  const map: Record<string, string> = {
-    admin: 'bg-red-50 text-red-700', employee: 'bg-blue-50 text-blue-700',
-    buyer: 'bg-green-50 text-green-700', seller: 'bg-purple-50 text-purple-700',
-  }
-  return (
+  if (role === 'admin') return (
     <div className="flex items-center gap-1">
-      {role === 'admin' && <ShieldCheck size={11} className="text-red-500" />}
-      <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold capitalize ${map[role] ?? 'bg-gray-100 text-gray-600'}`}>{role ?? 'buyer'}</span>
+      <ShieldCheck size={11} className="text-red-500" />
+      <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-50 text-red-700 border border-red-200">Admin</span>
     </div>
+  )
+  if (role === 'employee') return (
+    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">Employee</span>
+  )
+  return (
+    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-gray-100 text-gray-500 border border-gray-200">User</span>
   )
 }
 
