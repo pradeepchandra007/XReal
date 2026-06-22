@@ -11,6 +11,7 @@ import Profile from './pages/Profile'
 import Saved from './pages/Saved'
 import Inquiries from './pages/Inquiries'
 import PostListing from './pages/PostListing'
+import PaymentCallback from './pages/PaymentCallback'
 import MyListings from './pages/MyListings'
 import Pricing from './pages/Pricing'
 import Terms from './pages/Terms'
@@ -33,6 +34,7 @@ export default function App() {
             <Route path="/inquiries" element={<Inquiries />} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/post-listing" element={<PostListing />} />
+            <Route path="/payment-callback" element={<PaymentCallback />} />
             <Route path="/my-listings" element={<MyListings />} />
             <Route path="/pricing" element={<Pricing />} />
             <Route path="/terms" element={<Terms />} />

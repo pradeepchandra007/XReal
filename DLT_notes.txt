@@ -1,0 +1,43 @@
+Then you're all set for SMS OTP — Pvt Ltd is the strongest entity for DLT. Here's exactly what to do:
+
+**Documents to keep ready:**
+- Certificate of Incorporation
+- Company PAN
+- GST certificate
+- Director's Aadhaar + PAN
+- Company address proof (utility bill or bank statement)
+
+**Steps:**
+
+1. **Register on Jio DLT** → [trueconnect.jio.com](https://trueconnect.jio.com) (fastest approvals)
+   - Entity type: Private Limited Company
+   - Upload the docs above
+   - Pay ~₹5,900 one-time fee
+   - Approval: 2–5 days
+
+2. **Register Sender ID** (what appears instead of a number, e.g. `XREALE`)
+   - Under your approved entity on the same portal
+   - Approval: 1–2 days
+
+3. **Register OTP Template** — submit this exact text:
+   ```
+   Your XReal verification code is {#var#}. Valid for 5 minutes. Do not share with anyone.
+   ```
+   - Type: **Transactional / Service Implicit**
+   - Approval: 1–2 days
+
+4. **Add to MSG91** → SMS → Sender IDs → add your approved sender ID and template ID
+
+5. **Add secrets to Supabase:**
+   ```bash
+   npx supabase secrets set MSG91_AUTH_KEY=your_key
+   npx supabase secrets set MSG91_TEMPLATE_ID=your_template_id
+   ```
+
+6. **Deploy the edge functions** (already written):
+   ```bash
+   npx supabase functions deploy send-otp
+   npx supabase functions deploy verify-otp
+   ```
+
+The code is already done — once DLT approves (1–2 weeks total), just add the two secrets and deploy. Everything else is ready.

@@ -4,6 +4,8 @@ import { Upload, X, ArrowLeft, Check, Plus } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 
+interface Plan { id: string; name: string; description: string; price_paise: number; listing_credits: number; badge: string | null }
+
 const TYPES = ['apartment', 'house', 'villa', 'land']
 const AMENITIES = [
   'Swimming Pool', 'Gym / Fitness Center', 'Parking', 'Security / CCTV',
@@ -29,11 +31,77 @@ export default function PostListing() {
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [paymentPending, setPaymentPending] = useState(false)
   const [showPlanPicker, setShowPlanPicker] = useState(false)
   const [pendingToken, setPendingToken] = useState<string | undefined>()
+  const [plans, setPlans] = useState<Plan[]>([])
+
+  useEffect(() => {
+    supabase.from('plans').select('*').eq('active', true).order('sort_order').then(({ data }) => {
+      if (data) setPlans(data as Plan[])
+    })
+  }, [])
   const [phoneSuggestions, setPhoneSuggestions] = useState<string[]>([])
   const [showPhoneSuggestions, setShowPhoneSuggestions] = useState(false)
+
+  // OTP verification
+  const [otpSent, setOtpSent] = useState(false)
+  const [otpValue, setOtpValue] = useState('')
+  const [phoneVerified, setPhoneVerified] = useState(false)
+  const [verifiedPhone, setVerifiedPhone] = useState('')
+  const [otpSending, setOtpSending] = useState(false)
+  const [otpVerifying, setOtpVerifying] = useState(false)
+  const [otpError, setOtpError] = useState('')
+  const [otpResendTimer, setOtpResendTimer] = useState(0)
+
+  // Reset verified state when phone changes
+  const handlePhoneChange = (value: string) => {
+    set('contact_phone', value)
+    if (phoneVerified && value !== verifiedPhone) {
+      setPhoneVerified(false)
+      setOtpSent(false)
+      setOtpValue('')
+      setOtpError('')
+    }
+  }
+
+  const sendOtp = async () => {
+    const phone = form.contact_phone.trim()
+    if (!phone) { setOtpError('Enter a phone number first'); return }
+    setOtpSending(true); setOtpError('')
+    const { data: { session } } = await supabase.auth.getSession()
+    const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-otp`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session?.access_token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone }),
+    })
+    const data = await res.json()
+    setOtpSending(false)
+    if (data.error) { setOtpError(data.error); return }
+    setOtpSent(true)
+    setOtpResendTimer(30)
+    const interval = setInterval(() => setOtpResendTimer(t => { if (t <= 1) { clearInterval(interval); return 0 } return t - 1 }), 1000)
+  }
+
+  const verifyOtp = async () => {
+    if (otpValue.length !== 6) { setOtpError('Enter the 6-digit OTP'); return }
+    setOtpVerifying(true); setOtpError('')
+    const { data: { session } } = await supabase.auth.getSession()
+    const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/verify-otp`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session?.access_token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: form.contact_phone.trim(), otp: otpValue }),
+    })
+    const data = await res.json()
+    setOtpVerifying(false)
+    if (data.verified) {
+      setPhoneVerified(true)
+      setVerifiedPhone(form.contact_phone.trim())
+      setOtpSent(false)
+      setOtpValue('')
+    } else {
+      setOtpError(data.error ?? 'Invalid OTP. Please try again.')
+    }
+  }
 
   // Load phone numbers from user's existing listings once
   useEffect(() => {
@@ -105,6 +173,8 @@ export default function PostListing() {
     if (!form.city.trim())    { setError('City is required'); return }
     if (!form.address.trim()) { setError('Street address is required'); return }
     if (!form.contact_phone.trim()) { setError('Contact number is required'); return }
+    // OTP verification temporarily disabled
+    // if (!phoneVerified) { setError('Please verify your contact number with OTP before submitting.'); return }
 
     setSaving(true)
 
@@ -112,6 +182,7 @@ export default function PostListing() {
     const token = session?.session?.access_token
 
     // Call edge function without a plan first — checks free/credits
+    // Use the existing deployed function just for the free/credits check (no Razorpay order is created)
     let orderData: any = {}
     try {
       const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/create-razorpay-order`, {
@@ -146,17 +217,18 @@ export default function PostListing() {
     }
   }
 
-  async function launchPayment(plan: 'single' | 'pro') {
+  async function launchPayment(plan: string) {
     setShowPlanPicker(false)
-    const token = pendingToken
     setSaving(true)
+
+    const token = pendingToken
 
     let orderData: any = {}
     try {
-      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/create-razorpay-order`, {
+      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/create-phonepe-order`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan }),
+        body: JSON.stringify({ plan, redirectBase: window.location.origin }),
       })
       if (!res.ok) { const t = await res.text(); throw new Error(t || `Server error ${res.status}`) }
       orderData = await res.json()
@@ -169,47 +241,19 @@ export default function PostListing() {
 
     if (orderData.error) { setError(orderData.error); return }
 
-    const description = plan === 'pro' ? 'Pro Plan — 10 listings for ₹1,200' : 'Listing fee — ₹199'
-    setPaymentPending(true)
-    const options = {
-      key: orderData.key_id,
-      amount: orderData.amount,
-      currency: orderData.currency,
-      name: 'XReal',
-      description,
-      order_id: orderData.order_id,
-      method: { upi: true, card: true, netbanking: true, wallet: true },
-      handler: async (response: any) => {
-        setPaymentPending(false)
-        setSaving(true)
-        const verifyRes = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/verify-razorpay-payment`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            razorpay_order_id: response.razorpay_order_id,
-            razorpay_payment_id: response.razorpay_payment_id,
-            razorpay_signature: response.razorpay_signature,
-            plan,
-          }),
-        })
-        const verifyData = await verifyRes.json()
-        if (!verifyData.verified) { setSaving(false); setError('Payment verification failed. Contact support.'); return }
-        const err = await doInsert()
-        setSaving(false)
-        if (err) { setError(err.message); return }
-        navigate('/my-listings')
-        const msg = plan === 'pro'
-          ? 'Payment successful! You have 9 listing credits remaining. Listing submitted for review.'
-          : 'Payment successful! Listing submitted for review.'
-        alert(msg)
-      },
-      modal: { ondismiss: () => setPaymentPending(false) },
-      prefill: { contact: form.contact_phone },
-      theme: { color: '#3ECF8E' },
-    }
-    // @ts-ignore
-    const rzp = new window.Razorpay(options)
-    rzp.open()
+    // Save form data so PaymentCallback can insert the listing after redirect
+    const selectedPlan = plans.find(p => p.id === plan)
+    sessionStorage.setItem('xreal_pending_payment', JSON.stringify({
+      form,
+      images,
+      amenities,
+      merchantOrderId: orderData.merchantOrderId,
+      plan,
+      planCredits: selectedPlan?.listing_credits ?? 1,
+    }))
+
+    // Redirect to PhonePe hosted checkout
+    window.location.href = orderData.redirectUrl
   }
 
 
@@ -223,23 +267,19 @@ export default function PostListing() {
             <h2 className="text-lg font-bold text-body mb-1">Choose a plan</h2>
             <p className="text-secondary text-sm mb-5">Your first listing was free. Select a plan to continue.</p>
 
-            <button onClick={() => launchPayment('single')}
-              className="w-full flex items-center justify-between p-4 rounded-xl border border-border hover:border-primary bg-surface2 hover:bg-primary/5 transition-all mb-3 text-left">
-              <div>
-                <div className="font-semibold text-body">Single Listing</div>
-                <div className="text-secondary text-sm">Post 1 listing</div>
-              </div>
-              <div className="text-primary font-bold text-lg">₹199</div>
-            </button>
-
-            <button onClick={() => launchPayment('pro')}
-              className="w-full flex items-center justify-between p-4 rounded-xl border-2 border-primary bg-primary/5 hover:bg-primary/10 transition-all mb-4 text-left relative">
-              <div>
-                <div className="font-semibold text-body">Pro Plan <span className="ml-2 text-[10px] bg-primary text-white px-2 py-0.5 rounded-full font-bold">BEST VALUE</span></div>
-                <div className="text-secondary text-sm">10 listings — save ₹790</div>
-              </div>
-              <div className="text-primary font-bold text-lg">₹1,200</div>
-            </button>
+            {plans.map((p, i) => (
+              <button key={p.id} onClick={() => launchPayment(p.id)}
+                className={`w-full flex items-center justify-between p-4 rounded-xl transition-all text-left ${i < plans.length - 1 ? 'mb-3' : 'mb-4'} ${p.badge ? 'border-2 border-primary bg-primary/5 hover:bg-primary/10' : 'border border-border hover:border-primary bg-surface2 hover:bg-primary/5'}`}>
+                <div>
+                  <div className="font-semibold text-body">
+                    {p.name}
+                    {p.badge && <span className="ml-2 text-[10px] bg-primary text-white px-2 py-0.5 rounded-full font-bold">{p.badge}</span>}
+                  </div>
+                  <div className="text-secondary text-sm">{p.description}</div>
+                </div>
+                <div className="text-primary font-bold text-lg">₹{(p.price_paise / 100).toLocaleString('en-IN')}</div>
+              </button>
+            ))}
 
             <button onClick={() => setShowPlanPicker(false)}
               className="w-full text-center text-secondary text-sm hover:text-body transition-colors">
@@ -342,32 +382,76 @@ export default function PostListing() {
           <div>
             <label className="text-xs font-semibold text-secondary uppercase tracking-wider block mb-2">Contact Number *</label>
             <div className="relative">
-              <input
-                value={form.contact_phone}
-                onChange={e => set('contact_phone', e.target.value)}
-                onFocus={() => phoneSuggestions.length > 0 && setShowPhoneSuggestions(true)}
-                onBlur={() => setTimeout(() => setShowPhoneSuggestions(false), 150)}
-                placeholder="+91 98765 43210"
-                type="tel"
-                className="h-10 text-sm w-full"
-              />
-              {showPhoneSuggestions && phoneSuggestions.filter(p => !form.contact_phone || p.includes(form.contact_phone)).length > 0 && (
-                <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-border rounded-xl shadow-lg z-20 overflow-hidden">
-                  <p className="text-[10px] font-bold text-muted uppercase tracking-widest px-3 pt-2.5 pb-1">Your previous numbers</p>
-                  {phoneSuggestions.filter(p => !form.contact_phone || p.includes(form.contact_phone)).map(p => (
-                    <button
-                      key={p}
-                      type="button"
-                      onMouseDown={() => { set('contact_phone', p); setShowPhoneSuggestions(false) }}
-                      className="w-full text-left px-3 py-2 text-sm text-body hover:bg-surface2 transition-colors"
-                    >
-                      {p}
-                    </button>
-                  ))}
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <input
+                    value={form.contact_phone}
+                    onChange={e => handlePhoneChange(e.target.value)}
+                    onFocus={() => phoneSuggestions.length > 0 && setShowPhoneSuggestions(true)}
+                    onBlur={() => setTimeout(() => setShowPhoneSuggestions(false), 150)}
+                    placeholder="+91 98765 43210"
+                    type="tel"
+                    disabled={phoneVerified}
+                    className={`h-10 text-sm w-full ${phoneVerified ? 'opacity-60 cursor-not-allowed' : ''}`}
+                  />
+                  {showPhoneSuggestions && phoneSuggestions.filter(p => !form.contact_phone || p.includes(form.contact_phone)).length > 0 && (
+                    <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-border rounded-xl shadow-lg z-20 overflow-hidden">
+                      <p className="text-[10px] font-bold text-muted uppercase tracking-widest px-3 pt-2.5 pb-1">Your previous numbers</p>
+                      {phoneSuggestions.filter(p => !form.contact_phone || p.includes(form.contact_phone)).map(p => (
+                        <button key={p} type="button"
+                          onMouseDown={() => { handlePhoneChange(p); setShowPhoneSuggestions(false) }}
+                          className="w-full text-left px-3 py-2 text-sm text-body hover:bg-surface2 transition-colors">
+                          {p}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {/* OTP verification temporarily disabled */}
+                {false && phoneVerified ? (
+                  <div className="flex items-center gap-1.5 px-3 h-10 rounded-xl bg-green-50 border border-green-200 text-green-700 text-xs font-semibold shrink-0">
+                    <Check size={14} /> Verified
+                  </div>
+                ) : false && (
+                  <button type="button" onClick={sendOtp} disabled={otpSending || !form.contact_phone.trim()}
+                    className="h-10 px-4 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primaryDk disabled:opacity-50 transition-colors shrink-0">
+                    {otpSending ? 'Sending…' : otpSent ? 'Resend' : 'Send OTP'}
+                  </button>
+                )}
+              </div>
+
+              {/* OTP input — temporarily disabled */}
+              {false && otpSent && !phoneVerified && (
+                <div className="mt-3 flex gap-2 items-center">
+                  <input
+                    value={otpValue}
+                    onChange={e => setOtpValue(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="Enter 6-digit OTP"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    className="h-10 text-sm flex-1 tracking-widest font-mono"
+                    autoFocus
+                  />
+                  <button type="button" onClick={verifyOtp} disabled={otpVerifying || otpValue.length !== 6}
+                    className="h-10 px-4 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primaryDk disabled:opacity-50 transition-colors shrink-0">
+                    {otpVerifying ? 'Verifying…' : 'Verify'}
+                  </button>
                 </div>
               )}
+
+              {false && otpSent && !phoneVerified && (
+                <p className="text-xs text-muted mt-1.5">
+                  OTP sent to {form.contact_phone}.{' '}
+                  {otpResendTimer > 0
+                    ? <span>Resend in {otpResendTimer}s</span>
+                    : <button type="button" onClick={sendOtp} className="text-primary font-semibold">Resend OTP</button>}
+                </p>
+              )}
+
+              {otpError && <p className="text-xs text-red-500 mt-1.5">{otpError}</p>}
             </div>
-            <p className="text-xs text-muted mt-1.5">This number will be shown to interested buyers/tenants.</p>
+            {/* OTP hint temporarily hidden */}
           </div>
         </Section>
 
@@ -432,7 +516,7 @@ export default function PostListing() {
 
         <button type="submit" disabled={saving}
           className="w-full bg-primary hover:bg-primaryDk disabled:opacity-60 text-white py-3.5 rounded-xl font-bold text-base transition-colors shadow-sm">
-          {saving ? 'Please wait…' : paymentPending ? 'Complete Payment…' : 'Submit Listing'}
+          {saving ? 'Please wait…' : 'Submit Listing'}
         </button>
       </form>
     </div>

@@ -8,7 +8,7 @@ import { router, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import RazorpayCheckout from 'react-native-razorpay';
+import * as WebBrowser from 'expo-web-browser';
 import { Colors, Shadows } from '@/constants/Colors';
 import { useAuthStore } from '@/store/authStore';
 import { supabase } from '@/lib/supabase';
@@ -52,6 +52,22 @@ export default function PostListingScreen() {
   const [pendingPhone, setPendingPhone] = useState('');
   const [pendingToken, setPendingToken] = useState('');
   const [phoneSuggestions, setPhoneSuggestions] = useState<string[]>([]);
+  const [plans, setPlans] = useState<any[]>([]);
+
+  // OTP verification
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpValue, setOtpValue] = useState('');
+  const [phoneVerified, setPhoneVerified] = useState(false);
+  const [verifiedPhone, setVerifiedPhone] = useState('');
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpVerifying, setOtpVerifying] = useState(false);
+  const [otpError, setOtpError] = useState('');
+  const [otpResendTimer, setOtpResendTimer] = useState(0);
+
+  useEffect(() => {
+    supabase.from('plans').select('*').eq('active', true).order('sort_order')
+      .then(({ data }) => { if (data) setPlans(data); });
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -136,6 +152,55 @@ export default function PostListingScreen() {
     return error;
   };
 
+  const handlePhoneChange = (value: string) => {
+    set('contact_phone', value);
+    if (phoneVerified && value !== verifiedPhone) {
+      setPhoneVerified(false);
+      setOtpSent(false);
+      setOtpValue('');
+      setOtpError('');
+    }
+  };
+
+  const sendOtp = async () => {
+    const phone = form.contact_phone.trim();
+    if (!phone) { setOtpError('Enter a phone number first'); return; }
+    setOtpSending(true); setOtpError('');
+    const { data: { session } } = await supabase.auth.getSession();
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/send-otp`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session?.access_token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone }),
+    });
+    const data = await res.json();
+    setOtpSending(false);
+    if (data.error) { setOtpError(data.error); return; }
+    setOtpSent(true);
+    setOtpResendTimer(30);
+    const interval = setInterval(() => setOtpResendTimer(t => { if (t <= 1) { clearInterval(interval); return 0; } return t - 1; }), 1000);
+  };
+
+  const verifyOtp = async () => {
+    if (otpValue.length !== 6) { setOtpError('Enter the 6-digit OTP'); return; }
+    setOtpVerifying(true); setOtpError('');
+    const { data: { session } } = await supabase.auth.getSession();
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/verify-otp`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session?.access_token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: form.contact_phone.trim(), otp: otpValue }),
+    });
+    const data = await res.json();
+    setOtpVerifying(false);
+    if (data.verified) {
+      setPhoneVerified(true);
+      setVerifiedPhone(form.contact_phone.trim());
+      setOtpSent(false);
+      setOtpValue('');
+    } else {
+      setOtpError(data.error ?? 'Invalid OTP. Please try again.');
+    }
+  };
+
   const submit = async () => {
     if (!user) { Alert.alert('Sign in required'); return; }
     if (!form.title.trim()) { Alert.alert('Title required'); return; }
@@ -143,12 +208,15 @@ export default function PostListingScreen() {
     if (!form.city.trim())    { Alert.alert('City required'); return; }
     if (!form.address.trim()) { Alert.alert('Address required', 'Please enter a street address.'); return; }
     if (!form.contact_phone.trim()) { Alert.alert('Contact number required', 'Please enter a contact phone number.'); return; }
+    // OTP verification temporarily disabled
+    // if (!phoneVerified) { Alert.alert('Verify your number', 'Please verify your contact number with OTP before submitting.'); return; }
 
     setSaving(true);
     const phone = form.contact_phone.trim();
 
     const { data: sessionData } = await supabase.auth.getSession();
     const token = sessionData?.session?.access_token ?? '';
+    // Use the existing deployed function just for the free/credits check (no Razorpay order is created)
     let orderData: any = {};
     try {
       const res = await fetch(`${SUPABASE_URL}/functions/v1/create-razorpay-order`, {
@@ -185,18 +253,19 @@ export default function PostListingScreen() {
     }
   };
 
-  const launchPayment = async (plan: 'single' | 'pro') => {
+  const launchPayment = async (plan: string) => {
     setShowPlanPicker(false);
+    setSaving(true);
+
     const token = pendingToken;
     const phone = pendingPhone;
-    setSaving(true);
 
     let orderData: any = {};
     try {
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/create-razorpay-order`, {
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/create-phonepe-order`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan }),
+        body: JSON.stringify({ plan, source: 'app' }),
       });
       if (!res.ok) { const t = await res.text(); throw new Error(t || `Server error ${res.status}`); }
       orderData = await res.json();
@@ -209,47 +278,47 @@ export default function PostListingScreen() {
 
     if (orderData.error) { Alert.alert('Error', orderData.error); return; }
 
-    try {
-      const description = plan === 'pro' ? 'Pro Plan — 10 listings for ₹1,200' : 'Listing fee — ₹199';
-      const payment = await RazorpayCheckout.open({
-        key: orderData.key_id,
-        amount: String(orderData.amount),
-        currency: orderData.currency,
-        name: 'XReal',
-        description,
-        order_id: orderData.order_id,
-        prefill: { contact: phone },
-        method: { upi: true, card: true, netbanking: true, wallet: true },
-        theme: { color: '#3ECF8E' },
-      });
+    // Open PhonePe hosted checkout in browser
+    await WebBrowser.openBrowserAsync(orderData.redirectUrl);
 
-      setSaving(true);
-      const verifyRes = await fetch(`${SUPABASE_URL}/functions/v1/verify-razorpay-payment`, {
+    // Browser closed (user paid, cancelled, or dismissed)
+    setSaving(true);
+    try {
+      const verifyRes = await fetch(`${SUPABASE_URL}/functions/v1/check-phonepe-order`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          razorpay_order_id: payment.razorpay_order_id,
-          razorpay_payment_id: payment.razorpay_payment_id,
-          razorpay_signature: payment.razorpay_signature,
-          plan,
-        }),
+        body: JSON.stringify({ merchantOrderId: orderData.merchantOrderId, plan }),
       });
       const verifyData = await verifyRes.json();
-      if (!verifyData.verified) { setSaving(false); Alert.alert('Error', 'Payment verification failed. Contact support.'); return; }
+
+      if (!verifyData.verified) {
+        setSaving(false);
+        const state = verifyData.state ?? 'FAILED';
+        if (state === 'PENDING') {
+          Alert.alert(
+            'Payment Pending',
+            'Your payment is still processing. We will update your listing once confirmed.',
+          );
+        } else {
+          Alert.alert('Payment Failed', 'The payment was not completed. Please try again.');
+        }
+        return;
+      }
 
       const error = await doInsert(phone);
       setSaving(false);
       if (error) { Alert.alert('Error', error.message); return; }
-      const msg = plan === 'pro'
-        ? 'Payment successful! You have 9 listing credits remaining. Listing submitted for review.'
-        : 'Payment successful! Listing submitted for review.';
-      Alert.alert('Payment successful!', msg, [
+
+      const sp = plans.find((p: any) => p.id === plan);
+      const msg = sp && sp.listing_credits > 1
+        ? `You have ${sp.listing_credits - 1} listing credits remaining. Listing submitted for review.`
+        : 'Listing submitted for review.';
+      Alert.alert('Payment Successful!', msg, [
         { text: 'OK', onPress: () => router.push('/my-listings') },
       ]);
     } catch (e: any) {
-      if (e.code !== 'PAYMENT_CANCELLED') {
-        Alert.alert('Payment failed', e.description ?? 'Please try again.');
-      }
+      setSaving(false);
+      Alert.alert('Error', e.message || 'Could not verify payment. Please contact support.');
     }
   };
 
@@ -264,23 +333,27 @@ export default function PostListingScreen() {
             <Text style={{ fontSize: 18, fontWeight: '700', color: Colors.textPrimary, marginBottom: 4 }}>Choose a plan</Text>
             <Text style={{ fontSize: 14, color: Colors.textSecondary, marginBottom: 20 }}>Your first listing was free. Select a plan to continue.</Text>
 
-            <TouchableOpacity onPress={() => launchPayment('single')}
-              style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderRadius: 12, borderWidth: 1, borderColor: Colors.border, marginBottom: 12 }}>
-              <View>
-                <Text style={{ fontWeight: '600', color: Colors.textPrimary }}>Single Listing</Text>
-                <Text style={{ fontSize: 13, color: Colors.textSecondary }}>Post 1 listing</Text>
-              </View>
-              <Text style={{ fontSize: 18, fontWeight: '700', color: Colors.primary }}>₹199</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity onPress={() => launchPayment('pro')}
-              style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderRadius: 12, borderWidth: 2, borderColor: Colors.primary, backgroundColor: Colors.primary + '15', marginBottom: 20 }}>
-              <View>
-                <Text style={{ fontWeight: '600', color: Colors.textPrimary }}>Pro Plan  <Text style={{ fontSize: 11, color: Colors.primary, fontWeight: '700' }}>BEST VALUE</Text></Text>
-                <Text style={{ fontSize: 13, color: Colors.textSecondary }}>10 listings — save ₹790</Text>
-              </View>
-              <Text style={{ fontSize: 18, fontWeight: '700', color: Colors.primary }}>₹5,000</Text>
-            </TouchableOpacity>
+            {plans.map((p: any, i: number) => (
+              <TouchableOpacity key={p.id} onPress={() => launchPayment(p.id)}
+                style={{
+                  flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+                  padding: 16, borderRadius: 12, marginBottom: i < plans.length - 1 ? 12 : 20,
+                  borderWidth: p.badge ? 2 : 1,
+                  borderColor: p.badge ? Colors.primary : Colors.border,
+                  backgroundColor: p.badge ? Colors.primary + '15' : 'transparent',
+                }}>
+                <View>
+                  <Text style={{ fontWeight: '600', color: Colors.textPrimary }}>
+                    {p.name}{p.badge ? `  ` : ''}
+                    {p.badge && <Text style={{ fontSize: 11, color: Colors.primary, fontWeight: '700' }}>{p.badge}</Text>}
+                  </Text>
+                  <Text style={{ fontSize: 13, color: Colors.textSecondary }}>{p.description}</Text>
+                </View>
+                <Text style={{ fontSize: 18, fontWeight: '700', color: Colors.primary }}>
+                  ₹{(p.price_paise / 100).toLocaleString('en-IN')}
+                </Text>
+              </TouchableOpacity>
+            ))}
 
             <TouchableOpacity onPress={() => setShowPlanPicker(false)}>
               <Text style={{ textAlign: 'center', color: Colors.textSecondary, fontSize: 14 }}>Cancel</Text>
@@ -384,20 +457,67 @@ export default function PostListingScreen() {
 
           {/* Contact */}
           <Section title="Contact">
-            <Field label="Contact Number *" value={form.contact_phone} onChange={v => set('contact_phone', v)} placeholder="+91 98765 43210" keyboardType="phone-pad" />
-            {phoneSuggestions.filter(p => !form.contact_phone || p.includes(form.contact_phone)).length > 0 && (
+            {/* Phone input row */}
+            <View style={{ marginBottom: 8 }}>
+              <Text style={styles.fieldLabel}>Contact Number *</Text>
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                <TextInput
+                  style={[styles.input, { flex: 1, opacity: phoneVerified ? 0.6 : 1 }]}
+                  value={form.contact_phone}
+                  onChangeText={handlePhoneChange}
+                  placeholder="+91 98765 43210"
+                  keyboardType="phone-pad"
+                  editable={!phoneVerified}
+                />
+                {/* OTP verification temporarily disabled */}
+              </View>
+            </View>
+
+            {/* Previous numbers */}
+            {!phoneVerified && phoneSuggestions.filter(p => !form.contact_phone || p.includes(form.contact_phone)).length > 0 && (
               <>
                 <Text style={styles.contactHintLabel}>Your previous numbers</Text>
                 <View style={styles.phoneSuggestions}>
                   {phoneSuggestions.filter(p => !form.contact_phone || p.includes(form.contact_phone)).map(p => (
-                    <TouchableOpacity key={p} style={styles.phoneChip} onPress={() => set('contact_phone', p)}>
+                    <TouchableOpacity key={p} style={styles.phoneChip} onPress={() => handlePhoneChange(p)}>
                       <Text style={styles.phoneChipText}>{p}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
               </>
             )}
-            <Text style={styles.contactHint}>This number will be shown to interested buyers/tenants.</Text>
+
+            {/* OTP input — temporarily disabled */}
+            {false && otpSent && !phoneVerified && (
+              <View style={{ marginTop: 8, gap: 8 }}>
+                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                  <TextInput
+                    style={[styles.input, { flex: 1, letterSpacing: 6, fontFamily: 'monospace', fontSize: 18 }]}
+                    value={otpValue}
+                    onChangeText={v => setOtpValue(v.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="------"
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    autoFocus
+                  />
+                  <TouchableOpacity
+                    onPress={verifyOtp}
+                    disabled={otpVerifying || otpValue.length !== 6}
+                    style={[styles.otpBtn, (otpVerifying || otpValue.length !== 6) && { opacity: 0.5 }]}
+                  >
+                    <Text style={styles.otpBtnText}>{otpVerifying ? 'Checking…' : 'Verify'}</Text>
+                  </TouchableOpacity>
+                </View>
+                <Text style={styles.contactHint}>
+                  OTP sent to {form.contact_phone}.{' '}
+                  {otpResendTimer > 0
+                    ? `Resend in ${otpResendTimer}s`
+                    : <Text onPress={sendOtp} style={{ color: Colors.primary, fontWeight: '600' }}>Resend OTP</Text>}
+                </Text>
+              </View>
+            )}
+
+            {/* OTP error + hint temporarily hidden */}
           </Section>
 
           {/* Amenities */}
@@ -544,6 +664,10 @@ const styles = StyleSheet.create({
   phoneChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, borderWidth: 1.5, borderColor: Colors.primary, backgroundColor: `${Colors.primary}10` },
   phoneChipText: { fontSize: 13, color: Colors.primary, fontWeight: '600' },
   contactHint: { fontSize: 11, color: Colors.textMuted, marginTop: 2 },
+  otpBtn: { backgroundColor: Colors.primary, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, justifyContent: 'center' },
+  otpBtnText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  verifiedBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, backgroundColor: '#F0FDF4', borderWidth: 1, borderColor: '#BBF7D0' },
+  verifiedText: { fontSize: 12, fontWeight: '600', color: '#15803D' },
   submitBtn: { backgroundColor: Colors.primary, borderRadius: 14, padding: 16, alignItems: 'center' },
   submitText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 });

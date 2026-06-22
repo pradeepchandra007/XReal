@@ -1,5 +1,3 @@
-const PRO_PLAN_CREDITS = 10
-
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, content-type',
@@ -61,33 +59,38 @@ Deno.serve(async (req) => {
       }
     )
 
-    // Pro plan: add 29 credits (30 total - 1 for the listing being posted now)
-    if (plan === 'pro') {
-      const profileRes = await fetch(
-        `${SUPABASE_URL}/rest/v1/profiles?id=eq.${userId}&select=listing_credits`,
-        {
-          headers: {
-            'apikey': SUPABASE_SERVICE_KEY,
-            'Authorization': `Bearer ${SUPABASE_SERVICE_KEY}`,
-          },
-        }
+    // If plan has multiple credits, add (credits - 1) to profile
+    // (-1 because one credit is consumed immediately for the listing being posted now)
+    if (plan) {
+      const planRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/plans?id=eq.${plan}&select=listing_credits`,
+        { headers: { 'apikey': SUPABASE_SERVICE_KEY, 'Authorization': `Bearer ${SUPABASE_SERVICE_KEY}` } }
       )
-      const profiles = await profileRes.json()
-      const current: number = profiles?.[0]?.listing_credits ?? 0
+      const planRows = await planRes.json()
+      const planCredits: number = planRows?.[0]?.listing_credits ?? 1
 
-      await fetch(
-        `${SUPABASE_URL}/rest/v1/profiles?id=eq.${userId}`,
-        {
-          method: 'PATCH',
-          headers: {
-            'apikey': SUPABASE_SERVICE_KEY,
-            'Authorization': `Bearer ${SUPABASE_SERVICE_KEY}`,
-            'Content-Type': 'application/json',
-            'Prefer': 'return=minimal',
-          },
-          body: JSON.stringify({ listing_credits: current + (PRO_PLAN_CREDITS - 1) }),
-        }
-      )
+      if (planCredits > 1) {
+        const profileRes = await fetch(
+          `${SUPABASE_URL}/rest/v1/profiles?id=eq.${userId}&select=listing_credits`,
+          { headers: { 'apikey': SUPABASE_SERVICE_KEY, 'Authorization': `Bearer ${SUPABASE_SERVICE_KEY}` } }
+        )
+        const profiles = await profileRes.json()
+        const current: number = profiles?.[0]?.listing_credits ?? 0
+
+        await fetch(
+          `${SUPABASE_URL}/rest/v1/profiles?id=eq.${userId}`,
+          {
+            method: 'PATCH',
+            headers: {
+              'apikey': SUPABASE_SERVICE_KEY,
+              'Authorization': `Bearer ${SUPABASE_SERVICE_KEY}`,
+              'Content-Type': 'application/json',
+              'Prefer': 'return=minimal',
+            },
+            body: JSON.stringify({ listing_credits: current + (planCredits - 1) }),
+          }
+        )
+      }
     }
 
     return resp({ verified: true, plan })

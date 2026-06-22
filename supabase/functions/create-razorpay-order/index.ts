@@ -1,7 +1,3 @@
-const LISTING_PRICE_PAISE = 19900   // ₹199
-const PRO_PLAN_PRICE_PAISE = 120000 // ₹1,200
-const PRO_PLAN_CREDITS = 10
-
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, content-type',
@@ -80,8 +76,17 @@ Deno.serve(async (req) => {
     // 3. No credits — if no plan chosen yet, ask frontend to show plan picker
     if (!plan) return resp({ needs_payment: true })
 
-    // 4. Create Razorpay order for chosen plan
-    const amount = plan === 'pro' ? PRO_PLAN_PRICE_PAISE : LISTING_PRICE_PAISE
+    // 4. Look up plan from DB
+    const planRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/plans?id=eq.${plan}&active=eq.true&select=*`,
+      { headers: { 'apikey': SUPABASE_SERVICE_KEY, 'Authorization': `Bearer ${SUPABASE_SERVICE_KEY}` } }
+    )
+    const planRows = await planRes.json()
+    const planData = planRows?.[0]
+    if (!planData) return resp({ error: 'Invalid or inactive plan' }, 400)
+    const amount = planData.price_paise
+
+    // 5. Create Razorpay order
     const credentials = btoa(`${RAZORPAY_KEY_ID}:${RAZORPAY_KEY_SECRET}`)
     const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
       method: 'POST',

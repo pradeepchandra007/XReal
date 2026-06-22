@@ -1,15 +1,17 @@
 import { Outlet, NavLink, useLocation } from 'react-router-dom'
-import { LayoutDashboard, Building2, UserCheck, Users, MessageSquare, LogOut, ChevronRight } from 'lucide-react'
+import { LayoutDashboard, Building2, UserCheck, Users, MessageSquare, LogOut, ChevronRight, CreditCard, UserCircle2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 
 const NAV = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, adminOnly: false },
-  { to: '/properties', label: 'Properties', icon: Building2, adminOnly: false },
-  { to: '/employees', label: 'Employees', icon: UserCheck, adminOnly: true },
-  { to: '/users', label: 'Users', icon: Users, adminOnly: false },
-  { to: '/inquiries', label: 'Inquiries', icon: MessageSquare, adminOnly: false },
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, adminOnly: false, agentHidden: true },
+  { to: '/properties', label: 'Properties', icon: Building2, adminOnly: false, agentHidden: false },
+  { to: '/employees', label: 'Employees', icon: UserCheck, adminOnly: true, agentHidden: true },
+  { to: '/agents', label: 'Agents', icon: UserCircle2, adminOnly: true, agentHidden: true },
+  { to: '/users', label: 'Users', icon: Users, adminOnly: false, agentHidden: true },
+  { to: '/inquiries', label: 'Inquiries', icon: MessageSquare, adminOnly: false, agentHidden: true },
+  { to: '/plans', label: 'Plans', icon: CreditCard, adminOnly: true, agentHidden: true },
 ]
 
 export default function Layout() {
@@ -21,7 +23,11 @@ export default function Layout() {
     supabase.auth.getUser().then(({ data }) => setUser(data.user))
   }, [])
 
-  const visibleNav = NAV.filter(n => !n.adminOnly || role === 'admin')
+  const visibleNav = NAV.filter(n => {
+    if (role === 'agent') return !n.agentHidden
+    if (n.adminOnly) return role === 'admin'
+    return true
+  })
 
   const current = NAV.find(n => location.pathname.startsWith(n.to))
 
@@ -77,7 +83,9 @@ export default function Layout() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-gray-700 text-xs font-medium truncate">{user?.email ?? 'Admin'}</p>
-              <p className="text-gray-400 text-[10px] capitalize">{role === 'employee' ? 'Employee' : 'Administrator'}</p>
+              <p className="text-gray-400 text-[10px] capitalize">
+                {role === 'employee' ? 'Employee' : role === 'agent' ? 'Agent' : 'Administrator'}
+              </p>
             </div>
           </div>
           <button

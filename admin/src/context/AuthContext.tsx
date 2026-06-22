@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react'
 import { supabase } from '../lib/supabase'
 
-type Role = 'admin' | 'employee' | null
+type Role = 'admin' | 'employee' | 'agent' | null
 
 interface AuthCtx {
   session: any

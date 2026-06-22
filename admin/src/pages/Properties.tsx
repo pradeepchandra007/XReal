@@ -1,16 +1,20 @@
 import React, { useEffect, useRef, useState, KeyboardEvent, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
+import { useAuth } from '../context/AuthContext'
 import { Plus, Pencil, Trash2, Search, X, Upload, ImagePlus, ChevronDown, Check, MapPin, Building2, DollarSign, Calendar, Car, Tag, Star, ZoomIn, ChevronLeft, ChevronRight } from 'lucide-react'
 
 const EMPTY = {
-  title: '', description: '', type: 'apartment', listing_type: 'lease',
-  status: 'active', featured: false, price: '', price_unit: 'month',
+  title: '', description: '', type: 'apartment', listing_type: 'sale',
+  status: 'active', price: '', price_unit: 'month',
   size: '', address: '', city: '', state: '', zip: '',
   latitude: '', longitude: '', parking_spaces: '', year_built: '',
   zoning: '', contact_phone: '',
 }
 
 export default function Properties() {
+  const { role, session } = useAuth()
+  const agentId = role === 'agent' ? session?.user?.id : null
+
   const [rows, setRows] = useState<any[]>([])
   const [search, setSearch] = useState('')
   const [suggestions, setSuggestions] = useState<any[]>([])
@@ -29,6 +33,7 @@ export default function Properties() {
   async function load(q = '') {
     setLoading(true)
     let query = supabase.from('properties').select('*').order('created_at', { ascending: false })
+    if (agentId) query = query.eq('user_id', agentId)
     if (q) {
       query = query.or(
         `title.ilike.%${q}%,city.ilike.%${q}%,contact_phone.ilike.%${q}%,address.ilike.%${q}%`
@@ -41,13 +46,15 @@ export default function Properties() {
 
   const fetchSuggestions = useCallback(async (q: string) => {
     if (!q.trim()) { setSuggestions([]); return }
-    const { data } = await supabase
+    let query = supabase
       .from('properties')
       .select('id, title, city, contact_phone, images, type')
       .or(`title.ilike.%${q}%,city.ilike.%${q}%,contact_phone.ilike.%${q}%`)
       .limit(6)
+    if (agentId) query = query.eq('user_id', agentId)
+    const { data } = await query
     setSuggestions(data ?? [])
-  }, [])
+  }, [agentId])
 
   useEffect(() => { load() }, [])
 
@@ -115,7 +122,7 @@ export default function Properties() {
     }
 
     const { error } = modal === 'add'
-      ? await supabase.from('properties').insert(payload)
+      ? await supabase.from('properties').insert({ ...payload, ...(agentId ? { user_id: agentId, status: 'active' } : {}) })
       : await supabase.from('properties').update(payload).eq('id', form.id)
 
     setSaving(false)
@@ -477,27 +484,20 @@ export default function Properties() {
 
               {/* Basic info */}
               <Section title="Basic information" description="Title, type and listing details.">
-                <Field label="Title" value={form.title} onChange={v => setForm((f:any)=>({...f,title:v}))} />
+                <Field label="Title *" value={form.title} onChange={v => setForm((f:any)=>({...f,title:v}))} />
                 <Field label="Description" value={form.description} onChange={v => setForm((f:any)=>({...f,description:v}))} />
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="Property type" value={form.type} onChange={v => setForm((f:any)=>({...f,type:v}))} options={[{value:'apartment',label:'Apartment'},{value:'house',label:'Individual House'},{value:'villa',label:'Villa'},{value:'land',label:'Land'}]} />
                   <Field label="Listing type" value={form.listing_type} onChange={v => setForm((f:any)=>({...f,listing_type:v}))} options={[{value:'sale',label:'For Sale'},{value:'lease',label:'For Lease'}]} />
-                  <Field label="Status" value={form.status} onChange={v => setForm((f:any)=>({...f,status:v}))} options={['active','pending','sold','leased'].map(v=>({value:v,label:v.charAt(0).toUpperCase()+v.slice(1)}))} />
-                  <Field label="Contact phone" value={form.contact_phone} onChange={v => setForm((f:any)=>({...f,contact_phone:v}))} />
+                  {!agentId && <Field label="Status" value={form.status} onChange={v => setForm((f:any)=>({...f,status:v}))} options={['active','pending','sold','leased'].map(v=>({value:v,label:v.charAt(0).toUpperCase()+v.slice(1)}))} />}
+                  <Field label="Contact phone *" value={form.contact_phone} onChange={v => setForm((f:any)=>({...f,contact_phone:v}))} />
                 </div>
-                <label className="flex items-center gap-2.5 cursor-pointer mt-1">
-                  <input type="checkbox" checked={form.featured} onChange={e => setForm((f:any)=>({...f,featured:e.target.checked}))} className="w-4 h-4 accent-[#3ECF8E]" />
-                  <div>
-                    <p className="text-sm text-gray-700 font-medium">Featured listing</p>
-                    <p className="text-xs text-gray-400">Shown at the top of search results</p>
-                  </div>
-                </label>
               </Section>
 
               {/* Pricing */}
               <Section title="Pricing & size" description="Set the price and property dimensions.">
                 <div className="grid grid-cols-3 gap-3">
-                  <div className="col-span-2"><Field label="Price (₹)" value={form.price} onChange={v => setForm((f:any)=>({...f,price:v}))} type="number" /></div>
+                  <div className="col-span-2"><Field label="Price (₹) *" value={form.price} onChange={v => setForm((f:any)=>({...f,price:v}))} type="number" /></div>
                   <Field label="Per" value={form.price_unit} onChange={v => setForm((f:any)=>({...f,price_unit:v}))} options={['total','sqft','month'].map(v=>({value:v,label:v}))} />
                 </div>
                 <Field label="Size (sq ft)" value={form.size} onChange={v => setForm((f:any)=>({...f,size:v}))} type="number" />
@@ -505,9 +505,9 @@ export default function Properties() {
 
               {/* Location */}
               <Section title="Location" description="Property address and coordinates.">
-                <Field label="Street address" value={form.address} onChange={v => setForm((f:any)=>({...f,address:v}))} />
+                <Field label="Street address *" value={form.address} onChange={v => setForm((f:any)=>({...f,address:v}))} />
                 <div className="grid grid-cols-3 gap-3">
-                  <div className="col-span-2"><Field label="City" value={form.city} onChange={v => setForm((f:any)=>({...f,city:v}))} /></div>
+                  <div className="col-span-2"><Field label="City *" value={form.city} onChange={v => setForm((f:any)=>({...f,city:v}))} /></div>
                   <Field label="State" value={form.state} onChange={v => setForm((f:any)=>({...f,state:v}))} />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
@@ -575,7 +575,7 @@ export default function Properties() {
                 )}
               </Section>
 
-              {/* Details */}
+              {/* Additional details */}
               <Section title="Additional details" description="Optional property specifications." last>
                 <div className="grid grid-cols-3 gap-3">
                   <Field label="Parking spaces" value={form.parking_spaces} onChange={v => setForm((f:any)=>({...f,parking_spaces:v}))} type="number" />

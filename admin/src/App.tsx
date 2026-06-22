@@ -5,8 +5,10 @@ import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import Properties from './pages/Properties'
 import Employees from './pages/Agents'
+import AgentsList from './pages/AgentsList'
 import Users from './pages/Users'
 import Inquiries from './pages/Inquiries'
+import Plans from './pages/Plans'
 
 function AppRoutes() {
   const { session, role, loading } = useAuth()
@@ -19,22 +21,46 @@ function AppRoutes() {
     )
   }
 
+  const defaultPath = role === 'agent' ? '/properties' : '/dashboard'
+
   return (
     <Routes>
-      <Route path="/login" element={session ? <Navigate to="/dashboard" replace /> : <Login />} />
+      <Route path="/login" element={session ? <Navigate to={defaultPath} replace /> : <Login />} />
       <Route path="/" element={session ? <Layout /> : <Navigate to="/login" replace />}>
-        <Route index element={<Navigate to="/dashboard" replace />} />
-        <Route path="dashboard" element={<Dashboard />} />
+        <Route index element={<Navigate to={defaultPath} replace />} />
+        <Route path="dashboard" element={
+          role === 'agent'
+            ? <Navigate to="/properties" replace />
+            : <Dashboard />
+        } />
         <Route path="properties" element={<Properties />} />
         <Route path="employees" element={
-          role === 'employee'
-            ? <Navigate to="/dashboard" replace />
+          role === 'employee' || role === 'agent'
+            ? <Navigate to={defaultPath} replace />
             : <Employees />
         } />
-        <Route path="users" element={<Users />} />
-        <Route path="inquiries" element={<Inquiries />} />
+        <Route path="agents" element={
+          role === 'employee' || role === 'agent'
+            ? <Navigate to={defaultPath} replace />
+            : <AgentsList />
+        } />
+        <Route path="users" element={
+          role === 'agent'
+            ? <Navigate to="/properties" replace />
+            : <Users />
+        } />
+        <Route path="inquiries" element={
+          role === 'agent'
+            ? <Navigate to="/properties" replace />
+            : <Inquiries />
+        } />
+        <Route path="plans" element={
+          role === 'employee' || role === 'agent'
+            ? <Navigate to={defaultPath} replace />
+            : <Plans />
+        } />
       </Route>
-      <Route path="*" element={<Navigate to={session ? '/dashboard' : '/login'} replace />} />
+      <Route path="*" element={<Navigate to={session ? defaultPath : '/login'} replace />} />
     </Routes>
   )
 }
