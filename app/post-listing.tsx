@@ -257,6 +257,15 @@ export default function PostListingScreen() {
     setShowPlanPicker(false);
     setSaving(true);
 
+    // TEMP: PhonePe UAT not yet active — bypass payment
+    const error = await doInsert(pendingPhone);
+    setSaving(false);
+    if (error) { Alert.alert('Error', error.message); return; }
+    Alert.alert('Submitted!', 'Your listing has been submitted for review.', [
+      { text: 'OK', onPress: () => router.push('/my-listings') },
+    ]);
+    return;
+
     const token = pendingToken;
     const phone = pendingPhone;
 

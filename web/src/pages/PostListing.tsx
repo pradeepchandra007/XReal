@@ -221,6 +221,14 @@ export default function PostListing() {
     setShowPlanPicker(false)
     setSaving(true)
 
+    // TEMP: PhonePe UAT not yet active — bypass payment
+    const err = await doInsert()
+    setSaving(false)
+    if (err) { setError(err.message); return }
+    navigate('/my-listings')
+    alert('Listing submitted for review!')
+    return
+
     const token = pendingToken
 
     let orderData: any = {}
