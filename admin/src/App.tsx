@@ -8,6 +8,7 @@ import Employees from './pages/Agents'
 import AgentsList from './pages/AgentsList'
 import Users from './pages/Users'
 import Inquiries from './pages/Inquiries'
+import ContactMessages from './pages/ContactMessages'
 import Plans from './pages/Plans'
 
 function AppRoutes() {
@@ -53,6 +54,11 @@ function AppRoutes() {
           role === 'agent'
             ? <Navigate to="/properties" replace />
             : <Inquiries />
+        } />
+        <Route path="messages" element={
+          role === 'employee' || role === 'agent'
+            ? <Navigate to={defaultPath} replace />
+            : <ContactMessages />
         } />
         <Route path="plans" element={
           role === 'employee' || role === 'agent'

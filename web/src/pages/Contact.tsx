@@ -57,7 +57,7 @@ export default function Contact() {
                 </div>
                 <div>
                   <div className="text-sm font-medium text-body">Phone</div>
-                  <a href="tel:+914000000000" className="text-sm text-secondary hover:text-primary">+91 40 0000 0000</a>
+                  <a href="tel:+919642798955" className="text-sm text-secondary hover:text-primary">+91 96427 98955</a>
                   <div className="text-xs text-muted mt-0.5">Mon–Sat, 9am–6pm IST</div>
                 </div>
               </div>
