@@ -158,6 +158,20 @@ export default function Properties() {
       })
   }, [])
 
+  const [recentPhones, setRecentPhones] = useState<string[]>([])
+  useEffect(() => {
+    supabase.from('properties')
+      .select('contact_phone')
+      .not('contact_phone', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(50)
+      .then(({ data }) => {
+        if (!data) return
+        const unique = [...new Set(data.map((r: any) => r.contact_phone).filter(Boolean))].slice(0, 8)
+        setRecentPhones(unique as string[])
+      })
+  }, [])
+
   function handleSearchChange(value: string) {
     setSearch(value)
     setShowSuggestions(true)
@@ -724,7 +738,7 @@ export default function Properties() {
                   <Field label="Property type" value={form.type} onChange={v => setForm((f:any)=>({...f,type:v}))} options={[{value:'apartment',label:'Apartment'},{value:'house',label:'Individual House'},{value:'villa',label:'Villa'},{value:'land',label:'Land'}]} />
                   <Field label="Listing type" value={form.listing_type} onChange={v => setForm((f:any)=>({...f,listing_type:v}))} options={[{value:'sale',label:'For Sale'},{value:'lease',label:'For Lease'}]} />
                   {!agentId && <Field label="Status" value={form.status} onChange={v => setForm((f:any)=>({...f,status:v}))} options={['active','pending','sold','leased'].map(v=>({value:v,label:v.charAt(0).toUpperCase()+v.slice(1)}))} />}
-                  <Field label="Contact phone *" value={form.contact_phone} onChange={v => setForm((f:any)=>({...f,contact_phone:v}))} />
+                  <PhoneField label="Contact phone *" value={form.contact_phone} onChange={v => setForm((f:any)=>({...f,contact_phone:v}))} suggestions={recentPhones} />
                   <Field label="New or Resale" value={form.property_condition} onChange={v => setForm((f:any)=>({...f,property_condition:v}))} options={CONDITION_OPTIONS} />
                   {form.type !== 'land' && (
                     <Field label="BHK" value={form.bhk} onChange={v => setForm((f:any)=>({...f,bhk:v}))} options={[{value:'',label:'—'},...BHK_OPTIONS.map(b=>({value:b,label:b}))]} />
@@ -1019,6 +1033,52 @@ function Field({ label, value, onChange, type = 'text', options }: {
         <Dropdown options={options} value={value ?? ''} onChange={onChange} />
       ) : (
         <input type={type} className={inputCls} value={value ?? ''} onChange={e => onChange(e.target.value)} />
+      )}
+    </div>
+  )
+}
+
+function PhoneField({ label, value, onChange, suggestions }: {
+  label: string; value: any; onChange: (v: string) => void; suggestions: string[]
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const inputCls = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-[#3ECF8E]/30 focus:border-[#3ECF8E] transition-colors'
+
+  const matches = suggestions.filter(p => !value || p.toLowerCase().includes(String(value).toLowerCase()))
+
+  useEffect(() => {
+    function handle(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    if (open) document.addEventListener('mousedown', handle)
+    return () => document.removeEventListener('mousedown', handle)
+  }, [open])
+
+  return (
+    <div ref={ref} className="relative">
+      <label className="block text-xs font-semibold text-gray-500 mb-1">{label}</label>
+      <input
+        type="tel"
+        className={inputCls}
+        value={value ?? ''}
+        onChange={e => onChange(e.target.value)}
+        onFocus={() => setOpen(true)}
+      />
+      {open && matches.length > 0 && (
+        <div className="absolute z-50 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden max-h-48 overflow-y-auto">
+          {matches.map(p => (
+            <button
+              key={p}
+              type="button"
+              onMouseDown={() => { onChange(p); setOpen(false) }}
+              className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left text-gray-700 hover:bg-gray-50 transition-colors"
+            >
+              <Phone size={12} className="text-gray-400 flex-shrink-0" />
+              {p}
+            </button>
+          ))}
+        </div>
       )}
     </div>
   )
