@@ -104,21 +104,29 @@ export default function PropertyDetail() {
     setIsSaved(s => !s)
   }
 
-  const logCall = async (e: React.MouseEvent<HTMLAnchorElement>) => {
-    if (!id || !property?.contact_phone) return
-    // Prevent the browser from following the tel: link immediately — on mobile,
-    // handing off to the dialer backgrounds the tab fast enough to cancel the
-    // in-flight insert below before it reaches Supabase. Wait for it, then navigate.
-    e.preventDefault()
-    try {
-      await supabase.from('inquiries').insert({
+  const logCall = () => {
+    if (!id) return
+    // Don't preventDefault or await here — iOS Safari requires tel: navigation to
+    // happen synchronously within the click handler, or it silently drops it once
+    // "user activation" expires. Instead let the tel: link fire immediately, and
+    // fire the log with `keepalive: true` so the request survives the page
+    // navigating away (mobile backgrounds the tab almost instantly on tel: taps).
+    const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string
+    const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string
+    fetch(`${SUPABASE_URL}/rest/v1/inquiries`, {
+      method: 'POST',
+      keepalive: true,
+      headers: {
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+        'Content-Type': 'application/json',
+        'Prefer': 'return=minimal',
+      },
+      body: JSON.stringify({
         property_id: id, user_id: user?.id ?? null,
         message: 'Tapped "Call" on listing', type: 'call',
-      })
-    } catch {
-      // Even if logging fails, don't block the call
-    }
-    window.location.href = `tel:${property.contact_phone}`
+      }),
+    }).catch(err => console.error('Call log failed:', err))
   }
 
   const sendInquiry = async (e: React.FormEvent) => {
