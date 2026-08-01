@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabaseAdmin } from '../lib/supabase'
 import { Search, MessageSquare, ChevronDown, ChevronUp, Phone, Check, Copy, UserPlus, X, Building2, ExternalLink } from 'lucide-react'
 
@@ -13,6 +13,7 @@ const STATUS_STYLE: Record<string, string> = {
 
 export default function Inquiries() {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [rows, setRows] = useState<any[]>([])
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
@@ -64,6 +65,23 @@ export default function Inquiries() {
     setDetail(inq)
     setCallerInput(inq.caller_phone ?? '')
   }
+
+  // Deep-link support: open a specific inquiry via ?inquiryId=... (e.g. from Dashboard)
+  useEffect(() => {
+    const inquiryId = searchParams.get('inquiryId')
+    if (!inquiryId) return
+    supabaseAdmin
+      .from('inquiries')
+      .select('*, property:properties(id, title, city, contact_phone, images)')
+      .eq('id', inquiryId)
+      .single()
+      .then(({ data, error }) => {
+        if (error) { console.error('Deep-link inquiry load error:', error); return }
+        if (data) openDetail(data)
+      })
+    setSearchParams(prev => { prev.delete('inquiryId'); return prev }, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const filtered = rows.filter(r =>
     (r.property?.title ?? '').toLowerCase().includes(search.toLowerCase()) ||

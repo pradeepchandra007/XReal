@@ -227,7 +227,9 @@ export default function Dashboard() {
             ) : recentInquiries.length === 0 ? (
               <div className="px-4 py-8 text-center text-xs text-gray-400">No inquiries yet</div>
             ) : recentInquiries.map(inq => (
-              <div key={inq.id} className="px-4 py-3 hover:bg-gray-50/50 transition-colors">
+              <div key={inq.id}
+                onClick={() => navigate(`/inquiries?inquiryId=${inq.id}`)}
+                className="px-4 py-3 hover:bg-gray-50/50 transition-colors cursor-pointer">
                 <div className="flex items-center justify-between mb-1">
                   <p className="text-sm font-medium text-gray-800">{inq.phone ?? 'No contact'}</p>
                   <StatusBadge status={inq.status} />
