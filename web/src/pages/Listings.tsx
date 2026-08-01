@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { SlidersHorizontal, X } from 'lucide-react'
 import SearchBar from '../components/SearchBar'
@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext'
 import PropertyCard from '../components/PropertyCard'
 import type { Property } from '../types'
 
+const PAGE_SIZE = 12
 const TYPES = ['apartment', 'house', 'villa', 'land']
 const PRICE_RANGES = [
   { label: 'Under ₹25L',   min: 0,          max: 2500000 },
@@ -20,9 +21,14 @@ export default function Listings() {
   const { user } = useAuth()
   const [params] = useSearchParams()
   const [properties, setProperties] = useState<Property[]>([])
-  const [savedIds, setSavedIds] = useState<Set<string>>(new Set())
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(0)
+  const [hasMore, setHasMore] = useState(true)
   const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [savedIds, setSavedIds] = useState<Set<string>>(new Set())
   const [showFilters, setShowFilters] = useState(false)
+  const sentinelRef = useRef<HTMLDivElement>(null)
 
   const [queries, setQueries] = useState<string[]>(params.get('q') ? [params.get('q')!] : [])
   const [searchInput, setSearchInput] = useState('')
@@ -43,29 +49,68 @@ export default function Listings() {
   }
   const removeQuery = (q: string) => setQueries(prev => prev.filter(x => x !== q))
 
-  // Reload whenever any filter or query changes
+  const buildQuery = useCallback((p: number) => {
+    const from = p * PAGE_SIZE
+    const to   = from + PAGE_SIZE - 1
+    let q = supabase.from('properties').select('*', { count: 'exact' }).eq('status', 'active')
+    if (selectedTypes.length) q = q.in('type', selectedTypes)
+    if (listingType)  q = q.eq('listing_type', listingType)
+    if (priceRange)   q = q.gte('price', priceRange.min).lte('price', priceRange.max)
+    if (queries.length) {
+      const orClauses = queries.map(term =>
+        `title.ilike.%${term}%,city.ilike.%${term}%,state.ilike.%${term}%,address.ilike.%${term}%`
+      ).join(',')
+      q = q.or(orClauses)
+    }
+    return q.order('created_at', { ascending: false }).range(from, to)
+  }, [selectedTypes, listingType, priceRange, queries])
+
+  // Reset + initial load when filters change
   useEffect(() => {
     let cancelled = false
     const load = async () => {
       setLoading(true)
-      let q = supabase.from('properties').select('*').eq('status', 'active')
-      if (selectedTypes.length) q = q.in('type', selectedTypes)
-      if (listingType)  q = q.eq('listing_type', listingType)
-      if (priceRange)   q = q.gte('price', priceRange.min).lte('price', priceRange.max)
-      if (queries.length) {
-        const orClauses = queries.map(term =>
-          `title.ilike.%${term}%,city.ilike.%${term}%,state.ilike.%${term}%,address.ilike.%${term}%`
-        ).join(',')
-        q = q.or(orClauses)
-      }
-      const { data } = await q.order('created_at', { ascending: false })
+      setProperties([])
+      setPage(0)
+      setHasMore(true)
+      const { data, count } = await buildQuery(0)
       if (cancelled) return
-      setProperties((data ?? []) as Property[])
+      const items = (data ?? []) as Property[]
+      setProperties(items)
+      setTotal(count ?? 0)
+      setHasMore(items.length < (count ?? 0))
+      setPage(0)
       setLoading(false)
     }
     load()
     return () => { cancelled = true }
   }, [selectedTypes, listingType, priceRange, queries])
+
+  // Load more on scroll
+  const loadMore = useCallback(async () => {
+    if (loadingMore || !hasMore) return
+    setLoadingMore(true)
+    const nextPage = page + 1
+    const { data, count } = await buildQuery(nextPage)
+    const items = (data ?? []) as Property[]
+    setProperties(prev => [...prev, ...items])
+    setTotal(count ?? 0)
+    setPage(nextPage)
+    setHasMore(properties.length + items.length < (count ?? 0))
+    setLoadingMore(false)
+  }, [loadingMore, hasMore, page, properties.length, buildQuery])
+
+  // Intersection observer on sentinel div
+  useEffect(() => {
+    const el = sentinelRef.current
+    if (!el) return
+    const observer = new IntersectionObserver(
+      entries => { if (entries[0].isIntersecting) loadMore() },
+      { rootMargin: '200px' }
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [loadMore])
 
   useEffect(() => {
     if (!user) return
@@ -96,7 +141,7 @@ export default function Listings() {
       <div className="flex items-center justify-between mb-8 gap-4 flex-wrap">
         <div>
           <h1 className="text-3xl font-bold text-body">Properties</h1>
-          <p className="text-secondary text-sm mt-1">{loading ? '…' : `${properties.length} listing${properties.length !== 1 ? 's' : ''} found`}</p>
+          <p className="text-secondary text-sm mt-1">{loading ? '…' : `${total} listing${total !== 1 ? 's' : ''} found`}</p>
         </div>
         <div className="flex gap-3 flex-1 max-w-lg">
           <div className="flex-1">
@@ -211,11 +256,27 @@ export default function Listings() {
           {hasFilters && <button onClick={clearFilters} className="text-primary text-sm font-medium">Clear filters</button>}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {properties.map(p => (
-            <PropertyCard key={p.id} property={p} isSaved={savedIds.has(p.id)} onToggleSave={user ? () => toggleSaved(p.id) : undefined} />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {properties.map(p => (
+              <PropertyCard key={p.id} property={p} isSaved={savedIds.has(p.id)} onToggleSave={user ? () => toggleSaved(p.id) : undefined} />
+            ))}
+          </div>
+
+          {/* Infinite scroll sentinel */}
+          <div ref={sentinelRef} className="h-16 flex items-center justify-center mt-6">
+            {loadingMore && (
+              <div className="flex gap-1.5">
+                {[0,1,2].map(i => (
+                  <div key={i} className="w-2 h-2 rounded-full bg-primary animate-bounce" style={{ animationDelay: `${i * 0.15}s` }} />
+                ))}
+              </div>
+            )}
+            {!hasMore && properties.length > 0 && (
+              <p className="text-xs text-secondary">All {total} listings loaded</p>
+            )}
+          </div>
+        </>
       )}
     </div>
   )

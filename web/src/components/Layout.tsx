@@ -52,6 +52,7 @@ export default function Layout() {
 
           {/* Right actions */}
           <div className="hidden md:flex items-center gap-3 ml-auto">
+            {/* TODO: restore post listing — temporarily disabled
             <button
               onClick={() => navigate('/post-listing')}
               className="flex items-center gap-2 bg-primary hover:bg-primaryDk text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors"
@@ -59,6 +60,7 @@ export default function Layout() {
               <Plus size={15} />
               Post Listing
             </button>
+            */}
             {user ? (
               <div className="flex items-center gap-2">
                 <button
@@ -122,6 +124,7 @@ export default function Layout() {
               </NavLink>
             ))}
             <div className="border-t border-border mt-2 pt-2 flex flex-col gap-1">
+              {/* TODO: restore post listing — temporarily disabled
               <button
                 onClick={() => { navigate('/post-listing'); setMobileOpen(false) }}
                 className="flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-semibold bg-primary text-white"
@@ -129,6 +132,7 @@ export default function Layout() {
                 <Plus size={18} />
                 Post Listing
               </button>
+              */}
               {user ? (
                 <>
                   <button onClick={() => { navigate('/profile'); setMobileOpen(false) }}

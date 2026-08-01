@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import Layout from './components/Layout'
 import Home from './pages/Home'
@@ -10,7 +10,8 @@ import AuthCallback from './pages/AuthCallback'
 import Profile from './pages/Profile'
 import Saved from './pages/Saved'
 import Inquiries from './pages/Inquiries'
-import PostListing from './pages/PostListing'
+// TODO: restore post listing — temporarily disabled
+// import PostListing from './pages/PostListing'
 import PaymentCallback from './pages/PaymentCallback'
 import MyListings from './pages/MyListings'
 import Pricing from './pages/Pricing'
@@ -33,7 +34,11 @@ export default function App() {
             <Route path="/saved" element={<Saved />} />
             <Route path="/inquiries" element={<Inquiries />} />
             <Route path="/profile" element={<Profile />} />
+            {/* TODO: restore post listing — temporarily disabled
             <Route path="/post-listing" element={<PostListing />} />
+            */}
+            {/* Old bookmarks/deep links land here while post listing is off */}
+            <Route path="/post-listing" element={<Navigate to="/" replace />} />
             <Route path="/payment-callback" element={<PaymentCallback />} />
             <Route path="/my-listings" element={<MyListings />} />
             <Route path="/pricing" element={<Pricing />} />

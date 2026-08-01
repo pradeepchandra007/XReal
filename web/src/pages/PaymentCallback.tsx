@@ -165,12 +165,14 @@ export default function PaymentCallback() {
               {status === 'failed' ? 'Payment Not Completed' : 'Something Went Wrong'}
             </h1>
             <p className="text-secondary text-sm mb-6">{message}</p>
+            {/* TODO: restore post listing — temporarily disabled
             <button
               onClick={() => navigate('/post-listing')}
               className="bg-primary hover:bg-primaryDk text-white px-6 py-2.5 rounded-xl font-semibold transition-colors text-sm"
             >
               Try Again
             </button>
+            */}
           </>
         )}
       </div>

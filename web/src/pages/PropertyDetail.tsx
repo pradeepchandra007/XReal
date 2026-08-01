@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, MapPin, Maximize2, Bookmark, BookmarkCheck, X, ChevronLeft, ChevronRight, User } from 'lucide-react'
+import { ArrowLeft, MapPin, Maximize2, Bookmark, BookmarkCheck, X, ChevronLeft, ChevronRight } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import type { Property } from '../types'
@@ -197,19 +197,6 @@ export default function PropertyDetail() {
 
         {/* Right */}
         <div className="space-y-4">
-          <div className="bg-white border border-border rounded-2xl p-5 shadow-sm">
-            <p className="text-xs font-semibold text-muted uppercase tracking-wider mb-3">Listed by</p>
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                <User size={18} className="text-primary" />
-              </div>
-              <div>
-                <p className="text-body font-semibold text-sm">Private Owner</p>
-                <p className="text-muted text-xs">Contact via inquiry form below</p>
-              </div>
-            </div>
-          </div>
-
           {/* Inquiry form */}
           <div className="bg-white border border-border rounded-2xl p-5 shadow-sm">
             <h3 className="text-body font-bold mb-4">Send an Inquiry</h3>

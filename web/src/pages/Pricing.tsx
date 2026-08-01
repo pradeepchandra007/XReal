@@ -53,10 +53,12 @@ export default function Pricing() {
               </li>
             ))}
           </ul>
+          {/* TODO: restore post listing — temporarily disabled
           <button onClick={() => navigate('/post-listing')}
             className="w-full py-2.5 rounded-xl border border-primary text-primary font-semibold text-sm hover:bg-primary/5 transition-colors">
             Get started
           </button>
+          */}
         </div>
 
         {/* Dynamic plans from DB */}
@@ -101,10 +103,12 @@ export default function Pricing() {
                   </li>
                 ))}
               </ul>
+              {/* TODO: restore post listing — temporarily disabled
               <button onClick={() => navigate('/post-listing')}
                 className={`w-full py-2.5 rounded-xl font-semibold text-sm transition-colors ${isFeatured ? 'bg-primary text-white hover:bg-primaryDk' : 'border border-primary text-primary hover:bg-primary/5'}`}>
                 {plan.listing_credits > 1 ? `Get ${plan.name}` : 'Post a listing'}
               </button>
+              */}
             </div>
           )
         })}

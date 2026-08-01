@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { LogOut, Bookmark, MessageSquare, Plus, Home, HeadphonesIcon } from 'lucide-react'
+import { LogOut, Bookmark, MessageSquare, Plus, Home, HeadphonesIcon, type LucideIcon } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 
 export default function Profile() {
@@ -27,13 +27,14 @@ export default function Profile() {
       </div>
 
       <div className="bg-white border border-border rounded-2xl overflow-hidden mb-4 shadow-sm">
-        {[
-          { icon: Plus,          label: 'Post a Listing',   to: '/post-listing', highlight: true },
+        {([
+          // TODO: restore post listing — temporarily disabled
+          // { icon: Plus,          label: 'Post a Listing',   to: '/post-listing', highlight: true },
           { icon: Home,             label: 'My Listings',      to: '/my-listings' },
           { icon: Bookmark,         label: 'Saved Properties', to: '/saved' },
           { icon: MessageSquare,    label: 'My Inquiries',     to: '/inquiries' },
           { icon: HeadphonesIcon,   label: 'Support',          to: '/contact' },
-        ].map(({ icon: Icon, label, to, highlight }, i, arr) => (
+        ] as { icon: LucideIcon; label: string; to: string; highlight?: boolean }[]).map(({ icon: Icon, label, to, highlight }, i, arr) => (
           <button key={to} onClick={() => navigate(to)}
             className={`w-full flex items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-surface2 ${i < arr.length - 1 ? 'border-b border-border' : ''}`}>
             <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${highlight ? 'bg-primary' : 'bg-primary/10'}`}>
