@@ -226,6 +226,7 @@ export default function Properties() {
     if (!form.title?.trim()) { alert('Title is required'); return }
     if (!form.property_condition) { alert('Please select New Property or Resale'); return }
     if (form.type !== 'land' && !form.bhk) { alert('Please select BHK'); return }
+    if (!Number(form.latitude) || !Number(form.longitude)) { alert('Location is required. Please select on map.'); return }
     setSaving(true)
     const payload = {
       ...form,
@@ -250,7 +251,10 @@ export default function Properties() {
 
     if (error) {
       console.error('Save error:', error)
-      alert(`Failed to save: ${error.message}`)
+      const friendly = /latitude|longitude/i.test(error.message)
+        ? 'Location is required. Please select on map.'
+        : `Failed to save: ${error.message}`
+      alert(friendly)
       return
     }
 
