@@ -98,6 +98,7 @@ export default function MyListings() {
   }
 
   async function saveEdit() {
+    if (!user) { setEditError('You must be signed in'); return }
     if (!form.title.trim()) { setEditError('Title is required'); return }
     if (!form.price) { setEditError('Price is required'); return }
     setSaving(true)
@@ -124,7 +125,7 @@ export default function MyListings() {
 
   // Delete
   async function confirmDelete() {
-    if (!deleting) return
+    if (!deleting || !user) return
     setDeleteLoading(true)
     await supabase.from('properties').delete().eq('id', deleting.id).eq('user_id', user.id)
     setDeleteLoading(false)
@@ -139,12 +140,14 @@ export default function MyListings() {
           <h1 className="text-2xl font-bold text-body">My Listings</h1>
           <p className="text-secondary text-sm mt-1">{listings.length} propert{listings.length !== 1 ? 'ies' : 'y'}</p>
         </div>
+        {/* TODO: restore post listing — temporarily disabled
         <button
           onClick={() => navigate('/post-listing')}
           className="flex items-center gap-2 bg-primary hover:bg-primaryDk text-white px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors"
         >
           <Plus size={16} /> Post New
         </button>
+        */}
       </div>
 
       {loading ? (
@@ -158,10 +161,12 @@ export default function MyListings() {
           </div>
           <h2 className="text-body font-bold mb-1">No listings yet</h2>
           <p className="text-secondary text-sm mb-6">Post your first property to get started</p>
+          {/* TODO: restore post listing — temporarily disabled
           <button onClick={() => navigate('/post-listing')}
             className="bg-primary hover:bg-primaryDk text-white px-6 py-2.5 rounded-xl font-semibold text-sm transition-colors">
             Post a Listing
           </button>
+          */}
         </div>
       ) : (
         <div className="space-y-4">
