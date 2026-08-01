@@ -15,20 +15,38 @@ L.Icon.Default.mergeOptions({
   shadowUrl:     'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
 })
 
+// Jitter the coordinates deterministically (based on lat/lng) so the same
+// listing always fuzzes to the same spot, but the true point isn't revealed.
+function fuzzyCenter(lat: number, lng: number): [number, number] {
+  const seed = Math.abs(Math.sin(lat * 12.9898 + lng * 78.233) * 43758.5453) % 1
+  const seed2 = Math.abs(Math.sin(lat * 45.164 + lng * 21.317) * 21563.231) % 1
+  const angle = seed * Math.PI * 2
+  const dist = 0.0015 + seed2 * 0.0015 // roughly 150-300m offset
+  return [lat + Math.cos(angle) * dist, lng + Math.sin(angle) * dist]
+}
+
 function LocationMap({ lat, lng }: { lat: number; lng: number }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return
+    const [flat, flng] = fuzzyCenter(lat, lng)
     const map = L.map(containerRef.current, {
       scrollWheelZoom: false,
       zoomControl: true,
-    }).setView([lat, lng], 15)
+    }).setView([flat, flng], 14)
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '© OpenStreetMap',
     }).addTo(map)
-    L.marker([lat, lng]).addTo(map)
+    // Approximate area only — no exact pin, to protect the owner's privacy until contacted
+    L.circle([flat, flng], {
+      radius: 400,
+      color: '#2E7D5B',
+      weight: 1.5,
+      fillColor: '#2E7D5B',
+      fillOpacity: 0.15,
+    }).addTo(map)
     mapRef.current = map
     return () => { map.remove(); mapRef.current = null }
   }, [lat, lng])
@@ -232,13 +250,9 @@ export default function PropertyDetail() {
             <div className="bg-white border border-border rounded-2xl p-6 shadow-sm">
               <h2 className="text-body font-bold mb-4">Location</h2>
               <LocationMap lat={property.latitude} lng={property.longitude} />
-              <a
-                href={`https://www.google.com/maps/dir/?api=1&destination=${property.latitude},${property.longitude}`}
-                target="_blank" rel="noopener noreferrer"
-                className="flex items-center justify-center gap-1.5 mt-3 text-primary hover:text-primaryDk text-sm font-semibold"
-              >
-                <MapPin size={14} /> Get Directions
-              </a>
+              <p className="text-center text-xs text-muted mt-3">
+                Shaded area shows the approximate location. Exact address is shared after you contact the owner.
+              </p>
             </div>
           )}
 

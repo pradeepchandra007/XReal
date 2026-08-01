@@ -45,7 +45,18 @@ function getAmenityIcon(name: string): any {
   return 'checkmark-circle-outline';
 }
 
+// Jitter the coordinates deterministically (based on lat/lng) so the same
+// listing always fuzzes to the same spot, but the true point isn't revealed.
+function fuzzyCenter(lat: number, lng: number): [number, number] {
+  const seed = Math.abs(Math.sin(lat * 12.9898 + lng * 78.233) * 43758.5453) % 1;
+  const seed2 = Math.abs(Math.sin(lat * 45.164 + lng * 21.317) * 21563.231) % 1;
+  const angle = seed * Math.PI * 2;
+  const dist = 0.0015 + seed2 * 0.0015; // roughly 150-300m offset
+  return [lat + Math.cos(angle) * dist, lng + Math.sin(angle) * dist];
+}
+
 function buildStaticMapHtml(lat: number, lng: number): string {
+  const [flat, flng] = fuzzyCenter(lat, lng);
   return `<!DOCTYPE html>
 <html>
 <head>
@@ -60,11 +71,18 @@ function buildStaticMapHtml(lat: number, lng: number): string {
 <body>
 <div id="map"></div>
 <script>
-  var map = L.map('map', { zoomControl: false, dragging: true }).setView([${lat}, ${lng}], 15);
+  var map = L.map('map', { zoomControl: false, dragging: true }).setView([${flat}, ${flng}], 14);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '© OpenStreetMap contributors', maxZoom: 19
   }).addTo(map);
-  L.marker([${lat}, ${lng}]).addTo(map);
+  // Approximate area only — no exact pin, to protect the owner's privacy until contacted
+  L.circle([${flat}, ${flng}], {
+    radius: 400,
+    color: '#2E7D5B',
+    weight: 1.5,
+    fillColor: '#2E7D5B',
+    fillOpacity: 0.15,
+  }).addTo(map);
 </script>
 </body>
 </html>`
@@ -254,13 +272,9 @@ export default function PropertyDetailScreen() {
                   source={{ html: buildStaticMapHtml(property.latitude, property.longitude) }}
                 />
               </View>
-              <TouchableOpacity
-                style={styles.directionsBtn}
-                onPress={() => Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${property.latitude},${property.longitude}`)}
-              >
-                <Ionicons name="navigate-outline" size={15} color={Colors.primary} />
-                <Text style={styles.directionsText}>Get Directions</Text>
-              </TouchableOpacity>
+              <Text style={styles.mapCaption}>
+                Shaded area shows the approximate location. Exact address is shared after you contact the owner.
+              </Text>
             </Section>
           )}
 
@@ -450,8 +464,7 @@ const styles = StyleSheet.create({
   featureChip: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: Colors.surface, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: Colors.border },
   featureText: { fontSize: 13, color: Colors.textPrimary, fontWeight: '500' },
   mapWrap: { height: 180, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: Colors.border },
-  directionsBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 10, paddingVertical: 8 },
-  directionsText: { fontSize: 13, fontWeight: '700', color: Colors.primary },
+  mapCaption: { fontSize: 11, color: Colors.textMuted, textAlign: 'center', marginTop: 10, lineHeight: 16 },
   cta: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 20, paddingBottom: 36, backgroundColor: Colors.surface, borderTopWidth: 1, borderColor: Colors.border, flexDirection: 'row', gap: 12 },
   callBtn: { width: 64, height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: Colors.primary, alignItems: 'center', justifyContent: 'center', gap: 2 },
   callBtnText: { fontSize: 10, fontWeight: '700', color: Colors.primary },
