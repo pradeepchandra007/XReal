@@ -83,6 +83,7 @@ export default function PropertyDetail() {
   const [form, setForm] = useState({ phone: '', message: '' })
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState(false)
+  const [calling, setCalling] = useState(false)
 
   useEffect(() => {
     if (!id) return
@@ -104,18 +105,18 @@ export default function PropertyDetail() {
     setIsSaved(s => !s)
   }
 
-  const logCall = () => {
-    if (!id) return
-    // Don't preventDefault or await here — iOS Safari requires tel: navigation to
-    // happen synchronously within the click handler, or it silently drops it once
-    // "user activation" expires. Instead let the tel: link fire immediately, and
-    // fire the log with `keepalive: true` so the request survives the page
-    // navigating away (mobile backgrounds the tab almost instantly on tel: taps).
+  const handleCall = async () => {
+    if (!id || !property?.contact_phone || calling) return
+    setCalling(true)
+
     const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string
     const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string
-    fetch(`${SUPABASE_URL}/rest/v1/inquiries`, {
+
+    // Race the insert against a short timeout so a slow/broken network can never
+    // block the user from actually placing the call — but in the normal case,
+    // this waits for the log to finish before opening the dialer, as requested.
+    const logInsert = fetch(`${SUPABASE_URL}/rest/v1/inquiries`, {
       method: 'POST',
-      keepalive: true,
       headers: {
         'apikey': SUPABASE_ANON_KEY,
         'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
@@ -126,7 +127,20 @@ export default function PropertyDetail() {
         property_id: id, user_id: user?.id ?? null,
         message: 'Tapped "Call" on listing', type: 'call',
       }),
-    }).catch(err => console.error('Call log failed:', err))
+    }).then(res => {
+      if (!res.ok) return res.text().then(t => { throw new Error(`${res.status}: ${t}`) })
+    })
+
+    const timeout = new Promise(resolve => setTimeout(resolve, 2500))
+
+    try {
+      await Promise.race([logInsert, timeout])
+    } catch (err) {
+      console.error('Call log failed:', err)
+    }
+
+    setCalling(false)
+    window.location.href = `tel:${property.contact_phone}`
   }
 
   const sendInquiry = async (e: React.FormEvent) => {
@@ -284,10 +298,10 @@ export default function PropertyDetail() {
         <div className="space-y-4">
           {/* Call owner */}
           {property.contact_phone && (
-            <a href={`tel:${property.contact_phone}`} onClick={logCall}
-              className="flex items-center justify-center gap-2 bg-primary hover:bg-primaryDk text-white rounded-2xl py-3.5 text-sm font-semibold shadow-sm transition-colors">
-              <Phone size={16} /> Call
-            </a>
+            <button type="button" onClick={handleCall} disabled={calling}
+              className="w-full flex items-center justify-center gap-2 bg-primary hover:bg-primaryDk disabled:opacity-70 text-white rounded-2xl py-3.5 text-sm font-semibold shadow-sm transition-colors">
+              <Phone size={16} /> {calling ? 'Connecting…' : 'Call'}
+            </button>
           )}
 
           {/* Inquiry form */}
