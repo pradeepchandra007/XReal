@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { supabaseAdmin } from '../lib/supabase'
-import { Search, MessageSquare, ChevronDown, ChevronUp, Phone, Check, Copy, UserPlus, X } from 'lucide-react'
+import { Search, MessageSquare, ChevronDown, ChevronUp, Phone, Check, Copy, UserPlus, X, Building2, ExternalLink } from 'lucide-react'
 
 const STATUS_OPTIONS = ['pending', 'answered', 'closed']
 
@@ -11,6 +12,7 @@ const STATUS_STYLE: Record<string, string> = {
 }
 
 export default function Inquiries() {
+  const navigate = useNavigate()
   const [rows, setRows] = useState<any[]>([])
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
@@ -26,7 +28,7 @@ export default function Inquiries() {
     setLoadError(null)
     const query = supabaseAdmin
       .from('inquiries')
-      .select('*, property:properties(title, city, contact_phone)')
+      .select('*, property:properties(id, title, city, contact_phone, images)')
       .order('created_at', { ascending: false })
     const { data, error } = filter !== 'all' ? await query.eq('status', filter) : await query
     if (error) {
@@ -185,9 +187,26 @@ export default function Inquiries() {
 
               {/* Property */}
               <div className="px-6 py-4">
-                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Property</p>
-                <p className="text-sm font-semibold text-gray-900">{detail.property?.title ?? '—'}</p>
-                {detail.property?.city && <p className="text-xs text-gray-400 mt-0.5">{detail.property.city}</p>}
+                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-2">Property</p>
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-lg overflow-hidden bg-gray-100 flex-shrink-0">
+                    {(detail.property?.images ?? [])[0]
+                      ? <img src={detail.property.images[0]} alt="" className="w-full h-full object-cover" />
+                      : <div className="w-full h-full flex items-center justify-center"><Building2 size={16} className="text-gray-300" /></div>}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-gray-900 truncate">{detail.property?.title ?? '—'}</p>
+                    {detail.property?.city && <p className="text-xs text-gray-400 mt-0.5">{detail.property.city}</p>}
+                  </div>
+                  {detail.property?.id && (
+                    <button
+                      onClick={() => navigate(`/properties?propertyId=${detail.property.id}`)}
+                      className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#3ECF8E] hover:bg-[#3ECF8E]/10 rounded-md transition-colors flex-shrink-0"
+                    >
+                      View <ExternalLink size={11} />
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Message */}

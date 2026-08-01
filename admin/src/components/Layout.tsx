@@ -24,7 +24,7 @@ export default function Layout() {
   }, [])
 
   const visibleNav = NAV.filter(n => {
-    if (role === 'agent') return !n.agentHidden
+    if (role === 'agent' || role === 'employee') return !n.agentHidden
     if (n.adminOnly) return role === 'admin'
     return true
   })
@@ -84,7 +84,7 @@ export default function Layout() {
             <div className="flex-1 min-w-0">
               <p className="text-gray-700 text-xs font-medium truncate">{user?.email ?? 'Admin'}</p>
               <p className="text-gray-400 text-[10px] capitalize">
-                {role === 'employee' ? 'Employee' : role === 'agent' ? 'Agent' : 'Administrator'}
+                {role === 'admin' ? 'Administrator' : role === 'agent' ? 'Agent' : role === 'employee' ? 'Employee' : 'User'}
               </p>
             </div>
           </div>

@@ -101,6 +101,7 @@ export default function HomeScreen() {
                 <Text style={styles.heroBtnText}>Explore Now</Text>
                 <Ionicons name="arrow-forward" size={14} color={Colors.primary} />
               </TouchableOpacity>
+              {/* TODO: restore post listing — temporarily disabled
               <TouchableOpacity
                 style={styles.heroPostBtn}
                 onPress={() => router.push('/post-listing')}
@@ -109,6 +110,7 @@ export default function HomeScreen() {
                 <Ionicons name="add" size={14} color="#fff" />
                 <Text style={styles.heroPostBtnText}>Post Listing</Text>
               </TouchableOpacity>
+              */}
             </View>
           </View>
           {/* Decorative circles */}
@@ -160,10 +162,11 @@ export default function HomeScreen() {
         <View style={{ height: 100 }} />
       </ScrollView>
 
-      {/* FAB */}
+      {/* FAB — TODO: restore post listing, temporarily disabled
       <TouchableOpacity style={styles.fab} onPress={() => router.push('/post-listing')} activeOpacity={0.85}>
         <Ionicons name="add" size={28} color="#fff" />
       </TouchableOpacity>
+      */}
     </SafeAreaView>
   );
 }

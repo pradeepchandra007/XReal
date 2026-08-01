@@ -22,6 +22,7 @@ export interface Property {
   features: string[];
   parkingSpaces?: number;
   yearBuilt?: number;
+  contactPhone?: string;
   userId: string;
   createdAt: string;
   updatedAt: string;

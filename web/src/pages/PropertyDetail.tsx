@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, MapPin, Maximize2, Bookmark, BookmarkCheck, X, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowLeft, MapPin, Maximize2, Bookmark, BookmarkCheck, X, ChevronLeft, ChevronRight, Phone } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import type { Property } from '../types'
@@ -53,6 +53,14 @@ export default function PropertyDetail() {
       await supabase.from('saved_properties').upsert({ user_id: user.id, property_id: id })
     }
     setIsSaved(s => !s)
+  }
+
+  const logCall = async () => {
+    if (!id) return
+    await supabase.from('inquiries').insert({
+      property_id: id, user_id: user?.id ?? null,
+      message: 'Tapped "Call" on listing', type: 'call',
+    })
   }
 
   const sendInquiry = async (e: React.FormEvent) => {
@@ -197,6 +205,14 @@ export default function PropertyDetail() {
 
         {/* Right */}
         <div className="space-y-4">
+          {/* Call owner */}
+          {property.contact_phone && (
+            <a href={`tel:${property.contact_phone}`} onClick={logCall}
+              className="flex items-center justify-center gap-2 bg-primary hover:bg-primaryDk text-white rounded-2xl py-3.5 text-sm font-semibold shadow-sm transition-colors">
+              <Phone size={16} /> Call {property.contact_phone}
+            </a>
+          )}
+
           {/* Inquiry form */}
           <div className="bg-white border border-border rounded-2xl p-5 shadow-sm">
             <h3 className="text-body font-bold mb-4">Send an Inquiry</h3>

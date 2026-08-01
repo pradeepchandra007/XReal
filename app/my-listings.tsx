@@ -156,9 +156,12 @@ export default function MyListingsScreen() {
           <Ionicons name="arrow-back" size={22} color={Colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.heading}>My Listings</Text>
+        {/* TODO: restore post listing — temporarily disabled
         <TouchableOpacity onPress={() => router.push('/post-listing')}>
           <Ionicons name="add" size={24} color={Colors.primary} />
         </TouchableOpacity>
+        */}
+        <View style={{ width: 24 }} />
       </View>
 
       {loading ? (
@@ -169,9 +172,11 @@ export default function MyListingsScreen() {
         <View style={styles.center}>
           <Ionicons name="home-outline" size={52} color={Colors.textMuted} />
           <Text style={styles.emptyText}>No listings yet</Text>
+          {/* TODO: restore post listing — temporarily disabled
           <TouchableOpacity style={styles.postBtn} onPress={() => router.push('/post-listing')}>
             <Text style={styles.postBtnText}>Post a Listing</Text>
           </TouchableOpacity>
+          */}
         </View>
       ) : (
         <FlatList

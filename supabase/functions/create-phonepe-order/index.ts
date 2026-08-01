@@ -5,26 +5,24 @@ const cors = {
 
 const isProd = Deno.env.get('PHONEPE_ENV') === 'production'
 
-// UAT uses pg-sandbox path; production uses identity-manager path
-function authUrl(clientId: string, clientVersion: string, clientSecret: string) {
-  if (isProd) {
-    return `https://api.phonepe.com/apis/identity-manager/v1/oauth/token?client_id=${clientId}&client_version=${clientVersion}&client_secret=${clientSecret}&grant_type=client_credentials`
-  }
-  return `https://api-preprod.phonepe.com/apis/identity-manager/v1/oauth/token?client_id=${clientId}&client_version=${clientVersion}&client_secret=${clientSecret}&grant_type=client_credentials`
-}
+const AUTH_URL = isProd
+  ? 'https://api.phonepe.com/apis/identity-manager/v1/oauth/token'
+  : 'https://api-preprod.phonepe.com/apis/pg-sandbox/v1/oauth/token'
 
-const PHONEPE_PAY_URL = isProd
+const PAY_URL = isProd
   ? 'https://api.phonepe.com/apis/pg/checkout/v2/pay'
-  : 'https://api-preprod.phonepe.com/apis/pgsandbox/checkout/v2/pay'
+  : 'https://api-preprod.phonepe.com/apis/pg-sandbox/checkout/v2/pay'
 
 async function getPhonePeToken(clientId: string, clientSecret: string, clientVersion: string): Promise<string> {
-  const res = await fetch(authUrl(clientId, clientVersion, clientSecret), {
+  const body = `client_id=${clientId}&client_secret=${clientSecret}&client_version=${clientVersion}&grant_type=client_credentials`
+  const res = await fetch(AUTH_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'accept': 'application/json' },
+    body,
   })
-  if (!res.ok) throw new Error(`PhonePe auth error: ${await res.text()}`)
-  const data = await res.json()
-  return data.access_token
+  const text = await res.text()
+  if (!res.ok) throw new Error(JSON.stringify({ url: AUTH_URL, sentClientId: clientId, phonepeResponse: text }))
+  return JSON.parse(text).access_token
 }
 
 Deno.serve(async (req) => {
@@ -33,14 +31,13 @@ Deno.serve(async (req) => {
   try {
     const PHONEPE_CLIENT_ID      = Deno.env.get('PHONEPE_CLIENT_ID')!
     const PHONEPE_CLIENT_SECRET  = Deno.env.get('PHONEPE_CLIENT_SECRET')!
-    const PHONEPE_CLIENT_VERSION = Deno.env.get('PHONEPE_CLIENT_VERSION')!
+    const PHONEPE_CLIENT_VERSION = Deno.env.get('PHONEPE_CLIENT_VERSION') ?? '1'
     const SUPABASE_URL           = Deno.env.get('SUPABASE_URL')!
     const SUPABASE_SERVICE_KEY   = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 
     const authHeader = req.headers.get('Authorization')
     if (!authHeader) return resp({ error: 'Unauthorized' }, 401)
 
-    // Verify user JWT
     const userRes = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
       headers: { 'apikey': SUPABASE_SERVICE_KEY, 'Authorization': authHeader },
     })
@@ -51,9 +48,9 @@ Deno.serve(async (req) => {
     const body = req.headers.get('content-length') !== '0'
       ? await req.json().catch(() => ({}))
       : {}
-    const plan: string | undefined         = body.plan
-    const redirectBase: string             = body.redirectBase ?? 'https://xreal.vercel.app'
-    const source: string | undefined       = body.source // 'app' | undefined
+    const plan: string | undefined  = body.plan
+    const redirectBase: string       = body.redirectBase ?? Deno.env.get('APP_BASE_URL') ?? 'https://xreal.vercel.app'
+    const source: string | undefined = body.source
 
     // 1. First listing is always free
     const countRes = await fetch(
@@ -61,8 +58,7 @@ Deno.serve(async (req) => {
       { headers: { 'apikey': SUPABASE_SERVICE_KEY, 'Authorization': `Bearer ${SUPABASE_SERVICE_KEY}` } }
     )
     const rows = await countRes.json()
-    const listingCount = Array.isArray(rows) ? rows.length : 0
-    if (listingCount === 0) return resp({ free: true })
+    if (Array.isArray(rows) && rows.length === 0) return resp({ free: true })
 
     // 2. Check listing credits
     const profileRes = await fetch(
@@ -89,48 +85,47 @@ Deno.serve(async (req) => {
     // 3. No credits — ask frontend to show plan picker
     if (!plan) return resp({ needs_payment: true })
 
-    // 4. Look up plan from DB
+    // 4. Look up plan
     const planRes = await fetch(
       `${SUPABASE_URL}/rest/v1/plans?id=eq.${plan}&active=eq.true&select=*`,
       { headers: { 'apikey': SUPABASE_SERVICE_KEY, 'Authorization': `Bearer ${SUPABASE_SERVICE_KEY}` } }
     )
-    const planRows = await planRes.json()
-    const planData = planRows?.[0]
+    const planData = (await planRes.json())?.[0]
     if (!planData) return resp({ error: 'Invalid or inactive plan' }, 400)
-    const amount = planData.price_paise
+    const amount: number = planData.price_paise
 
-    // 5. Get PhonePe auth token
+    // 5. Get PhonePe token
     const ppToken = await getPhonePeToken(PHONEPE_CLIENT_ID, PHONEPE_CLIENT_SECRET, PHONEPE_CLIENT_VERSION)
 
-    // 6. Create PhonePe payment order
+    // 6. Create order
     const merchantOrderId = `xreal_${userId.slice(0, 8)}_${Date.now()}`
-    const callbackUrl = source === 'app'
-      ? `${redirectBase}/payment-callback?source=app`
+    // App: redirect to static HTML on the web server (proper Content-Type, always renders).
+    // Web: redirect to the React callback page.
+    const redirectUrl = source === 'app'
+      ? `${redirectBase}/payment-success.html`
       : `${redirectBase}/payment-callback`
 
-    const payRes = await fetch(PHONEPE_PAY_URL, {
+    const payRes = await fetch(PAY_URL, {
       method: 'POST',
-      headers: {
-        'Authorization': `O-Bearer ${ppToken}`,
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json', 'Authorization': `O-Bearer ${ppToken}` },
       body: JSON.stringify({
         merchantOrderId,
         amount,
         expireAfter: 1200,
         paymentFlow: {
           type: 'PG_CHECKOUT',
-          merchantUrls: { redirectUrl: callbackUrl },
+          merchantUrls: { redirectUrl },
         },
       }),
     })
 
-    if (!payRes.ok) {
-      const err = await payRes.text()
-      return resp({ error: `PhonePe error: ${err}` }, 500)
-    }
+    const payText = await payRes.text()
+    let payData: any
+    try { payData = JSON.parse(payText) } catch { return resp({ error: `PhonePe error: ${payText}` }, 500) }
 
-    const payData = await payRes.json()
+    if (!payRes.ok) {
+      return resp({ error: payData.message ?? 'PhonePe error', code: payData.code }, 500)
+    }
 
     return resp({
       free: false,

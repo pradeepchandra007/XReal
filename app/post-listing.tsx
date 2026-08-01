@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
   TextInput, Alert, ActivityIndicator, Platform, KeyboardAvoidingView, Modal,
@@ -9,6 +9,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
+import * as Location from 'expo-location';
+import { WebView } from 'react-native-webview';
 import { Colors, Shadows } from '@/constants/Colors';
 import { useAuthStore } from '@/store/authStore';
 import { supabase } from '@/lib/supabase';
@@ -34,12 +36,76 @@ const LISTING_TYPES = [
   { label: 'For Lease', value: 'lease' },
 ];
 
+const BHK_OPTIONS = ['Studio', '1 BHK', '2 BHK', '3 BHK', '4 BHK', '4+ BHK'];
+const CONDITION_OPTIONS = [
+  { label: 'New Property', value: 'new' },
+  { label: 'Resale',       value: 'resale' },
+];
+
 const EMPTY = {
   title: '', description: '', type: 'apartment', listing_type: 'sale',
   price: '', price_unit: 'total', size: '',
   address: '', city: '', state: '', zip: '',
-  contact_phone: '',
+  contact_phone: '', bhk: '', property_condition: 'new',
 };
+
+function buildLeafletHtml(lat: number, lng: number, hasPin: boolean): string {
+  return `<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body, #map { width:100%; height:100%; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script>
+  var map = L.map('map').setView([${lat}, ${lng}], 15);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors', maxZoom: 19
+  }).addTo(map);
+
+  var marker = null;
+
+  function placeMarker(ll) {
+    if (marker) { marker.setLatLng(ll); }
+    else {
+      marker = L.marker(ll, { draggable: true }).addTo(map);
+      marker.on('dragend', function(ev) {
+        var pos = ev.target.getLatLng();
+        window.ReactNativeWebView.postMessage(JSON.stringify({ lat: pos.lat, lng: pos.lng }));
+      });
+    }
+    window.ReactNativeWebView.postMessage(JSON.stringify({ lat: ll.lat ?? ll[0], lng: ll.lng ?? ll[1] }));
+  }
+
+  ${hasPin ? `placeMarker(L.latLng(${lat}, ${lng}));` : ''}
+
+  map.on('click', function(e) {
+    placeMarker(e.latlng);
+  });
+
+  // Listen for jump-to messages from React Native (saved locations / GPS)
+  document.addEventListener('message', function(e) { handle(e.data); });
+  window.addEventListener('message', function(e) { handle(e.data); });
+  function handle(data) {
+    try {
+      var msg = JSON.parse(data);
+      if (msg.type === 'jumpTo') {
+        var ll = L.latLng(msg.lat, msg.lng);
+        map.setView(ll, 15);
+        placeMarker(ll);
+      }
+    } catch(err) {}
+  }
+</script>
+</body>
+</html>`
+}
 
 export default function PostListingScreen() {
   const { user } = useAuthStore();
@@ -78,6 +144,32 @@ export default function PostListingScreen() {
       });
   }, [user]);
 
+  const [savedLocations, setSavedLocations] = useState<Array<{ label: string; lat: number; lng: number }>>([]);
+  useEffect(() => {
+    if (!user) return;
+    supabase.from('properties')
+      .select('address, city, latitude, longitude')
+      .eq('user_id', user.id)
+      .not('latitude', 'is', null)
+      .not('longitude', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(20)
+      .then(({ data }) => {
+        if (!data) return;
+        const seen = new Set<string>();
+        const unique = data
+          .filter((r: any) => r.latitude && r.longitude)
+          .filter((r: any) => {
+            const key = `${Number(r.latitude).toFixed(3)},${Number(r.longitude).toFixed(3)}`;
+            if (seen.has(key)) return false;
+            seen.add(key); return true;
+          })
+          .slice(0, 5)
+          .map((r: any) => ({ label: r.address || r.city || 'Saved location', lat: r.latitude, lng: r.longitude }));
+        setSavedLocations(unique);
+      });
+  }, [user]);
+
   const set = (key: string, val: string) => setForm((f: any) => ({ ...f, [key]: val }));
 
   const pickImages = async () => {
@@ -112,6 +204,37 @@ export default function PostListingScreen() {
     setUploading(false);
   };
 
+  const [lat, setLat] = useState(0);
+  const [lng, setLng] = useState(0);
+  const [showMapPicker, setShowMapPicker] = useState(false);
+  const [tempLat, setTempLat] = useState(17.3850);
+  const [tempLng, setTempLng] = useState(78.4867);
+  const [tempLocationSet, setTempLocationSet] = useState(false);
+  const [detectingLoc, setDetectingLoc] = useState(false);
+  const webViewRef = useRef<any>(null);
+
+  const jumpMapTo = (la: number, ln: number) => {
+    setTempLat(la); setTempLng(ln); setTempLocationSet(true);
+    webViewRef.current?.postMessage(JSON.stringify({ type: 'jumpTo', lat: la, lng: ln }));
+  };
+
+  // Auto-center map on user's location when modal opens
+  useEffect(() => {
+    if (!showMapPicker) return;
+    (async () => {
+      setDetectingLoc(true);
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status === 'granted') {
+          const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+          // Small delay so WebView is mounted before we postMessage
+          setTimeout(() => jumpMapTo(loc.coords.latitude, loc.coords.longitude), 800);
+        }
+      } catch {}
+      setDetectingLoc(false);
+    })();
+  }, [showMapPicker]);
+
   const [amenityInput, setAmenityInput] = useState('');
 
   const toggleAmenity = (a: string) =>
@@ -132,6 +255,8 @@ export default function PostListingScreen() {
         description: form.description.trim(),
         type: form.type,
         listing_type: form.listing_type,
+        bhk: form.type !== 'land' ? (form.bhk || null) : null,
+        property_condition: form.property_condition || 'new',
         price: Number(form.price),
         price_unit: form.price_unit,
         size: Number(form.size) || 0,
@@ -143,8 +268,8 @@ export default function PostListingScreen() {
         features: amenities,
         contact_phone: phone,
         status: 'pending',
-        latitude: 0,
-        longitude: 0,
+        latitude: lat || null,
+        longitude: lng || null,
         user_id: user!.id,
       }),
       supabase.from('profiles').update({ phone }).eq('id', user!.id),
@@ -208,6 +333,9 @@ export default function PostListingScreen() {
     if (!form.city.trim())    { Alert.alert('City required'); return; }
     if (!form.address.trim()) { Alert.alert('Address required', 'Please enter a street address.'); return; }
     if (!form.contact_phone.trim()) { Alert.alert('Contact number required', 'Please enter a contact phone number.'); return; }
+    if (!form.property_condition) { Alert.alert('Required', 'Please select New Property or Resale.'); return; }
+    if (form.type !== 'land' && !form.bhk) { Alert.alert('Required', 'Please select BHK.'); return; }
+    if (!lat || !lng) { Alert.alert('Location required', 'Please pin your property location on the map.'); return; }
     // OTP verification temporarily disabled
     // if (!phoneVerified) { Alert.alert('Verify your number', 'Please verify your contact number with OTP before submitting.'); return; }
 
@@ -257,15 +385,6 @@ export default function PostListingScreen() {
     setShowPlanPicker(false);
     setSaving(true);
 
-    // TEMP: PhonePe UAT not yet active — bypass payment
-    const error = await doInsert(pendingPhone);
-    setSaving(false);
-    if (error) { Alert.alert('Error', error.message); return; }
-    Alert.alert('Submitted!', 'Your listing has been submitted for review.', [
-      { text: 'OK', onPress: () => router.push('/my-listings') },
-    ]);
-    return;
-
     const token = pendingToken;
     const phone = pendingPhone;
 
@@ -276,16 +395,22 @@ export default function PostListingScreen() {
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ plan, source: 'app' }),
       });
-      if (!res.ok) { const t = await res.text(); throw new Error(t || `Server error ${res.status}`); }
-      orderData = await res.json();
+      const raw = await res.text();
+      try { orderData = JSON.parse(raw); } catch { throw new Error(`Bad response: ${raw}`); }
+      if (!res.ok) throw new Error(orderData.error || orderData.message || `Server error ${res.status}`);
     } catch (e: any) {
       setSaving(false);
-      Alert.alert('Error', e.message || 'Could not initiate payment. Please try again.');
+      Alert.alert('Payment Error', e.message || 'Could not initiate payment. Please try again.');
       return;
     }
     setSaving(false);
 
-    if (orderData.error) { Alert.alert('Error', orderData.error); return; }
+    if (orderData.error) { Alert.alert('Payment Error', orderData.error); return; }
+
+    if (!orderData.redirectUrl) {
+      Alert.alert('Payment Error', `No redirect URL from PhonePe.\n\nResponse: ${JSON.stringify(orderData)}`);
+      return;
+    }
 
     // Open PhonePe hosted checkout in browser
     await WebBrowser.openBrowserAsync(orderData.redirectUrl);
@@ -293,38 +418,44 @@ export default function PostListingScreen() {
     // Browser closed (user paid, cancelled, or dismissed)
     setSaving(true);
     try {
-      const verifyRes = await fetch(`${SUPABASE_URL}/functions/v1/check-phonepe-order`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ merchantOrderId: orderData.merchantOrderId, plan }),
-      });
-      const verifyData = await verifyRes.json();
+      const checkPayment = async (attempts = 0): Promise<void> => {
+        const verifyRes = await fetch(`${SUPABASE_URL}/functions/v1/check-phonepe-order`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ merchantOrderId: orderData.merchantOrderId, plan }),
+        });
+        const verifyData = await verifyRes.json();
 
-      if (!verifyData.verified) {
-        setSaving(false);
-        const state = verifyData.state ?? 'FAILED';
-        if (state === 'PENDING') {
-          Alert.alert(
-            'Payment Pending',
-            'Your payment is still processing. We will update your listing once confirmed.',
-          );
-        } else {
-          Alert.alert('Payment Failed', 'The payment was not completed. Please try again.');
+        if (!verifyData.verified) {
+          const state = verifyData.state ?? 'FAILED';
+          // Retry up to 3 times (3s apart) if still pending
+          if (state === 'PENDING' && attempts < 3) {
+            await new Promise(r => setTimeout(r, 3000));
+            return checkPayment(attempts + 1);
+          }
+          setSaving(false);
+          if (state === 'PENDING') {
+            Alert.alert('Payment Pending', 'Your payment is still processing. We will update your listing once confirmed.');
+          } else {
+            Alert.alert('Payment Failed', 'The payment was not completed. Please try again.');
+          }
+          return;
         }
-        return;
-      }
 
-      const error = await doInsert(phone);
-      setSaving(false);
-      if (error) { Alert.alert('Error', error.message); return; }
+        const error = await doInsert(phone);
+        setSaving(false);
+        if (error) { Alert.alert('Error', error.message); return; }
 
-      const sp = plans.find((p: any) => p.id === plan);
-      const msg = sp && sp.listing_credits > 1
-        ? `You have ${sp.listing_credits - 1} listing credits remaining. Listing submitted for review.`
-        : 'Listing submitted for review.';
-      Alert.alert('Payment Successful!', msg, [
-        { text: 'OK', onPress: () => router.push('/my-listings') },
-      ]);
+        const sp = plans.find((p: any) => p.id === plan);
+        const msg = sp && sp.listing_credits > 1
+          ? `You have ${sp.listing_credits - 1} listing credits remaining. Listing submitted for review.`
+          : 'Listing submitted for review.';
+        Alert.alert('Payment Successful!', msg, [
+          { text: 'OK', onPress: () => router.push('/my-listings') },
+        ]);
+      };
+
+      await checkPayment();
     } catch (e: any) {
       setSaving(false);
       Alert.alert('Error', e.message || 'Could not verify payment. Please contact support.');
@@ -370,6 +501,90 @@ export default function PostListingScreen() {
           </View>
         </View>
       </Modal>
+      {/* Map Location Picker Modal */}
+      <Modal visible={showMapPicker} animationType="slide" onRequestClose={() => setShowMapPicker(false)}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: Colors.background }}>
+          {/* Header */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: Colors.border }}>
+            <TouchableOpacity onPress={() => setShowMapPicker(false)}>
+              <Text style={{ color: Colors.textSecondary, fontSize: 15 }}>Cancel</Text>
+            </TouchableOpacity>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: Colors.textPrimary }}>Pin Location</Text>
+            <TouchableOpacity onPress={async () => {
+              setDetectingLoc(true);
+              try {
+                const { status } = await Location.requestForegroundPermissionsAsync();
+                if (status === 'granted') {
+                  const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+                  jumpMapTo(loc.coords.latitude, loc.coords.longitude);
+                }
+              } catch {}
+              setDetectingLoc(false);
+            }}>
+              <Text style={{ color: Colors.primary, fontSize: 15, fontWeight: '600' }}>
+                {detectingLoc ? 'Locating…' : '⊙ My Location'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Previously used locations */}
+          {savedLocations.length > 0 && (
+            <View style={{ paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: Colors.border }}>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: Colors.textPrimary, marginBottom: 6 }}>Select a previously used location</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {savedLocations.map((loc, i) => (
+                  <TouchableOpacity key={i}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border }}
+                    onPress={() => jumpMapTo(loc.lat, loc.lng)}>
+                    <Text style={{ fontSize: 11 }}>📍</Text>
+                    <Text style={{ fontSize: 12, color: Colors.textSecondary, maxWidth: 140 }} numberOfLines={1}>{loc.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
+          )}
+
+          {/* Map */}
+          <WebView
+            ref={webViewRef}
+            style={{ flex: 1 }}
+            originWhitelist={['*']}
+            javaScriptEnabled
+            source={{ html: buildLeafletHtml(tempLat, tempLng, tempLocationSet) }}
+            onMessage={e => {
+              try {
+                const { lat, lng } = JSON.parse(e.nativeEvent.data);
+                setTempLat(lat);
+                setTempLng(lng);
+                setTempLocationSet(true);
+              } catch {}
+            }}
+          />
+
+          {/* Hint + Confirm */}
+          <View style={{ paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: 1, borderTopColor: Colors.border, gap: 10 }}>
+            <Text style={{ fontSize: 12, color: Colors.textMuted, textAlign: 'center' }}>
+              {tempLocationSet ? 'Drag the pin or tap to adjust' : 'Tap on the map to set your property location'}
+            </Text>
+            {tempLocationSet && (
+              <Text style={{ fontSize: 12, color: Colors.textSecondary, textAlign: 'center', fontWeight: '500' }}>
+                📍 {tempLat.toFixed(5)}, {tempLng.toFixed(5)}
+              </Text>
+            )}
+            <TouchableOpacity
+              style={[styles.submitBtn, { marginTop: 0, opacity: tempLocationSet ? 1 : 0.4 }]}
+              onPress={() => {
+                if (!tempLocationSet) return;
+                setLat(tempLat); setLng(tempLng); setShowMapPicker(false);
+              }}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.submitText}>Confirm Location</Text>
+            </TouchableOpacity>
+          </View>
+        </SafeAreaView>
+      </Modal>
+
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
 
         {/* Header */}
@@ -426,6 +641,28 @@ export default function PostListingScreen() {
                 </TouchableOpacity>
               ))}
             </View>
+
+            <Text style={styles.fieldLabel}>New or Resale</Text>
+            <View style={styles.chipRow}>
+              {CONDITION_OPTIONS.map(c => (
+                <TouchableOpacity key={c.value} style={[styles.chip, form.property_condition === c.value && styles.chipActive]} onPress={() => set('property_condition', c.value)}>
+                  <Text style={[styles.chipText, form.property_condition === c.value && styles.chipTextActive]}>{c.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {form.type !== 'land' && (
+              <>
+                <Text style={styles.fieldLabel}>BHK</Text>
+                <View style={[styles.chipRow, { flexWrap: 'wrap' }]}>
+                  {BHK_OPTIONS.map(b => (
+                    <TouchableOpacity key={b} style={[styles.chip, form.bhk === b && styles.chipActive]} onPress={() => set('bhk', form.bhk === b ? '' : b)}>
+                      <Text style={[styles.chipText, form.bhk === b && styles.chipTextActive]}>{b}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </>
+            )}
           </Section>
 
           {/* Pricing */}
@@ -462,6 +699,35 @@ export default function PostListingScreen() {
               </View>
             </View>
             <Field label="ZIP" value={form.zip} onChange={v => set('zip', v)} placeholder="500001" keyboardType="numeric" />
+
+            {/* Map location picker */}
+            <TouchableOpacity
+              style={styles.mapPickerBtn}
+              onPress={async () => {
+                if (lat) { setTempLat(lat); setTempLng(lng); setTempLocationSet(true); }
+                else { setTempLocationSet(false); }
+                setShowMapPicker(true);
+                // Auto-detect if no location set yet
+                if (!lat) {
+                  try {
+                    const { status } = await Location.requestForegroundPermissionsAsync();
+                    if (status === 'granted') {
+                      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+                      setTempLat(loc.coords.latitude);
+                      setTempLng(loc.coords.longitude);
+                      setTempLocationSet(true);
+                    }
+                  } catch {}
+                }
+              }}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="map-outline" size={16} color={lat ? Colors.primary : Colors.textMuted} />
+              <Text style={[styles.mapPickerBtnText, lat && { color: Colors.primary }]}>
+                {lat ? `📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}` : 'Pin location on map'}
+              </Text>
+              <Ionicons name="chevron-forward" size={14} color={Colors.textMuted} />
+            </TouchableOpacity>
           </Section>
 
           {/* Contact */}
@@ -679,4 +945,6 @@ const styles = StyleSheet.create({
   verifiedText: { fontSize: 12, fontWeight: '600', color: '#15803D' },
   submitBtn: { backgroundColor: Colors.primary, borderRadius: 14, padding: 16, alignItems: 'center' },
   submitText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  mapPickerBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderColor: Colors.border, borderRadius: 10, padding: 12, backgroundColor: Colors.background },
+  mapPickerBtnText: { flex: 1, fontSize: 14, color: Colors.textMuted, fontWeight: '500' },
 });

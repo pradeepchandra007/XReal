@@ -16,7 +16,7 @@ import type { PropertyType } from '@/types';
 
 export default function ListingsScreen() {
   const params = useLocalSearchParams<{ type?: string }>();
-  const { properties, loading, error, filters, loadProperties, savedIds, toggleSaved } = usePropertyStore();
+  const { properties, loading, loadingMore, hasMore, total, error, filters, loadProperties, loadMore, savedIds, toggleSaved } = usePropertyStore();
   const { user } = useAuthStore();
   const [searchText, setSearchText] = useState('');
   const [showFilter, setShowFilter] = useState(false);
@@ -59,7 +59,7 @@ export default function ListingsScreen() {
       </View>
 
       <Text style={styles.count}>
-        {loading ? 'Searching…' : `${properties.length} propert${properties.length !== 1 ? 'ies' : 'y'} found`}
+        {loading ? 'Searching…' : `${total} propert${total !== 1 ? 'ies' : 'y'} found`}
       </Text>
       {error && (
         <Text style={styles.error}>⚠️ {error}</Text>
@@ -74,6 +74,13 @@ export default function ListingsScreen() {
           contentContainerStyle={styles.list}
           ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
           ListEmptyComponent={<EmptyState />}
+          onEndReached={() => loadMore()}
+          onEndReachedThreshold={0.3}
+          ListFooterComponent={
+            loadingMore ? (
+              <ActivityIndicator style={{ paddingVertical: 20 }} color={Colors.primary} />
+            ) : null
+          }
           renderItem={({ item }) => (
             <PropertyCard
               property={item}

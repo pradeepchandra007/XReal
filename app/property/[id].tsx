@@ -223,6 +223,25 @@ export default function PropertyDetailScreen() {
 
       {/* CTA */}
       <View style={styles.cta}>
+        {property.contactPhone && (
+          <TouchableOpacity
+            style={styles.callBtn}
+            onPress={async () => {
+              try {
+                await submitInquiry({
+                  propertyId: property.id,
+                  userId: user?.id ?? null,
+                  message: 'Tapped "Call" on listing',
+                  type: 'call',
+                });
+              } catch {}
+              Linking.openURL(`tel:${property.contactPhone}`);
+            }}
+          >
+            <Ionicons name="call-outline" size={20} color={Colors.primary} />
+            <Text style={styles.callBtnText}>Call</Text>
+          </TouchableOpacity>
+        )}
         <Button
           title="Contact Owner"
           onPress={() => setShowInquiry(true)}

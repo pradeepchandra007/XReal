@@ -9,6 +9,7 @@ function mapProperty(row: any): Property {
     listingType: row.listing_type ?? row.listingType,
     parkingSpaces: row.parking_spaces ?? row.parkingSpaces,
     yearBuilt: row.year_built ?? row.yearBuilt,
+    contactPhone: row.contact_phone ?? row.contactPhone,
     userId: row.user_id ?? row.userId,
     createdAt: row.created_at ?? row.createdAt,
     updatedAt: row.updated_at ?? row.updatedAt,
@@ -17,12 +18,21 @@ function mapProperty(row: any): Property {
 
 // ─── Properties ────────────────────────────────────────────────────────────────
 
-export async function fetchProperties(filters: SearchFilters = {}): Promise<Property[]> {
+const APP_PAGE_SIZE = 15
+
+export async function fetchProperties(
+  filters: SearchFilters = {},
+  page = 0
+): Promise<{ items: Property[]; total: number }> {
+  const from = page * APP_PAGE_SIZE
+  const to   = from + APP_PAGE_SIZE - 1
+
   let query = supabase
     .from('properties')
-    .select('*')
+    .select('*', { count: 'exact' })
     .eq('status', 'active')
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .range(from, to);
 
   if (filters.query) {
     query = query.or(
@@ -38,9 +48,9 @@ export async function fetchProperties(filters: SearchFilters = {}): Promise<Prop
   if (filters.city) query = query.ilike('city', `%${filters.city}%`);
   if (filters.state) query = query.eq('state', filters.state);
 
-  const { data, error } = await query;
+  const { data, count, error } = await query;
   if (error) throw error;
-  return (data ?? []).map(mapProperty);
+  return { items: (data ?? []).map(mapProperty), total: count ?? 0 };
 }
 
 export async function fetchPropertyById(id: string): Promise<Property> {

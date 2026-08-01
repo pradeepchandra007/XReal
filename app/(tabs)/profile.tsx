@@ -104,11 +104,12 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* Post listing CTA */}
+        {/* Post listing CTA — TODO: restore post listing, temporarily disabled
         <TouchableOpacity style={styles.postBtn} onPress={() => router.push('/post-listing')} activeOpacity={0.85}>
           <Ionicons name="add-circle-outline" size={20} color="#fff" />
           <Text style={styles.postBtnText}>Post a Listing</Text>
         </TouchableOpacity>
+        */}
 
         {/* Menu */}
         <View style={styles.menuCard}>

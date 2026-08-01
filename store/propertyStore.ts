@@ -4,6 +4,10 @@ import type { Property, SearchFilters } from '@/types';
 
 interface PropertyState {
   properties: Property[];
+  total: number;
+  page: number;
+  hasMore: boolean;
+  loadingMore: boolean;
   featured: Property[];
   saved: Property[];
   savedIds: Set<string>;
@@ -12,6 +16,7 @@ interface PropertyState {
   error: string | null;
 
   loadProperties: (filters?: SearchFilters) => Promise<void>;
+  loadMore: () => Promise<void>;
   loadFeatured: () => Promise<void>;
   loadSaved: (userId: string) => Promise<void>;
   toggleSaved: (userId: string, propertyId: string) => Promise<void>;
@@ -21,6 +26,10 @@ interface PropertyState {
 
 export const usePropertyStore = create<PropertyState>((set, get) => ({
   properties: [],
+  total: 0,
+  page: 0,
+  hasMore: true,
+  loadingMore: false,
   featured: [],
   saved: [],
   savedIds: new Set(),
@@ -30,14 +39,30 @@ export const usePropertyStore = create<PropertyState>((set, get) => ({
 
   loadProperties: async (filters) => {
     const activeFilters = filters ?? get().filters;
-    set({ loading: true, error: null });
+    set({ loading: true, error: null, page: 0, properties: [], hasMore: true });
     try {
-      const data = await fetchProperties(activeFilters);
-      set({ properties: data, filters: activeFilters });
+      const { items, total } = await fetchProperties(activeFilters, 0);
+      set({ properties: items, total, filters: activeFilters, page: 0, hasMore: items.length < total });
     } catch (e: any) {
       set({ error: e.message });
     } finally {
       set({ loading: false });
+    }
+  },
+
+  loadMore: async () => {
+    const { loading, loadingMore, hasMore, filters, page, properties } = get();
+    if (loading || loadingMore || !hasMore) return;
+    const nextPage = page + 1;
+    set({ loadingMore: true });
+    try {
+      const { items, total } = await fetchProperties(filters, nextPage);
+      const merged = [...properties, ...items];
+      set({ properties: merged, total, page: nextPage, hasMore: merged.length < total });
+    } catch (e: any) {
+      set({ error: e.message });
+    } finally {
+      set({ loadingMore: false });
     }
   },
 

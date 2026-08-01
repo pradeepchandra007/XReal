@@ -22,6 +22,7 @@ export interface Property {
   features: string[]
   parking_spaces?: number
   year_built?: number
+  contact_phone?: string
   user_id: string
   created_at: string
   updated_at: string

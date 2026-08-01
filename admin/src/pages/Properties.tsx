@@ -1,21 +1,45 @@
 import React, { useEffect, useRef, useState, KeyboardEvent, useCallback } from 'react'
-import { supabase } from '../lib/supabase'
+import { useSearchParams } from 'react-router-dom'
+import { supabase, supabaseAdmin } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
-import { Plus, Pencil, Trash2, Search, X, Upload, ImagePlus, ChevronDown, Check, MapPin, Building2, DollarSign, Calendar, Car, Tag, Star, ZoomIn, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Plus, Pencil, Trash2, Search, X, Upload, ImagePlus, ChevronDown, Check, MapPin, Building2, DollarSign, Calendar, Car, Tag, Star, ZoomIn, ChevronLeft, ChevronRight, Navigation, MessageSquare, Phone } from 'lucide-react'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
+
+// Fix Leaflet marker icons broken by Vite
+delete (L.Icon.Default.prototype as any)._getIconUrl
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png',
+  iconUrl:       'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png',
+  shadowUrl:     'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
+})
+
+const BHK_OPTIONS = ['Studio', '1 BHK', '2 BHK', '3 BHK', '4 BHK', '4+ BHK']
+const CONDITION_OPTIONS = [{ value: 'new', label: 'New Property' }, { value: 'resale', label: 'Resale' }]
+const PRESET_AMENITIES = [
+  'Swimming Pool', 'Gym / Fitness Center', 'Parking', 'Security / CCTV',
+  'Lift / Elevator', 'Power Backup', 'Water Supply 24/7', 'Garden / Park',
+  "Children's Play Area", 'Club House', 'Wi-Fi', 'Air Conditioning',
+  'Intercom', 'Maintenance Staff', 'Visitor Parking',
+]
 
 const EMPTY = {
   title: '', description: '', type: 'apartment', listing_type: 'sale',
-  status: 'active', price: '', price_unit: 'month',
+  status: 'active', price: '', price_unit: 'total',
   size: '', address: '', city: '', state: '', zip: '',
   latitude: '', longitude: '', parking_spaces: '', year_built: '',
-  zoning: '', contact_phone: '',
+  zoning: '', contact_phone: '', bhk: '', property_condition: 'new',
 }
 
 export default function Properties() {
   const { role, session } = useAuth()
   const agentId = role === 'agent' ? session?.user?.id : null
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const [rows, setRows] = useState<any[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const PAGE_SIZE = 20
   const [search, setSearch] = useState('')
   const [suggestions, setSuggestions] = useState<any[]>([])
   const [showSuggestions, setShowSuggestions] = useState(false)
@@ -29,20 +53,71 @@ export default function Properties() {
   const [amenityInput, setAmenityInput] = useState('')
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null)
+  const [inquiryCounts, setInquiryCounts] = useState<Record<string, number>>({})
+  const [pendingInquiryCounts, setPendingInquiryCounts] = useState<Record<string, number>>({})
+  const [detailInquiries, setDetailInquiries] = useState<any[]>([])
+  const [detailInquiriesLoading, setDetailInquiriesLoading] = useState(false)
 
-  async function load(q = '') {
+  async function load(q = '', p = page) {
     setLoading(true)
-    let query = supabase.from('properties').select('*').order('created_at', { ascending: false })
+    const from = (p - 1) * PAGE_SIZE
+    const to   = from + PAGE_SIZE - 1
+    let query = supabase.from('properties').select('*', { count: 'exact' }).order('created_at', { ascending: false }).range(from, to)
     if (agentId) query = query.eq('user_id', agentId)
     if (q) {
       query = query.or(
         `title.ilike.%${q}%,city.ilike.%${q}%,contact_phone.ilike.%${q}%,address.ilike.%${q}%`
       )
     }
-    const { data } = await query
+    const { data, count } = await query
     setRows(data ?? [])
+    setTotal(count ?? 0)
     setLoading(false)
+
+    // Fetch inquiry counts for the properties on this page (service role — bypasses RLS)
+    const ids = (data ?? []).map((r: any) => r.id)
+    if (ids.length) {
+      const { data: inqRows, error: inqErr } = await supabaseAdmin.from('inquiries').select('property_id, status').in('property_id', ids)
+      if (inqErr) console.error('Inquiry counts load error:', inqErr)
+      const counts: Record<string, number> = {}
+      const pending: Record<string, number> = {}
+      for (const r of inqRows ?? []) {
+        counts[r.property_id] = (counts[r.property_id] ?? 0) + 1
+        if (r.status === 'pending') pending[r.property_id] = (pending[r.property_id] ?? 0) + 1
+      }
+      setInquiryCounts(counts)
+      setPendingInquiryCounts(pending)
+    } else {
+      setInquiryCounts({})
+      setPendingInquiryCounts({})
+    }
   }
+
+  async function loadDetailInquiries(propertyId: string) {
+    setDetailInquiriesLoading(true)
+    setDetailInquiries([])
+    const { data, error } = await supabaseAdmin
+      .from('inquiries')
+      .select('*')
+      .eq('property_id', propertyId)
+      .order('created_at', { ascending: false })
+    if (error) console.error('Detail inquiries load error:', error)
+    setDetailInquiries(data ?? [])
+    setDetailInquiriesLoading(false)
+  }
+
+  // Deep-link support: open a specific property's detail panel via ?propertyId=... (e.g. from Inquiries page)
+  useEffect(() => {
+    const propertyId = searchParams.get('propertyId')
+    if (!propertyId) return
+    supabase.from('properties').select('*').eq('id', propertyId).single().then(({ data, error }) => {
+      if (error) { console.error('Deep-link property load error:', error); return }
+      if (data) { setDetail(data); loadDetailInquiries(data.id) }
+    })
+    // Clear the param so it doesn't re-trigger / persist in the URL
+    setSearchParams(prev => { prev.delete('propertyId'); return prev }, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const fetchSuggestions = useCallback(async (q: string) => {
     if (!q.trim()) { setSuggestions([]); return }
@@ -56,7 +131,32 @@ export default function Properties() {
     setSuggestions(data ?? [])
   }, [agentId])
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { load(search, page) }, [page])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+
+  const [savedLocations, setSavedLocations] = useState<Array<{ label: string; lat: number; lng: number }>>([])
+  useEffect(() => {
+    supabase.from('properties')
+      .select('address, city, latitude, longitude')
+      .not('latitude', 'is', null)
+      .not('longitude', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(20)
+      .then(({ data }) => {
+        if (!data) return
+        const seen = new Set<string>()
+        const unique = data
+          .filter((r: any) => r.latitude && r.longitude)
+          .filter((r: any) => {
+            const key = `${Number(r.latitude).toFixed(3)},${Number(r.longitude).toFixed(3)}`
+            if (seen.has(key)) return false
+            seen.add(key); return true
+          })
+          .slice(0, 5)
+          .map((r: any) => ({ label: r.address || r.city || 'Saved location', lat: r.latitude, lng: r.longitude }))
+        setSavedLocations(unique)
+      })
+  }, [])
 
   function handleSearchChange(value: string) {
     setSearch(value)
@@ -69,14 +169,16 @@ export default function Properties() {
     setSearch(q)
     setShowSuggestions(false)
     setSuggestions([])
-    load(q)
+    setPage(1)
+    load(q, 1)
   }
 
   function clearSearch() {
     setSearch('')
     setSuggestions([])
     setShowSuggestions(false)
-    load('')
+    setPage(1)
+    load('', 1)
   }
 
   function openAdd() { setForm({ ...EMPTY }); setModal('add') }
@@ -107,18 +209,23 @@ export default function Properties() {
   }
 
   async function save() {
+    if (!form.title?.trim()) { alert('Title is required'); return }
+    if (!form.property_condition) { alert('Please select New Property or Resale'); return }
+    if (form.type !== 'land' && !form.bhk) { alert('Please select BHK'); return }
     setSaving(true)
     const payload = {
       ...form,
       price: Number(form.price),
       size: Number(form.size),
-      latitude: Number(form.latitude) || 0,
-      longitude: Number(form.longitude) || 0,
+      latitude: Number(form.latitude) || null,
+      longitude: Number(form.longitude) || null,
       parking_spaces: form.parking_spaces ? Number(form.parking_spaces) : null,
       year_built: form.year_built ? Number(form.year_built) : null,
       images: form.images ?? [],
       features: form.features ?? [],
       contact_phone: form.contact_phone || null,
+      bhk: form.type !== 'land' ? (form.bhk || null) : null,
+      property_condition: form.property_condition || 'new',
     }
 
     const { error } = modal === 'add'
@@ -134,13 +241,13 @@ export default function Properties() {
     }
 
     setModal(null)
-    load()
+    load(search, page)
   }
 
   async function del(id: string) {
     if (!confirm('Delete this property?')) return
     await supabase.from('properties').delete().eq('id', id)
-    load()
+    load(search, page)
   }
 
   return (
@@ -148,7 +255,7 @@ export default function Properties() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-base font-semibold text-gray-900">Properties</h2>
-          <p className="text-sm text-gray-500 mt-0.5">{rows.length} total listings</p>
+          <p className="text-sm text-gray-500 mt-0.5">{total} total listings</p>
         </div>
         <button onClick={openAdd} className="flex items-center gap-2 bg-[#3ECF8E] text-white px-3 py-1.5 rounded-md text-xs font-medium hover:bg-[#2db97d] transition-colors">
           <Plus size={14} /> Add Property
@@ -227,16 +334,31 @@ export default function Properties() {
             ) : rows.length === 0 ? (
               <tr><td colSpan={7} className="px-4 py-8 text-center text-xs text-gray-400">No properties found</td></tr>
             ) : rows.map(p => (
-              <tr key={p.id} onClick={() => setDetail(p)} className="hover:bg-gray-50/50 transition-colors cursor-pointer">
+              <tr key={p.id} onClick={() => { setDetail(p); loadDetailInquiries(p.id) }}
+                className={`transition-colors cursor-pointer ${pendingInquiryCounts[p.id] ? 'bg-amber-50/60 hover:bg-amber-50' : 'hover:bg-gray-50/50'}`}>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-md overflow-hidden bg-gray-100 flex-shrink-0">
+                    <div className="relative w-8 h-8 rounded-md overflow-hidden bg-gray-100 flex-shrink-0">
                       {(p.images ?? [])[0]
                         ? <img src={p.images[0]} alt="" className="w-full h-full object-cover" />
                         : <div className="w-full h-full flex items-center justify-center"><Building2 size={12} className="text-gray-300" /></div>}
+                      {!!pendingInquiryCounts[p.id] && (
+                        <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-500 border-2 border-white" />
+                      )}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm text-gray-800 font-medium truncate max-w-[160px]">{p.title}</p>
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-sm text-gray-800 font-medium truncate max-w-[160px]">{p.title}</p>
+                        {!!pendingInquiryCounts[p.id] ? (
+                          <span className="flex items-center gap-0.5 flex-shrink-0 text-[10px] font-semibold text-amber-700 bg-amber-100 border border-amber-200 rounded-full px-1.5 py-0.5">
+                            <MessageSquare size={9} /> {pendingInquiryCounts[p.id]} pending
+                          </span>
+                        ) : !!inquiryCounts[p.id] && (
+                          <span className="flex items-center gap-0.5 flex-shrink-0 text-[10px] font-semibold text-[#3ECF8E] bg-[#3ECF8E]/10 rounded-full px-1.5 py-0.5">
+                            <MessageSquare size={9} /> {inquiryCounts[p.id]}
+                          </span>
+                        )}
+                      </div>
                       {p.featured && <span className="text-[10px] text-amber-500 font-semibold">★ Featured</span>}
                     </div>
                   </div>
@@ -265,6 +387,52 @@ export default function Properties() {
         </table>
       </div>
 
+      {/* Pagination */}
+      {total > PAGE_SIZE && (
+        <div className="flex items-center justify-between px-6 py-3 border-t border-gray-200 bg-white">
+          <p className="text-xs text-gray-500">
+            Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total}
+          </p>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setPage(p => Math.max(1, p - 1))}
+              disabled={page === 1}
+              className="flex items-center gap-1 px-2.5 py-1.5 text-xs rounded border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            >
+              <ChevronLeft size={13} /> Prev
+            </button>
+            {Array.from({ length: Math.ceil(total / PAGE_SIZE) }, (_, i) => i + 1).map(p => {
+              const totalPages = Math.ceil(total / PAGE_SIZE)
+              const show = p === 1 || p === totalPages || Math.abs(p - page) <= 1
+              if (!show && (p === 2 || p === totalPages - 1)) {
+                return <span key={p} className="px-1 text-gray-400 text-xs">…</span>
+              }
+              if (!show) return null
+              return (
+                <button
+                  key={p}
+                  onClick={() => setPage(p)}
+                  className={`w-7 h-7 rounded text-xs font-medium transition-colors ${
+                    p === page
+                      ? 'bg-[#3ECF8E] text-white'
+                      : 'border border-gray-200 text-gray-500 hover:bg-gray-50'
+                  }`}
+                >
+                  {p}
+                </button>
+              )
+            })}
+            <button
+              onClick={() => setPage(p => Math.min(Math.ceil(total / PAGE_SIZE), p + 1))}
+              disabled={page === Math.ceil(total / PAGE_SIZE)}
+              className="flex items-center gap-1 px-2.5 py-1.5 text-xs rounded border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            >
+              Next <ChevronRight size={13} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Detail slide-over */}
       {detail && !modal && (
         <div className="fixed inset-0 z-50 flex">
@@ -277,6 +445,11 @@ export default function Properties() {
                 <TypeBadge type={detail.type} />
                 <StatusBadge status={detail.status} />
                 {detail.featured && <span className="flex items-center gap-1 text-xs text-amber-500 font-semibold"><Star size={11} className="fill-amber-400" />Featured</span>}
+                {!!pendingInquiryCounts[detail.id] && (
+                  <span className="flex items-center gap-1 text-[10px] font-semibold text-amber-700 bg-amber-100 border border-amber-200 rounded-full px-2 py-0.5">
+                    <MessageSquare size={10} /> {pendingInquiryCounts[detail.id]} pending
+                  </span>
+                )}
               </div>
               <div className="flex items-center gap-1">
                 <button onClick={() => { setDetail(null); openEdit(detail) }} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100 rounded-md transition-colors">
@@ -370,6 +543,8 @@ export default function Properties() {
               <div className="px-6 py-5 border-b border-gray-100">
                 <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-3">Details</p>
                 <div className="space-y-2.5">
+                  {detail.bhk && <DetailRow icon={<Building2 size={13} />} label="BHK" value={detail.bhk} />}
+                  {detail.property_condition && <DetailRow icon={<Tag size={13} />} label="Condition" value={detail.property_condition === 'new' ? 'New Property' : 'Resale'} />}
                   {detail.contact_phone && <DetailRow icon={<Tag size={13} />} label="Contact" value={detail.contact_phone} />}
                   {detail.parking_spaces && <DetailRow icon={<Car size={13} />} label="Parking" value={`${detail.parking_spaces} spaces`} />}
                   {detail.year_built && <DetailRow icon={<Calendar size={13} />} label="Year built" value={detail.year_built} />}
@@ -378,6 +553,65 @@ export default function Properties() {
                     <DetailRow icon={<MapPin size={13} />} label="Coordinates" value={`${detail.latitude}, ${detail.longitude}`} />
                   )}
                 </div>
+              </div>
+
+              {/* Amenities */}
+              {(detail.features ?? []).length > 0 && (
+                <div className="px-6 py-5 border-b border-gray-100">
+                  <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-3">Amenities</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(detail.features as string[]).map((f: string, i: number) => (
+                      <div key={i} className="flex items-center gap-2 bg-gray-50 rounded-lg px-3 py-2">
+                        <span className="text-sm">{amenityIcon(f)}</span>
+                        <span className="text-xs text-gray-600 capitalize">{f}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Inquiries */}
+              <div className="px-6 py-5 border-b border-gray-100">
+                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-3">
+                  Inquiries {detailInquiries.length > 0 && `(${detailInquiries.length})`}
+                </p>
+                {detailInquiriesLoading ? (
+                  <p className="text-xs text-gray-400">Loading…</p>
+                ) : detailInquiries.length === 0 ? (
+                  <p className="text-xs text-gray-400">No inquiries yet for this listing.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {detailInquiries.map(inq => (
+                      <div key={inq.id} className={`flex items-start gap-2.5 rounded-lg px-3 py-2.5 ${inq.status === 'pending' ? 'bg-amber-50 border border-amber-200' : 'bg-gray-50'}`}>
+                        <div className={`w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0 mt-0.5 ${inq.type === 'call' ? 'bg-green-50' : 'bg-[#3ECF8E]/10'}`}>
+                          {inq.type === 'call'
+                            ? <Phone size={12} className="text-green-600" />
+                            : <MessageSquare size={12} className="text-[#3ECF8E]" />}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 mb-0.5">
+                            {inq.phone && (
+                              <a href={`tel:${inq.phone}`} onClick={e => e.stopPropagation()} className="text-xs font-semibold text-gray-800 hover:text-[#3ECF8E]">
+                                {inq.phone}
+                              </a>
+                            )}
+                            <span className={`text-[9px] font-medium capitalize px-1.5 py-0.5 rounded ${
+                              inq.status === 'answered' ? 'bg-green-50 text-green-700'
+                              : inq.status === 'closed' ? 'bg-gray-100 text-gray-500'
+                              : 'bg-amber-50 text-amber-700'
+                            }`}>
+                              {inq.status}
+                            </span>
+                          </div>
+                          <p className="text-xs text-gray-600 truncate">{inq.message ?? '—'}</p>
+                          <p className="text-[10px] text-gray-400 mt-0.5">
+                            {new Date(inq.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Created */}
@@ -491,6 +725,10 @@ export default function Properties() {
                   <Field label="Listing type" value={form.listing_type} onChange={v => setForm((f:any)=>({...f,listing_type:v}))} options={[{value:'sale',label:'For Sale'},{value:'lease',label:'For Lease'}]} />
                   {!agentId && <Field label="Status" value={form.status} onChange={v => setForm((f:any)=>({...f,status:v}))} options={['active','pending','sold','leased'].map(v=>({value:v,label:v.charAt(0).toUpperCase()+v.slice(1)}))} />}
                   <Field label="Contact phone *" value={form.contact_phone} onChange={v => setForm((f:any)=>({...f,contact_phone:v}))} />
+                  <Field label="New or Resale" value={form.property_condition} onChange={v => setForm((f:any)=>({...f,property_condition:v}))} options={CONDITION_OPTIONS} />
+                  {form.type !== 'land' && (
+                    <Field label="BHK" value={form.bhk} onChange={v => setForm((f:any)=>({...f,bhk:v}))} options={[{value:'',label:'—'},...BHK_OPTIONS.map(b=>({value:b,label:b}))]} />
+                  )}
                 </div>
               </Section>
 
@@ -514,14 +752,46 @@ export default function Properties() {
                   <Field label="ZIP code" value={form.zip} onChange={v => setForm((f:any)=>({...f,zip:v}))} />
                   <div />
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="Latitude" value={form.latitude} onChange={v => setForm((f:any)=>({...f,latitude:v}))} type="number" />
-                  <Field label="Longitude" value={form.longitude} onChange={v => setForm((f:any)=>({...f,longitude:v}))} type="number" />
-                </div>
+                <AdminMapPicker
+                  lat={Number(form.latitude) || 0}
+                  lng={Number(form.longitude) || 0}
+                  onChange={(la, ln) => setForm((f: any) => ({ ...f, latitude: la, longitude: ln }))}
+                  onReverseGeocode={(city, state) => setForm((f: any) => ({
+                    ...f,
+                    ...(city && !f.city?.trim() ? { city } : {}),
+                    ...(state && !f.state?.trim() ? { state } : {}),
+                  }))}
+                  savedLocations={savedLocations}
+                />
               </Section>
 
               {/* Amenities */}
-              <Section title="Amenities" description="Add features like parking, gym, pool, etc.">
+              <Section title="Amenities" description="Select from common amenities or add custom ones.">
+                <div className="grid grid-cols-2 gap-2 mb-4">
+                  {PRESET_AMENITIES.map(a => {
+                    const selected = (form.features ?? []).includes(a)
+                    return (
+                      <button key={a} type="button"
+                        onClick={() => setForm((f: any) => ({
+                          ...f,
+                          features: selected
+                            ? (f.features ?? []).filter((x: string) => x !== a)
+                            : [...(f.features ?? []), a],
+                        }))}
+                        className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-medium text-left transition-colors ${
+                          selected
+                            ? 'bg-[#3ECF8E]/10 border-[#3ECF8E] text-[#2db97d]'
+                            : 'bg-white border-gray-200 text-gray-500 hover:border-[#3ECF8E]/40 hover:text-gray-700'
+                        }`}>
+                        <span className={`w-3.5 h-3.5 rounded flex items-center justify-center shrink-0 ${selected ? 'bg-[#3ECF8E]' : 'border border-gray-300 bg-white'}`}>
+                          {selected && <Check size={9} color="white" strokeWidth={3} />}
+                        </span>
+                        {a}
+                      </button>
+                    )
+                  })}
+                </div>
+                <p className="text-[11px] text-gray-400 mb-2">Add a custom amenity</p>
                 <div className="flex gap-2 mb-3">
                   <input
                     type="text"
@@ -597,6 +867,143 @@ export default function Properties() {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+const AMENITY_ICONS: Record<string, string> = {
+  pool: '🏊', gym: '🏋️', parking: '🅿️', garden: '🌿', security: '🔒',
+  lift: '🛗', wifi: '📶', ac: '❄️', power: '⚡', water: '💧',
+}
+function amenityIcon(name: string) {
+  const n = name.toLowerCase()
+  return Object.entries(AMENITY_ICONS).find(([k]) => n.includes(k))?.[1] ?? '✓'
+}
+
+function AdminMapPicker({ lat, lng, onChange, onReverseGeocode, savedLocations }: {
+  lat: number; lng: number
+  onChange: (lat: number, lng: number) => void
+  onReverseGeocode?: (city: string, state: string) => void
+  savedLocations?: Array<{ label: string; lat: number; lng: number }>
+}) {
+  const containerRef    = useRef<HTMLDivElement>(null)
+  const mapRef          = useRef<L.Map | null>(null)
+  const markerRef       = useRef<L.Marker | null>(null)
+  const onChangeRef     = useRef(onChange)
+  const onRGRef         = useRef(onReverseGeocode)
+  onChangeRef.current   = onChange
+  onRGRef.current       = onReverseGeocode
+  const [detecting, setDetecting] = useState(false)
+  const reverseGeocodeRef = useRef<(la: number, ln: number) => void>(() => {})
+
+  const reverseGeocode = useCallback(async (la: number, ln: number) => {
+    try {
+      const res  = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${la}&lon=${ln}&format=json`)
+      const data = await res.json()
+      const city  = data.address?.city || data.address?.town || data.address?.village || ''
+      const state = data.address?.state || ''
+      onRGRef.current?.(city, state)
+    } catch {}
+  }, [])
+  reverseGeocodeRef.current = reverseGeocode
+
+  const jumpTo = useCallback((la: number, ln: number) => {
+    if (!mapRef.current || !markerRef.current) return
+    mapRef.current.setView([la, ln], 16)
+    markerRef.current.setLatLng([la, ln])
+    markerRef.current.setOpacity(1)
+    onChangeRef.current(la, ln)
+    reverseGeocodeRef.current(la, ln)
+  }, [])
+
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return
+    const defaultLat = 17.3850, defaultLng = 78.4867
+    const map = L.map(containerRef.current, { scrollWheelZoom: true }).setView([defaultLat, defaultLng], 12)
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map)
+    const marker = L.marker([defaultLat, defaultLng], { draggable: true, opacity: 0.4 }).addTo(map)
+
+    marker.on('dragend', () => {
+      const pos = marker.getLatLng()
+      marker.setOpacity(1)
+      onChangeRef.current(pos.lat, pos.lng)
+      reverseGeocode(pos.lat, pos.lng)
+    })
+    map.on('click', (e: L.LeafletMouseEvent) => {
+      marker.setLatLng(e.latlng)
+      marker.setOpacity(1)
+      onChangeRef.current(e.latlng.lat, e.latlng.lng)
+      reverseGeocode(e.latlng.lat, e.latlng.lng)
+    })
+
+    mapRef.current    = map
+    markerRef.current = marker
+
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          const { latitude: la, longitude: ln } = pos.coords
+          map.setView([la, ln], 15)
+          marker.setLatLng([la, ln])
+          marker.setOpacity(1)
+          onChangeRef.current(la, ln)
+          reverseGeocode(la, ln)
+        },
+        () => {},
+        { timeout: 6000 }
+      )
+    }
+    return () => { map.remove(); mapRef.current = null }
+  }, [reverseGeocode])
+
+  useEffect(() => {
+    if (!mapRef.current || !markerRef.current || !lat || !lng) return
+    markerRef.current.setLatLng([lat, lng])
+    markerRef.current.setOpacity(1)
+    mapRef.current.setView([lat, lng], 15)
+  }, [lat, lng])
+
+  const detectLocation = () => {
+    if (!navigator.geolocation) return
+    setDetecting(true)
+    navigator.geolocation.getCurrentPosition(
+      pos => { setDetecting(false); onChangeRef.current(pos.coords.latitude, pos.coords.longitude); reverseGeocode(pos.coords.latitude, pos.coords.longitude) },
+      () => setDetecting(false),
+      { timeout: 8000 }
+    )
+  }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-2">
+        <label className="text-xs font-semibold text-gray-500 flex items-center gap-1.5">
+          <MapPin size={11} /> Pin Location on Map
+        </label>
+        <button type="button" onClick={detectLocation} disabled={detecting}
+          className="flex items-center gap-1 text-xs text-[#3ECF8E] font-semibold hover:text-[#2db97d] disabled:opacity-50 transition-colors">
+          <Navigation size={11} />
+          {detecting ? 'Detecting…' : 'Use my location'}
+        </button>
+      </div>
+      {savedLocations && savedLocations.length > 0 && (
+        <div className="mb-2">
+          <p className="text-xs font-bold text-gray-800 mb-1.5">Select a previously used location</p>
+          <div className="flex flex-wrap gap-1.5">
+            {savedLocations.map((loc, i) => (
+              <button key={i} type="button" onClick={() => jumpTo(loc.lat, loc.lng)}
+                className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-gray-50 border border-gray-200 text-xs text-gray-500 hover:border-[#3ECF8E] hover:text-[#3ECF8E] hover:bg-[#3ECF8E]/5 transition-colors truncate max-w-[180px]">
+                <MapPin size={9} className="shrink-0" />
+                <span className="truncate">{loc.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <div ref={containerRef} style={{ height: 200, zIndex: 0 }}
+        className="w-full rounded-lg overflow-hidden border border-gray-200" />
+      <p className="text-[11px] text-gray-400 mt-1.5">
+        {lat && lng ? `📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}` : 'Click the map or drag the pin to set location'}
+      </p>
     </div>
   )
 }
