@@ -5,6 +5,7 @@ import {
   FlatList, StatusBar, SafeAreaView,
 } from 'react-native';
 import { Image } from 'expo-image';
+import { WebView } from 'react-native-webview';
 import { useLocalSearchParams, router, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Shadows } from '@/constants/Colors';
@@ -42,6 +43,31 @@ function getAmenityIcon(name: string): any {
   if (n.includes('wheelchair') || n.includes('access'))  return 'accessibility-outline';
   if (n.includes('ev') || n.includes('charging'))        return 'battery-charging-outline';
   return 'checkmark-circle-outline';
+}
+
+function buildStaticMapHtml(lat: number, lng: number): string {
+  return `<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body, #map { width:100%; height:100%; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script>
+  var map = L.map('map', { zoomControl: false, dragging: true }).setView([${lat}, ${lng}], 15);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors', maxZoom: 19
+  }).addTo(map);
+  L.marker([${lat}, ${lng}]).addTo(map);
+</script>
+</body>
+</html>`
 }
 
 export default function PropertyDetailScreen() {
@@ -216,6 +242,27 @@ export default function PropertyDetailScreen() {
             </Section>
           )}
 
+          {/* Location map */}
+          {!!(property.latitude && property.longitude) && (
+            <Section title="Location">
+              <View style={styles.mapWrap}>
+                <WebView
+                  style={{ flex: 1 }}
+                  originWhitelist={['*']}
+                  javaScriptEnabled
+                  scrollEnabled={false}
+                  source={{ html: buildStaticMapHtml(property.latitude, property.longitude) }}
+                />
+              </View>
+              <TouchableOpacity
+                style={styles.directionsBtn}
+                onPress={() => Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${property.latitude},${property.longitude}`)}
+              >
+                <Ionicons name="navigate-outline" size={15} color={Colors.primary} />
+                <Text style={styles.directionsText}>Get Directions</Text>
+              </TouchableOpacity>
+            </Section>
+          )}
 
           <View style={{ height: 100 }} />
         </View>
@@ -402,6 +449,9 @@ const styles = StyleSheet.create({
   featuresWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   featureChip: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: Colors.surface, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: Colors.border },
   featureText: { fontSize: 13, color: Colors.textPrimary, fontWeight: '500' },
+  mapWrap: { height: 180, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: Colors.border },
+  directionsBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 10, paddingVertical: 8 },
+  directionsText: { fontSize: 13, fontWeight: '700', color: Colors.primary },
   cta: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 20, paddingBottom: 36, backgroundColor: Colors.surface, borderTopWidth: 1, borderColor: Colors.border, flexDirection: 'row', gap: 12 },
   callBtn: { width: 64, height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: Colors.primary, alignItems: 'center', justifyContent: 'center', gap: 2 },
   callBtnText: { fontSize: 10, fontWeight: '700', color: Colors.primary },

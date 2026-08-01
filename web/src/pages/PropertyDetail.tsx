@@ -1,9 +1,40 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { ArrowLeft, MapPin, Maximize2, Bookmark, BookmarkCheck, X, ChevronLeft, ChevronRight, Phone } from 'lucide-react'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import type { Property } from '../types'
+
+// Fix Leaflet marker icons broken by Vite
+delete (L.Icon.Default.prototype as any)._getIconUrl
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png',
+  iconUrl:       'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png',
+  shadowUrl:     'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
+})
+
+function LocationMap({ lat, lng }: { lat: number; lng: number }) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<L.Map | null>(null)
+
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return
+    const map = L.map(containerRef.current, {
+      scrollWheelZoom: false,
+      zoomControl: true,
+    }).setView([lat, lng], 15)
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap',
+    }).addTo(map)
+    L.marker([lat, lng]).addTo(map)
+    mapRef.current = map
+    return () => { map.remove(); mapRef.current = null }
+  }, [lat, lng])
+
+  return <div ref={containerRef} style={{ height: 260, zIndex: 0 }} className="w-full rounded-xl overflow-hidden" />
+}
 
 const AMENITY_ICONS: Record<string, string> = {
   pool: '🏊', gym: '🏋️', parking: '🅿️', garden: '🌿', security: '🔒',
@@ -55,12 +86,21 @@ export default function PropertyDetail() {
     setIsSaved(s => !s)
   }
 
-  const logCall = async () => {
-    if (!id) return
-    await supabase.from('inquiries').insert({
-      property_id: id, user_id: user?.id ?? null,
-      message: 'Tapped "Call" on listing', type: 'call',
-    })
+  const logCall = async (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!id || !property?.contact_phone) return
+    // Prevent the browser from following the tel: link immediately — on mobile,
+    // handing off to the dialer backgrounds the tab fast enough to cancel the
+    // in-flight insert below before it reaches Supabase. Wait for it, then navigate.
+    e.preventDefault()
+    try {
+      await supabase.from('inquiries').insert({
+        property_id: id, user_id: user?.id ?? null,
+        message: 'Tapped "Call" on listing', type: 'call',
+      })
+    } catch {
+      // Even if logging fails, don't block the call
+    }
+    window.location.href = `tel:${property.contact_phone}`
   }
 
   const sendInquiry = async (e: React.FormEvent) => {
@@ -187,6 +227,21 @@ export default function PropertyDetail() {
             </div>
           )}
 
+          {/* Location map */}
+          {!!(property.latitude && property.longitude) && (
+            <div className="bg-white border border-border rounded-2xl p-6 shadow-sm">
+              <h2 className="text-body font-bold mb-4">Location</h2>
+              <LocationMap lat={property.latitude} lng={property.longitude} />
+              <a
+                href={`https://www.google.com/maps/dir/?api=1&destination=${property.latitude},${property.longitude}`}
+                target="_blank" rel="noopener noreferrer"
+                className="flex items-center justify-center gap-1.5 mt-3 text-primary hover:text-primaryDk text-sm font-semibold"
+              >
+                <MapPin size={14} /> Get Directions
+              </a>
+            </div>
+          )}
+
           {/* All photos */}
           {images.length > 3 && (
             <div className="bg-white border border-border rounded-2xl p-6 shadow-sm">
@@ -209,7 +264,7 @@ export default function PropertyDetail() {
           {property.contact_phone && (
             <a href={`tel:${property.contact_phone}`} onClick={logCall}
               className="flex items-center justify-center gap-2 bg-primary hover:bg-primaryDk text-white rounded-2xl py-3.5 text-sm font-semibold shadow-sm transition-colors">
-              <Phone size={16} /> Call {property.contact_phone}
+              <Phone size={16} /> Call
             </a>
           )}
 

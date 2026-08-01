@@ -33,7 +33,7 @@ export default function PaymentCallback() {
       }
 
       const pending = JSON.parse(raw)
-      const { form, images, amenities, merchantOrderId, plan } = pending
+      const { form, images, amenities, merchantOrderId, plan, lat, lng } = pending
 
       // Get fresh auth session
       const { data: sessionData } = await supabase.auth.getSession()
@@ -79,6 +79,8 @@ export default function PaymentCallback() {
           description: form.description?.trim(),
           type: form.type,
           listing_type: form.listing_type,
+          bhk: form.type !== 'land' ? (form.bhk || null) : null,
+          property_condition: form.property_condition || 'new',
           price: Number(form.price),
           price_unit: form.price_unit,
           size: Number(form.size) || 0,
@@ -90,8 +92,8 @@ export default function PaymentCallback() {
           features: amenities,
           contact_phone: phone,
           status: 'pending',
-          latitude: 0,
-          longitude: 0,
+          latitude: lat || null,
+          longitude: lng || null,
           user_id: user.id,
         }),
         supabase.from('profiles').update({ phone }).eq('id', user.id),

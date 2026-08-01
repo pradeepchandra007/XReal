@@ -292,6 +292,8 @@ export default function PostListing() {
       form,
       images,
       amenities,
+      lat,
+      lng,
       merchantOrderId: orderData.merchantOrderId,
       plan,
       planCredits: selectedPlan?.listing_credits ?? 1,
