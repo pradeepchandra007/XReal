@@ -1,9 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Platform } from 'react-native';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
+import { View, StyleSheet, Text, Platform } from 'react-native';
+import { WebView } from 'react-native-webview';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import MapView, { Marker, Circle, PROVIDER_GOOGLE } from 'react-native-maps';
 import * as Location from 'expo-location';
-import { PropertyMapPin } from '@/components/map/PropertyMapPin';
 import { PropertyCard } from '@/components/property/PropertyCard';
 import { SearchBar } from '@/components/common/SearchBar';
 import { Colors } from '@/constants/Colors';
@@ -22,85 +21,130 @@ function fuzzyCoords(id: string, lat: number, lng: number) {
   return { latitude: lat + offsetLat, longitude: lng + offsetLng };
 }
 
-const DEFAULT_REGION = {
-  latitude: 20.5937, longitude: 78.9629, // India center — overridden by GPS immediately
-  latitudeDelta: 20, longitudeDelta: 20,
-};
+const DEFAULT_CENTER = { lat: 20.5937, lng: 78.9629 }; // India center — overridden by GPS
+
+function buildMapHtml(
+  points: Array<{ id: string; lat: number; lng: number; color: string }>,
+  center: { lat: number; lng: number },
+  zoom: number
+): string {
+  const markersJs = points.map(p => `
+    (function() {
+      var color = ${JSON.stringify(p.color)};
+      L.circle([${p.lat}, ${p.lng}], { radius: 400, color: color, weight: 1.5, fillColor: color, fillOpacity: 0.15 }).addTo(map);
+      var icon = L.divIcon({
+        className: '',
+        html: '<div style="width:20px;height:20px;border-radius:50%;background:' + color + ';border:2.5px solid white;box-shadow:0 1px 4px rgba(0,0,0,0.4);"></div>',
+        iconSize: [20, 20],
+        iconAnchor: [10, 10],
+      });
+      var marker = L.marker([${p.lat}, ${p.lng}], { icon: icon }).addTo(map);
+      marker.on('click', function() {
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'markerPress', id: ${JSON.stringify(p.id)} }));
+      });
+    })();
+  `).join('\n')
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body, #map { width:100%; height:100%; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script>
+  var map = L.map('map', { zoomControl: true }).setView([${center.lat}, ${center.lng}], ${zoom});
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors', maxZoom: 19
+  }).addTo(map);
+
+  map.on('click', function() {
+    window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'mapPress' }));
+  });
+
+  ${markersJs}
+
+  document.addEventListener('message', function(e) { handle(e.data); });
+  window.addEventListener('message', function(e) { handle(e.data); });
+  function handle(data) {
+    try {
+      var msg = JSON.parse(data);
+      if (msg.type === 'flyTo') {
+        map.flyTo([msg.lat, msg.lng], msg.zoom || 15, { duration: 0.5 });
+      }
+    } catch(err) {}
+  }
+</script>
+</body>
+</html>`
+}
 
 export default function MapScreen() {
   const { properties, loadProperties, savedIds, toggleSaved } = usePropertyStore();
   const { user } = useAuthStore();
-  const mapRef = useRef<MapView>(null);
+  const webViewRef = useRef<any>(null);
   const [selected, setSelected] = useState<Property | null>(null);
   const [searchText, setSearchText] = useState('');
+  const [center, setCenter] = useState(DEFAULT_CENTER);
+  const [zoom, setZoom] = useState(4);
+
   useEffect(() => { loadProperties(); }, []);
 
-  const goToCurrentLocation = async () => {
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== 'granted') return;
-    const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low });
-    mapRef.current?.animateToRegion({
-      latitude: loc.coords.latitude,
-      longitude: loc.coords.longitude,
-      latitudeDelta: 0.12,
-      longitudeDelta: 0.12,
-    }, 800);
-  };
+  useEffect(() => {
+    (async () => {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') return;
+      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low });
+      setCenter({ lat: loc.coords.latitude, lng: loc.coords.longitude });
+      setZoom(11);
+    })();
+  }, []);
+
+  const points = useMemo(() =>
+    properties.filter(p => p.latitude && p.longitude).map(p => {
+      const coords = fuzzyCoords(p.id, p.latitude, p.longitude);
+      const color = (Colors as any)[p.type] ?? Colors.primary;
+      return { id: p.id, lat: coords.latitude, lng: coords.longitude, color };
+    }), [properties]);
+
+  const html = useMemo(() => buildMapHtml(points, center, zoom), [points, center]);
 
   const handleSearch = () => {
     loadProperties({ query: searchText });
     setSelected(null);
   };
 
-  const handlePinPress = (property: Property) => {
-    setSelected(property);
-    const coords = fuzzyCoords(property.id, property.latitude, property.longitude);
-    mapRef.current?.animateToRegion({
-      latitude: coords.latitude,
-      longitude: coords.longitude,
-      latitudeDelta: 0.05,
-      longitudeDelta: 0.05,
-    }, 400);
+  const handleMessage = (e: any) => {
+    try {
+      const msg = JSON.parse(e.nativeEvent.data);
+      if (msg.type === 'markerPress') {
+        const property = properties.find(p => p.id === msg.id);
+        if (!property) return;
+        setSelected(property);
+        const coords = fuzzyCoords(property.id, property.latitude, property.longitude);
+        webViewRef.current?.postMessage(JSON.stringify({ type: 'flyTo', lat: coords.latitude, lng: coords.longitude, zoom: 15 }));
+      } else if (msg.type === 'mapPress') {
+        setSelected(null);
+      }
+    } catch {}
   };
 
   return (
     <View style={styles.container}>
-      <MapView
-        ref={mapRef}
+      <WebView
+        ref={webViewRef}
         style={StyleSheet.absoluteFillObject}
-        provider={PROVIDER_GOOGLE}
-        initialRegion={DEFAULT_REGION}
-        onMapReady={goToCurrentLocation}
-        showsUserLocation
-        showsMyLocationButton={false}
-        toolbarEnabled={false}
-        moveOnMarkerPress={false}
-        onPress={() => setSelected(null)}
-      >
-        {properties.filter(p => p.latitude && p.longitude).map((p) => {
-          const coords = fuzzyCoords(p.id, p.latitude, p.longitude);
-          const color = (Colors as any)[p.type] ?? Colors.primary;
-          const isSelected = selected?.id === p.id;
-          return (
-            <React.Fragment key={p.id}>
-              <Circle
-                center={coords}
-                radius={400}
-                strokeColor={color}
-                strokeWidth={1.5}
-                fillColor={`${color}22`}
-              />
-              <Marker
-                coordinate={coords}
-                onPress={() => handlePinPress(p)}
-                tracksViewChanges={true}
-              >
-                <PropertyMapPin type={p.type} selected={isSelected} />
-              </Marker>
-            </React.Fragment>
-          );
-        })}
-      </MapView>
+        originWhitelist={['*']}
+        javaScriptEnabled
+        source={{ html }}
+        onMessage={handleMessage}
+      />
 
       {/* Floating search bar */}
       <SafeAreaView style={styles.searchOverlay} pointerEvents="box-none">
@@ -116,7 +160,7 @@ export default function MapScreen() {
         </View>
       </SafeAreaView>
 
-{/* Selected property card */}
+      {/* Selected property card */}
       {selected && (
         <View style={styles.selectedCard}>
           <PropertyCard
