@@ -47,12 +47,9 @@ export default function Home() {
           <span className="inline-block bg-primary/10 text-primaryDk text-[11px] font-bold px-3 py-1 rounded-full mb-4 uppercase tracking-widest">
             Hyderabad's Real Estate Platform
           </span>
-          <h1 className="text-3xl md:text-4xl font-black text-body leading-tight mb-3">
+          <h1 className="text-3xl md:text-4xl font-black text-body leading-tight mb-6">
             Find Your Dream <span className="text-primary">Apartment &amp; Home</span>
           </h1>
-          <p className="text-secondary text-sm md:text-base mb-6 max-w-xl mx-auto">
-            Discover apartments, villas, houses and land across India. Buy, lease, or list your property with ease.
-          </p>
 
           {/* Search bar */}
           <div className="max-w-xl mx-auto">
