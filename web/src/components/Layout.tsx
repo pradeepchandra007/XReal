@@ -171,10 +171,8 @@ export default function Layout() {
             <span className="hidden md:inline">— Find Your Dream Apartment & Home</span>
           </div>
           <div className="flex items-center gap-5 flex-wrap justify-center">
-            <NavLink to="/pricing" className="hover:text-primary transition-colors">Pricing</NavLink>
             <NavLink to="/contact" className="hover:text-primary transition-colors">Contact</NavLink>
             <NavLink to="/terms" className="hover:text-primary transition-colors">Terms & Conditions</NavLink>
-            <NavLink to="/refund-policy" className="hover:text-primary transition-colors">Refund Policy</NavLink>
           </div>
           <span>© {new Date().getFullYear()} XReal. All rights reserved.</span>
         </div>

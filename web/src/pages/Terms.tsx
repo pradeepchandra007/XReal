@@ -13,47 +13,38 @@ export default function Terms() {
 
         <section>
           <h2 className="text-lg font-bold mb-2">2. Platform Description</h2>
-          <p className="text-secondary leading-relaxed">XReal is an online real estate marketplace that allows property owners, sellers, and agents to list residential and commercial properties, and allows buyers and tenants to discover and inquire about those properties.</p>
+          <p className="text-secondary leading-relaxed">XReal is an online real estate marketplace operated by XReal that showcases residential and commercial properties. All listings on the Platform are sourced, curated, and published exclusively by XReal. XReal does not accept, publish, or host property listings submitted directly by members of the public. Visitors may browse available properties and contact XReal to express interest, request more information, or arrange a viewing.</p>
         </section>
 
         <section>
           <h2 className="text-lg font-bold mb-2">3. User Accounts</h2>
-          <p className="text-secondary leading-relaxed">You must create an account to post listings or send inquiries. You are responsible for maintaining the confidentiality of your account credentials and for all activity that occurs under your account. You agree to provide accurate and truthful information during registration.</p>
+          <p className="text-secondary leading-relaxed">You may create an account to save properties, send inquiries, and communicate with XReal about listed properties. You are responsible for maintaining the confidentiality of your account credentials and for all activity that occurs under your account. You agree to provide accurate and truthful information during registration.</p>
         </section>
 
         <section>
-          <h2 className="text-lg font-bold mb-2">4. Listing Guidelines</h2>
-          <p className="text-secondary leading-relaxed mb-2">When posting a property listing, you agree that:</p>
-          <ul className="list-disc pl-5 space-y-1 text-secondary">
-            <li>You are the owner, authorized agent, or have permission to list the property.</li>
-            <li>All information provided is accurate, complete, and not misleading.</li>
-            <li>Photos uploaded are genuine and represent the property being listed.</li>
-            <li>You will not post duplicate, fake, or spam listings.</li>
-            <li>You will update or remove listings once a property is sold or leased.</li>
-          </ul>
-          <p className="text-secondary leading-relaxed mt-2">XReal reserves the right to remove any listing that violates these guidelines without refund.</p>
+          <h2 className="text-lg font-bold mb-2">4. Listings & Content Accuracy</h2>
+          <p className="text-secondary leading-relaxed">Property listings displayed on the Platform are prepared and published by XReal based on information available to us at the time of listing. While we take reasonable care to keep listing details, images, and pricing accurate and up to date, property availability, pricing, and specifications may change without notice. XReal reserves the right to add, edit, or remove any listing at its discretion.</p>
         </section>
 
         <section>
-          <h2 className="text-lg font-bold mb-2">5. Pricing & Payments</h2>
-          <p className="text-secondary leading-relaxed">Your first listing is free. Additional listings require payment as per the pricing displayed on the Platform. All payments are processed securely through Razorpay. Prices are inclusive of applicable taxes unless stated otherwise. XReal reserves the right to modify pricing with reasonable notice.</p>
+          <h2 className="text-lg font-bold mb-2">5. Inquiries & Communication</h2>
+          <p className="text-secondary leading-relaxed">Users may contact XReal through the inquiry form, call button, or contact page to express interest in a listed property. By submitting an inquiry, you consent to XReal or its representatives contacting you regarding that property. XReal may facilitate communication between interested parties but is not a party to, and does not guarantee the outcome of, any property transaction.</p>
         </section>
 
         <section>
           <h2 className="text-lg font-bold mb-2">6. Prohibited Conduct</h2>
           <p className="text-secondary leading-relaxed mb-2">You agree not to:</p>
           <ul className="list-disc pl-5 space-y-1 text-secondary">
-            <li>Post false, fraudulent, or misleading property information.</li>
             <li>Use the Platform for any unlawful purpose.</li>
-            <li>Harass, threaten, or abuse other users.</li>
-            <li>Attempt to scrape, reverse-engineer, or copy the Platform.</li>
-            <li>Circumvent payment requirements.</li>
+            <li>Submit false, misleading, or spam inquiries.</li>
+            <li>Harass, threaten, or abuse XReal staff or representatives.</li>
+            <li>Attempt to scrape, reverse-engineer, or copy the Platform or its listings.</li>
           </ul>
         </section>
 
         <section>
           <h2 className="text-lg font-bold mb-2">7. Disclaimers</h2>
-          <p className="text-secondary leading-relaxed">XReal is a listing platform and does not verify the accuracy of property details, ownership claims, or pricing. We are not a party to any transaction between buyers and sellers. Users are advised to independently verify all property information before making any decisions.</p>
+          <p className="text-secondary leading-relaxed">While XReal curates all listings on the Platform, we do not independently verify every ownership claim, legal title, or third-party representation related to a property. We are not a party to any transaction between buyers, tenants, and property owners. Users are advised to independently verify all property information before making any decisions.</p>
         </section>
 
         <section>
