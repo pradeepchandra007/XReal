@@ -131,6 +131,10 @@ export default function PropertyDetail() {
       if (!res.ok) return res.text().then(t => { throw new Error(`${res.status}: ${t}`) })
     })
 
+    // TEMP DEBUG: surface the real failure reason on-screen since mobile has no console access.
+    // Remove this .catch once the root cause is confirmed fixed.
+    logInsert.catch(err => alert(`Call log error: ${err.message}`))
+
     const timeout = new Promise(resolve => setTimeout(resolve, 2500))
 
     try {
