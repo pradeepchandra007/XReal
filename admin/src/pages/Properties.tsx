@@ -28,7 +28,7 @@ const EMPTY = {
   status: 'active', price: '', price_unit: 'total',
   size: '', address: '', city: '', state: '', zip: '',
   latitude: '', longitude: '', parking_spaces: '', year_built: '',
-  zoning: '', contact_phone: '', bhk: '', property_condition: 'new',
+  zoning: '', contact_phone: '', owner_contact: '', bhk: '', property_condition: 'new',
 }
 
 export default function Properties() {
@@ -239,6 +239,7 @@ export default function Properties() {
       images: form.images ?? [],
       features: form.features ?? [],
       contact_phone: form.contact_phone || null,
+      owner_contact: form.owner_contact || null,
       bhk: form.type !== 'land' ? (form.bhk || null) : null,
       property_condition: form.property_condition || 'new',
     }
@@ -343,6 +344,7 @@ export default function Properties() {
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Price</th>
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Status</th>
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Contact</th>
+              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Owner Contact</th>
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500"></th>
             </tr>
           </thead>
@@ -393,6 +395,7 @@ export default function Properties() {
                 </td>
                 <td className="px-4 py-3"><StatusBadge status={p.status} /></td>
                 <td className="px-4 py-3 text-xs text-gray-500">{p.contact_phone ?? '—'}</td>
+                <td className="px-4 py-3 text-xs text-gray-500">{p.owner_contact ?? '—'}</td>
                 <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
                   <div className="flex items-center gap-1">
                     <button onClick={() => openEdit(p)} className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition-colors"><Pencil size={13} /></button>
@@ -564,6 +567,7 @@ export default function Properties() {
                   {detail.bhk && <DetailRow icon={<Building2 size={13} />} label="BHK" value={detail.bhk} />}
                   {detail.property_condition && <DetailRow icon={<Tag size={13} />} label="Condition" value={detail.property_condition === 'new' ? 'New Property' : 'Resale'} />}
                   {detail.contact_phone && <DetailRow icon={<Tag size={13} />} label="Contact" value={detail.contact_phone} />}
+                  {detail.owner_contact && <DetailRow icon={<Phone size={13} />} label="Owner Contact" value={detail.owner_contact} />}
                   {detail.parking_spaces && <DetailRow icon={<Car size={13} />} label="Parking" value={`${detail.parking_spaces} spaces`} />}
                   {detail.year_built && <DetailRow icon={<Calendar size={13} />} label="Year built" value={detail.year_built} />}
                   {detail.zoning && <DetailRow icon={<Building2 size={13} />} label="Zoning" value={detail.zoning} />}
@@ -743,6 +747,7 @@ export default function Properties() {
                   <Field label="Listing type" value={form.listing_type} onChange={v => setForm((f:any)=>({...f,listing_type:v}))} options={[{value:'sale',label:'For Sale'},{value:'lease',label:'For Lease'}]} />
                   {!agentId && <Field label="Status" value={form.status} onChange={v => setForm((f:any)=>({...f,status:v}))} options={['active','pending','sold','leased'].map(v=>({value:v,label:v.charAt(0).toUpperCase()+v.slice(1)}))} />}
                   <PhoneField label="Contact phone *" value={form.contact_phone} onChange={v => setForm((f:any)=>({...f,contact_phone:v}))} suggestions={recentPhones} />
+                  <Field label="Owner contact" value={form.owner_contact} onChange={v => setForm((f:any)=>({...f,owner_contact:v}))} />
                   <Field label="New or Resale" value={form.property_condition} onChange={v => setForm((f:any)=>({...f,property_condition:v}))} options={CONDITION_OPTIONS} />
                   {form.type !== 'land' && (
                     <Field label="BHK" value={form.bhk} onChange={v => setForm((f:any)=>({...f,bhk:v}))} options={[{value:'',label:'—'},...BHK_OPTIONS.map(b=>({value:b,label:b}))]} />

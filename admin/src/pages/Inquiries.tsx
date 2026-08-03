@@ -11,6 +11,18 @@ const STATUS_STYLE: Record<string, string> = {
   closed:   'bg-gray-100 text-gray-500 border border-gray-200',
 }
 
+// properties.user_id has no guaranteed FK metadata for PostgREST to auto-embed,
+// so the agent's name is looked up separately and attached to each row.
+async function attachAgentNames(list: any[]) {
+  const ids = [...new Set(list.map(r => r.property?.user_id).filter(Boolean))]
+  if (!ids.length) return list
+  const { data } = await supabaseAdmin.from('profiles').select('id,name').in('id', ids)
+  const nameById = new Map((data ?? []).map((p: any) => [p.id, p.name]))
+  return list.map(r =>
+    r.property ? { ...r, property: { ...r.property, agent_name: nameById.get(r.property.user_id) ?? null } } : r
+  )
+}
+
 export default function Inquiries() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -29,14 +41,14 @@ export default function Inquiries() {
     setLoadError(null)
     const query = supabaseAdmin
       .from('inquiries')
-      .select('*, property:properties(id, title, city, contact_phone, images)')
+      .select('*, property:properties(id, title, city, contact_phone, owner_contact, images, user_id)')
       .order('created_at', { ascending: false })
     const { data, error } = filter !== 'all' ? await query.eq('status', filter) : await query
     if (error) {
       console.error('Inquiries load error:', error)
       setLoadError(`${error.message} (code: ${error.code})`)
     }
-    setRows(data ?? [])
+    setRows(await attachAgentNames(data ?? []))
     setLoading(false)
   }
 
@@ -72,12 +84,15 @@ export default function Inquiries() {
     if (!inquiryId) return
     supabaseAdmin
       .from('inquiries')
-      .select('*, property:properties(id, title, city, contact_phone, images)')
+      .select('*, property:properties(id, title, city, contact_phone, owner_contact, images, user_id)')
       .eq('id', inquiryId)
       .single()
-      .then(({ data, error }) => {
+      .then(async ({ data, error }) => {
         if (error) { console.error('Deep-link inquiry load error:', error); return }
-        if (data) openDetail(data)
+        if (data) {
+          const [withName] = await attachAgentNames([data])
+          openDetail(withName)
+        }
       })
     setSearchParams(prev => { prev.delete('inquiryId'); return prev }, { replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -245,10 +260,21 @@ export default function Inquiries() {
                       <CopyButton text={detail.phone} />
                     </div>
                   )}
-                  {detail.property?.contact_phone && (
+                  {detail.property?.owner_contact && (
                     <div className="flex items-center gap-2">
                       <Phone size={13} className="text-[#3ECF8E] flex-shrink-0" />
                       <span className="text-[10px] font-semibold text-gray-400 uppercase w-12">Owner</span>
+                      <a href={`tel:${detail.property.owner_contact}`} className="text-sm font-medium text-gray-800 hover:text-[#3ECF8E]">{detail.property.owner_contact}</a>
+                      <CopyButton text={detail.property.owner_contact} />
+                    </div>
+                  )}
+                  {detail.property?.contact_phone && (
+                    <div className="flex items-center gap-2">
+                      <Phone size={13} className="text-amber-500 flex-shrink-0" />
+                      <span className="text-[10px] font-semibold text-gray-400 uppercase w-12">Agent</span>
+                      {detail.property.agent_name && (
+                        <span className="text-sm font-medium text-gray-800">{detail.property.agent_name} ·</span>
+                      )}
                       <a href={`tel:${detail.property.contact_phone}`} className="text-sm font-medium text-gray-800 hover:text-[#3ECF8E]">{detail.property.contact_phone}</a>
                       <CopyButton text={detail.property.contact_phone} />
                     </div>
