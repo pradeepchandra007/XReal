@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
-  FlatList, Dimensions,
+  FlatList, Dimensions, Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
@@ -21,11 +21,11 @@ const TYPES = [
 ];
 
 export default function HomeScreen() {
-  const { featured, savedIds, loadFeatured, toggleSaved } = usePropertyStore();
+  const { featured, featuredPersonalized, savedIds, loadFeatured, toggleSaved } = usePropertyStore();
   const { user } = useAuthStore();
   const [locationLabel, setLocationLabel] = useState('Locating…');
 
-  useEffect(() => { loadFeatured(); }, []);
+  useEffect(() => { loadFeatured(user?.id); }, [user?.id]);
 
   useEffect(() => {
     (async () => {
@@ -87,6 +87,16 @@ export default function HomeScreen() {
           </View>
         </TouchableOpacity>
 
+        {/* Sell CTA */}
+        <TouchableOpacity
+          style={styles.sellCta}
+          onPress={() => Linking.openURL('tel:+919642798955')}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="call-outline" size={15} color={Colors.primary} />
+          <Text style={styles.sellCtaText}>Have a property to sell? Call +91 96427 98955</Text>
+        </TouchableOpacity>
+
         {/* Hero banner */}
         <View style={styles.heroBanner}>
           <View style={styles.heroContent}>
@@ -137,7 +147,10 @@ export default function HomeScreen() {
         </ScrollView>
 
         {/* Featured Listings */}
-        <SectionHeader title="Featured" onSeeAll={() => router.push('/(tabs)/listings')} />
+        <SectionHeader
+          title={featuredPersonalized ? 'For You' : 'Featured'}
+          onSeeAll={() => router.push('/(tabs)/listings')}
+        />
         {featured.length === 0 ? (
           <Text style={styles.empty}>No featured listings yet.</Text>
         ) : (
@@ -227,6 +240,14 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     alignItems: 'center', justifyContent: 'center',
   },
+  sellCta: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    alignSelf: 'center',
+    backgroundColor: Colors.primary + '1A',
+    paddingHorizontal: 14, paddingVertical: 9,
+    borderRadius: 20, marginBottom: 20,
+  },
+  sellCtaText: { fontSize: 12.5, fontWeight: '600', color: Colors.primary },
 
   heroBanner: {
     marginHorizontal: 20, borderRadius: 22,

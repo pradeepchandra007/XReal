@@ -12,6 +12,7 @@ import { Colors, Shadows } from '@/constants/Colors';
 import { Button } from '@/components/common/Button';
 import { fetchPropertyById } from '@/lib/api';
 import { submitInquiry } from '@/lib/api';
+import { supabase } from '@/lib/supabase';
 import { usePropertyStore } from '@/store/propertyStore';
 import { useAuthStore } from '@/store/authStore';
 import type { Property } from '@/types';
@@ -111,6 +112,15 @@ export default function PropertyDetailScreen() {
       .catch(() => Alert.alert('Error', 'Could not load property.'))
       .finally(() => setLoading(false));
   }, [id]);
+
+  // Log this view for the admin's "recently visited" panel (re-viewing just bumps the timestamp)
+  useEffect(() => {
+    if (!id || !user) return;
+    supabase
+      .from('property_views')
+      .upsert({ user_id: user.id, property_id: id, viewed_at: new Date().toISOString() }, { onConflict: 'user_id,property_id' })
+      .then(({ error }) => { if (error) console.error('View log failed:', error); });
+  }, [id, user]);
 
   const handleToggleSave = () => {
     if (!user) { router.push('/(auth)/sign-in'); return; }

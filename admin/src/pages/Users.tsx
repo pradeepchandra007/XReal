@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabase, supabaseAdmin } from '../lib/supabase'
 import {
   Search, Mail, ShieldCheck, ChevronDown, ChevronUp,
-  Building2, MapPin, X, Car, Calendar, Tag, Star, Pencil, Check, Upload, ImagePlus, Phone
+  Building2, MapPin, X, Car, Calendar, Tag, Star, Pencil, Check, Upload, ImagePlus, Phone, Bookmark, Eye
 } from 'lucide-react'
 
 export default function Users() {
@@ -16,6 +16,10 @@ export default function Users() {
   const [expanded, setExpanded] = useState<string | null>(null)
   const [listings, setListings] = useState<any[]>([])
   const [listingsLoading, setListingsLoading] = useState(false)
+  const [favorites, setFavorites] = useState<any[]>([])
+  const [favoritesLoading, setFavoritesLoading] = useState(false)
+  const [recentViews, setRecentViews] = useState<any[]>([])
+  const [recentViewsLoading, setRecentViewsLoading] = useState(false)
   const [detail, setDetail] = useState<any>(null)
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState<any>(null)
@@ -74,15 +78,38 @@ export default function Users() {
   async function toggle(u: any) {
     if (expanded === u.id) { setExpanded(null); return }
     setExpanded(u.id)
-    if (!u.id) { setListings([]); return }
+    if (!u.id) { setListings([]); setFavorites([]); setRecentViews([]); return }
+
     setListingsLoading(true)
-    const { data } = await supabase
-      .from('properties').select('*')
-      .eq('user_id', u.id)
-      .not('user_id', 'is', null)
-      .order('created_at', { ascending: false })
-    setListings(data ?? [])
+    setFavoritesLoading(true)
+    setRecentViewsLoading(true)
+
+    const [{ data: listingsData }, { data: favData, error: favErr }, { data: viewsData, error: viewsErr }] = await Promise.all([
+      supabase
+        .from('properties').select('*')
+        .eq('user_id', u.id)
+        .not('user_id', 'is', null)
+        .order('created_at', { ascending: false }),
+      // Favorites/views are per-user RLS-restricted tables — must use service role to view other users' rows
+      supabaseAdmin
+        .from('saved_properties').select('saved_at, property:properties(*)')
+        .eq('user_id', u.id)
+        .order('saved_at', { ascending: false }),
+      supabaseAdmin
+        .from('property_views').select('viewed_at, property:properties(*)')
+        .eq('user_id', u.id)
+        .order('viewed_at', { ascending: false })
+        .limit(10),
+    ])
+    if (favErr) console.error('Favorites load error:', favErr)
+    if (viewsErr) console.error('Recent views load error:', viewsErr)
+
+    setListings(listingsData ?? [])
     setListingsLoading(false)
+    setFavorites((favData ?? []).filter((f: any) => f.property))
+    setFavoritesLoading(false)
+    setRecentViews((viewsData ?? []).filter((v: any) => v.property))
+    setRecentViewsLoading(false)
   }
 
   function openDetail(p: any) {
@@ -269,6 +296,28 @@ export default function Users() {
                     ))}
                   </div>
                 )}
+
+                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3 mt-5">Saved Properties</p>
+                <MiniPropertyList
+                  loading={favoritesLoading}
+                  items={favorites}
+                  getProperty={f => f.property}
+                  getTimestamp={f => f.saved_at}
+                  emptyIcon={<Bookmark size={16} className="text-gray-300" />}
+                  emptyLabel="No saved properties yet"
+                  onSelect={openDetail}
+                />
+
+                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3 mt-5">Recently Visited</p>
+                <MiniPropertyList
+                  loading={recentViewsLoading}
+                  items={recentViews}
+                  getProperty={v => v.property}
+                  getTimestamp={v => v.viewed_at}
+                  emptyIcon={<Eye size={16} className="text-gray-300" />}
+                  emptyLabel="No properties viewed yet"
+                  onSelect={openDetail}
+                />
               </div>
             )}
           </div>
@@ -452,6 +501,60 @@ export default function Users() {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+function MiniPropertyList<T>({ loading, items, getProperty, getTimestamp, emptyIcon, emptyLabel, onSelect }: {
+  loading: boolean
+  items: T[]
+  getProperty: (item: T) => any
+  getTimestamp: (item: T) => string
+  emptyIcon: React.ReactNode
+  emptyLabel: string
+  onSelect: (p: any) => void
+}) {
+  if (loading) {
+    return <div className="space-y-2 mb-1">{[...Array(2)].map((_, i) => <div key={i} className="h-16 rounded-xl bg-gray-100 animate-pulse" />)}</div>
+  }
+  if (items.length === 0) {
+    return (
+      <div className="flex items-center gap-2 text-sm text-gray-400 py-2 mb-1">
+        {emptyIcon} {emptyLabel}
+      </div>
+    )
+  }
+  return (
+    <div className="space-y-2 mb-1">
+      {items.map((item, i) => {
+        const p = getProperty(item)
+        return (
+          <div
+            key={p.id ?? i}
+            onClick={e => { e.stopPropagation(); onSelect(p) }}
+            className="flex gap-3 p-3 rounded-xl border border-gray-100 hover:border-[#3ECF8E]/40 hover:bg-gray-50 transition-all cursor-pointer"
+          >
+            {(p.images ?? [])[0] ? (
+              <img src={p.images[0]} alt={p.title} className="w-14 h-14 rounded-lg object-cover flex-shrink-0" />
+            ) : (
+              <div className="w-14 h-14 rounded-lg bg-gray-100 flex items-center justify-center flex-shrink-0">
+                <Building2 size={18} className="text-gray-300" />
+              </div>
+            )}
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-gray-900 truncate">{p.title}</p>
+              {p.city && <div className="flex items-center gap-1 text-xs text-gray-400 mt-0.5"><MapPin size={10} />{p.city}</div>}
+              <div className="flex items-center gap-2 mt-1">
+                <span className="text-xs font-semibold text-gray-700">₹{Number(p.price).toLocaleString('en-IN')}</span>
+                <StatusBadge status={p.status} />
+                <span className="text-[10px] text-gray-300">
+                  {new Date(getTimestamp(item)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                </span>
+              </div>
+            </div>
+          </div>
+        )
+      })}
     </div>
   )
 }

@@ -1,10 +1,27 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { ArrowRight, Building, House, Landmark, LayoutGrid, Trees } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowRight, Building, House, Landmark, LayoutGrid, Phone, Trees } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { useAuth } from '../context/AuthContext'
 import PropertyCard from '../components/PropertyCard'
 import SearchBar from '../components/SearchBar'
 import type { Property } from '../types'
+
+// Most frequent non-empty value in a list — used to infer a preferred
+// city/type from a user's saved + recently viewed properties.
+function mostCommon(values: (string | undefined | null)[]): string | null {
+  const counts = new Map<string, number>()
+  for (const v of values) {
+    if (!v) continue
+    counts.set(v, (counts.get(v) ?? 0) + 1)
+  }
+  let best: string | null = null
+  let bestCount = 0
+  for (const [v, c] of counts) {
+    if (c > bestCount) { best = v; bestCount = c }
+  }
+  return best
+}
 
 const TYPES = [
   { value: 'all',       label: 'All',        icon: LayoutGrid, color: '#3ECF8E' },
@@ -16,24 +33,70 @@ const TYPES = [
 
 export default function Home() {
   const navigate = useNavigate()
+  const { user } = useAuth()
   const [featured, setFeatured] = useState<Property[]>([])
   const [loading, setLoading] = useState(true)
   const [activeType, setActiveType] = useState('all')
+  const [personalized, setPersonalized] = useState(false)
 
   useEffect(() => {
-    setLoading(true)
-    let q = supabase
-      .from('properties')
-      .select('*')
-      .eq('status', 'active')
-    if (activeType !== 'all') q = q.eq('type', activeType)
-    q.order('created_at', { ascending: false })
-      .limit(6)
-      .then(({ data }) => {
-        setFeatured((data ?? []) as Property[])
+    let cancelled = false
+
+    async function load() {
+      setLoading(true)
+
+      let cityFilter: string | null = null
+      let typeFilter: string | null = null
+
+      if (user) {
+        // Tier 1: infer from saved + recently viewed properties
+        const [{ data: saved }, { data: viewed }] = await Promise.all([
+          supabase.from('saved_properties').select('property:properties(city,type)').eq('user_id', user.id),
+          supabase.from('property_views').select('property:properties(city,type)').eq('user_id', user.id)
+            .order('viewed_at', { ascending: false }).limit(15),
+        ])
+        const history = [...(saved ?? []), ...(viewed ?? [])]
+          .map((r: any) => r.property).filter(Boolean)
+
+        if (history.length > 0) {
+          cityFilter = mostCommon(history.map((p: any) => p.city))
+          typeFilter = mostCommon(history.map((p: any) => p.type))
+        } else {
+          // Tier 2: fall back to the user's saved home city
+          const { data: profile } = await supabase.from('profiles').select('city').eq('id', user.id).maybeSingle()
+          if (profile?.city) cityFilter = profile.city
+        }
+      }
+
+      // Manually selected type tab always wins over the inferred type
+      const typeToUse = activeType !== 'all' ? activeType : typeFilter
+
+      let q = supabase.from('properties').select('*').eq('status', 'active')
+      if (typeToUse) q = q.eq('type', typeToUse)
+      if (cityFilter) q = q.eq('city', cityFilter)
+
+      const { data } = await q.order('created_at', { ascending: false }).limit(6)
+      let results = (data ?? []) as Property[]
+
+      // Tier 3: if the personalized filter didn't return enough, fill the rest with newest listings
+      if (results.length < 6 && cityFilter) {
+        let fillQ = supabase.from('properties').select('*').eq('status', 'active')
+        if (typeToUse) fillQ = fillQ.eq('type', typeToUse)
+        if (results.length) fillQ = fillQ.not('id', 'in', `(${results.map(p => p.id).join(',')})`)
+        const { data: fillData } = await fillQ.order('created_at', { ascending: false }).limit(6 - results.length)
+        results = [...results, ...((fillData ?? []) as Property[])]
+      }
+
+      if (!cancelled) {
+        setFeatured(results)
+        setPersonalized(!!(cityFilter || typeFilter))
         setLoading(false)
-      })
-  }, [activeType])
+      }
+    }
+
+    load()
+    return () => { cancelled = true }
+  }, [activeType, user])
 
   return (
     <div>
@@ -55,6 +118,17 @@ export default function Home() {
           <div className="max-w-xl mx-auto">
             <SearchBar large />
           </div>
+
+          {/* Sell CTA */}
+          <div className="flex justify-center mt-5">
+            <Link
+              to="/contact"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-primaryDk bg-primary/10 hover:bg-primary/15 transition-colors px-4 py-2 rounded-full"
+            >
+              <Phone size={15} />
+              Have a property to sell? Contact us
+            </Link>
+          </div>
         </div>
       </section>
 
@@ -64,7 +138,9 @@ export default function Home() {
           <div className="flex flex-col gap-4 mb-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="shrink-0">
               <h2 className="text-2xl font-bold text-body">Featured Listings</h2>
-              <p className="text-secondary text-sm mt-1">Handpicked properties just for you</p>
+              <p className="text-secondary text-sm mt-1">
+                {personalized ? 'Handpicked properties just for you' : 'Newest listings on XReal'}
+              </p>
             </div>
 
             <div className="flex items-center gap-3 min-w-0">

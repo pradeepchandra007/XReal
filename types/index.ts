@@ -33,6 +33,7 @@ export interface User {
   email: string;
   name: string;
   avatar?: string;
+  city?: string;
   savedProperties: string[];
   createdAt: string;
 }

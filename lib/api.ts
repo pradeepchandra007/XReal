@@ -63,15 +63,63 @@ export async function fetchPropertyById(id: string): Promise<Property> {
   return mapProperty(data);
 }
 
-export async function fetchFeaturedProperties(): Promise<Property[]> {
-  const { data, error } = await supabase
-    .from('properties')
-    .select('*')
-    .eq('status', 'active')
-    .eq('featured', true)
-    .limit(6);
+// Most frequent non-empty value in a list — used to infer a preferred
+// city/type from a user's saved + recently viewed properties.
+function mostCommon(values: (string | undefined | null)[]): string | null {
+  const counts = new Map<string, number>();
+  for (const v of values) {
+    if (!v) continue;
+    counts.set(v, (counts.get(v) ?? 0) + 1);
+  }
+  let best: string | null = null;
+  let bestCount = 0;
+  for (const [v, c] of counts) {
+    if (c > bestCount) { best = v; bestCount = c; }
+  }
+  return best;
+}
+
+export async function fetchFeaturedProperties(userId?: string): Promise<{ items: Property[]; personalized: boolean }> {
+  let cityFilter: string | null = null;
+  let typeFilter: string | null = null;
+
+  if (userId) {
+    // Tier 1: infer from saved + recently viewed properties
+    const [{ data: saved }, { data: viewed }] = await Promise.all([
+      supabase.from('saved_properties').select('property:properties(city,type)').eq('user_id', userId),
+      supabase.from('property_views').select('property:properties(city,type)').eq('user_id', userId)
+        .order('viewed_at', { ascending: false }).limit(15),
+    ]);
+    const history = [...(saved ?? []), ...(viewed ?? [])]
+      .map((r: any) => r.property).filter(Boolean);
+
+    if (history.length > 0) {
+      cityFilter = mostCommon(history.map((p: any) => p.city));
+      typeFilter = mostCommon(history.map((p: any) => p.type));
+    } else {
+      // Tier 2: fall back to the user's saved home city
+      const { data: profile } = await supabase.from('profiles').select('city').eq('id', userId).maybeSingle();
+      if (profile?.city) cityFilter = profile.city;
+    }
+  }
+
+  // Tier A: personalized attempt within the curated "featured" pool
+  let q = supabase.from('properties').select('*').eq('status', 'active').eq('featured', true);
+  if (typeFilter) q = q.eq('type', typeFilter);
+  if (cityFilter) q = q.eq('city', cityFilter);
+  const { data, error } = await q.order('created_at', { ascending: false }).limit(6);
   if (error) throw error;
-  return (data ?? []).map(mapProperty);
+  let results = data ?? [];
+
+  // Tier B: fill remaining slots from the same featured pool without the personalized filters
+  if (results.length < 6 && (cityFilter || typeFilter)) {
+    let fillQ = supabase.from('properties').select('*').eq('status', 'active').eq('featured', true);
+    if (results.length) fillQ = fillQ.not('id', 'in', `(${results.map((p: any) => p.id).join(',')})`);
+    const { data: fillData } = await fillQ.order('created_at', { ascending: false }).limit(6 - results.length);
+    results = [...results, ...(fillData ?? [])];
+  }
+
+  return { items: results.map(mapProperty), personalized: !!(cityFilter || typeFilter) };
 }
 
 // ─── Search Suggestions ────────────────────────────────────────────────────────

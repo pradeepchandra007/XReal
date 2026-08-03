@@ -12,6 +12,7 @@ interface AuthState {
   handleDeepLink: (url: string) => Promise<void>;
   signOut: () => Promise<void>;
   setSession: (session: any) => void;
+  updateCity: (city: string) => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -142,5 +143,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   signOut: async () => {
     await supabase.auth.signOut();
     set({ user: null, session: null });
+  },
+
+  updateCity: async (city: string) => {
+    const { user } = get();
+    if (!user) return;
+    const { error } = await supabase.from('profiles').update({ city: city.trim() || null }).eq('id', user.id);
+    if (!error) set({ user: { ...user, city: city.trim() || undefined } });
   },
 }));

@@ -90,17 +90,23 @@ export default function PropertyDetail() {
     supabase.from('properties').select('*').eq('id', id).single()
       .then(({ data }) => { setProperty(data as Property); setLoading(false) })
     if (user) {
-      supabase.from('saved_properties').select('id').eq('user_id', user.id).eq('property_id', id).single()
-        .then(({ data }) => setIsSaved(!!data))
+      supabase.from('saved_properties').select('property_id').eq('user_id', user.id).eq('property_id', id).maybeSingle()
+        .then(({ data, error }) => { if (error) console.error('Saved check failed:', error); setIsSaved(!!data) })
+      // Log this view for the admin's "recently visited" panel (re-viewing just bumps the timestamp)
+      supabase.from('property_views')
+        .upsert({ user_id: user.id, property_id: id, viewed_at: new Date().toISOString() }, { onConflict: 'user_id,property_id' })
+        .then(({ error }) => { if (error) console.error('View log failed:', error) })
     }
   }, [id, user])
 
   const toggleSave = async () => {
     if (!user || !id) return navigate('/auth')
     if (isSaved) {
-      await supabase.from('saved_properties').delete().eq('user_id', user.id).eq('property_id', id)
+      const { error } = await supabase.from('saved_properties').delete().eq('user_id', user.id).eq('property_id', id)
+      if (error) return console.error('Unsave failed:', error)
     } else {
-      await supabase.from('saved_properties').upsert({ user_id: user.id, property_id: id })
+      const { error } = await supabase.from('saved_properties').upsert({ user_id: user.id, property_id: id }, { onConflict: 'user_id,property_id' })
+      if (error) return console.error('Save failed:', error)
     }
     setIsSaved(s => !s)
   }

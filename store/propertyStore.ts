@@ -9,6 +9,7 @@ interface PropertyState {
   hasMore: boolean;
   loadingMore: boolean;
   featured: Property[];
+  featuredPersonalized: boolean;
   saved: Property[];
   savedIds: Set<string>;
   filters: SearchFilters;
@@ -17,7 +18,7 @@ interface PropertyState {
 
   loadProperties: (filters?: SearchFilters) => Promise<void>;
   loadMore: () => Promise<void>;
-  loadFeatured: () => Promise<void>;
+  loadFeatured: (userId?: string) => Promise<void>;
   loadSaved: (userId: string) => Promise<void>;
   toggleSaved: (userId: string, propertyId: string) => Promise<void>;
   setFilters: (filters: SearchFilters) => void;
@@ -31,6 +32,7 @@ export const usePropertyStore = create<PropertyState>((set, get) => ({
   hasMore: true,
   loadingMore: false,
   featured: [],
+  featuredPersonalized: false,
   saved: [],
   savedIds: new Set(),
   filters: {},
@@ -66,10 +68,10 @@ export const usePropertyStore = create<PropertyState>((set, get) => ({
     }
   },
 
-  loadFeatured: async () => {
+  loadFeatured: async (userId) => {
     try {
-      const data = await fetchFeaturedProperties();
-      set({ featured: data });
+      const { items, personalized } = await fetchFeaturedProperties(userId);
+      set({ featured: items, featuredPersonalized: personalized });
     } catch {}
   },
 

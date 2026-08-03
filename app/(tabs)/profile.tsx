@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  View, Text, ScrollView, StyleSheet,
+  View, Text, ScrollView, StyleSheet, TextInput,
   TouchableOpacity, Alert, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -21,7 +21,17 @@ const MENU_ITEMS = [
 
 
 export default function ProfileScreen() {
-  const { user, session, loading, signInWithGoogle, signOut } = useAuthStore();
+  const { user, session, loading, signInWithGoogle, signOut, updateCity } = useAuthStore();
+  const [city, setCity] = useState('');
+  const [savingCity, setSavingCity] = useState(false);
+
+  useEffect(() => { setCity(user?.city ?? ''); }, [user?.city]);
+
+  const handleSaveCity = async () => {
+    setSavingCity(true);
+    await updateCity(city);
+    setSavingCity(false);
+  };
 
   const handleSignOut = () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
@@ -104,6 +114,26 @@ export default function ProfileScreen() {
           </View>
         </View>
 
+        {/* Your city — used to personalize Featured Listings when there's no saved/viewed history yet */}
+        <View style={styles.cityCard}>
+          <View style={styles.cityLabelRow}>
+            <Ionicons name="location-outline" size={15} color={Colors.primary} />
+            <Text style={styles.cityLabel}>Your City</Text>
+          </View>
+          <View style={styles.cityRow}>
+            <TextInput
+              value={city}
+              onChangeText={setCity}
+              placeholder="e.g. Hyderabad"
+              placeholderTextColor={Colors.textMuted}
+              style={styles.cityInput}
+            />
+            <TouchableOpacity style={styles.citySaveBtn} onPress={handleSaveCity} disabled={savingCity} activeOpacity={0.85}>
+              {savingCity ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.citySaveBtnText}>Save</Text>}
+            </TouchableOpacity>
+          </View>
+        </View>
+
         {/* Post listing CTA — TODO: restore post listing, temporarily disabled
         <TouchableOpacity style={styles.postBtn} onPress={() => router.push('/post-listing')} activeOpacity={0.85}>
           <Ionicons name="add-circle-outline" size={20} color="#fff" />
@@ -177,6 +207,19 @@ const styles = StyleSheet.create({
   userEmail: { fontSize: 14, color: Colors.textSecondary, marginTop: 2, marginBottom: 10 },
   roleBadge: { backgroundColor: `${Colors.accent}25`, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 4 },
   roleText: { fontSize: 11, fontWeight: '700', color: Colors.accent, letterSpacing: 1 },
+  cityCard: { marginHorizontal: 16, marginBottom: 14, backgroundColor: Colors.surface, borderRadius: 16, padding: 16, ...Shadows.sm },
+  cityLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
+  cityLabel: { fontSize: 14, fontWeight: '700', color: Colors.textPrimary },
+  cityRow: { flexDirection: 'row', gap: 10, marginTop: 8 },
+  cityInput: {
+    flex: 1, borderWidth: 1, borderColor: Colors.border, borderRadius: 12,
+    paddingHorizontal: 14, paddingVertical: 10, fontSize: 14, color: Colors.textPrimary,
+  },
+  citySaveBtn: {
+    backgroundColor: Colors.primary, borderRadius: 12, paddingHorizontal: 18,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  citySaveBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
   postBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginHorizontal: 16, marginBottom: 14, backgroundColor: Colors.primary, borderRadius: 14, paddingVertical: 14, ...Shadows.sm },
   postBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   menuCard: { marginHorizontal: 16, backgroundColor: Colors.surface, borderRadius: 16, ...Shadows.sm },
