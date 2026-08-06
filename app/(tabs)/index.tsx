@@ -101,7 +101,7 @@ export default function HomeScreen() {
         <View style={styles.heroBanner}>
           <View style={styles.heroContent}>
             <Text style={styles.heroTag}>✦  PREMIUM LISTINGS</Text>
-            <Text style={styles.heroTitle}>Find Your Dream{'\n'}Apartment & Home</Text>
+            <Text style={styles.heroTitle}>Find Your Dream{'\n'}Home</Text>
             <View style={styles.heroBtns}>
               <TouchableOpacity
                 style={styles.heroBtn}

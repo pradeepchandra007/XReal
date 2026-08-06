@@ -168,7 +168,7 @@ export default function Layout() {
               <span className="text-white font-black text-xs">X</span>
             </div>
             <span className="font-semibold text-body">XReal</span>
-            <span className="hidden md:inline">— Find Your Dream Apartment & Home</span>
+            <span className="hidden md:inline">— Find Your Dream Home</span>
           </div>
           <div className="flex items-center gap-5 flex-wrap justify-center">
             <NavLink to="/contact" className="hover:text-primary transition-colors">Contact</NavLink>
