@@ -25,7 +25,7 @@ export default function Layout() {
     supabase.auth.getUser().then(({ data }) => setUser(data.user))
   }, [])
 
-  const visibleNav = NAV.filter(n => n.roles.includes(role))
+  const visibleNav = NAV.filter(n => !!role && n.roles.includes(role))
 
   const current = NAV.find(n => location.pathname.startsWith(n.to))
 
