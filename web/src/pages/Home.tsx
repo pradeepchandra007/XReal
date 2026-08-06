@@ -192,6 +192,17 @@ export default function Home() {
               {featured.map(p => <PropertyCard key={p.id} property={p} />)}
             </div>
           )}
+
+          {!loading && featured.length > 0 && (
+            <div className="flex justify-center mt-8">
+              <button
+                onClick={() => navigate(activeType === 'all' ? '/listings' : `/listings?type=${activeType}`)}
+                className="flex items-center gap-2 bg-white hover:bg-surface2 border border-border text-body font-semibold px-6 py-3 rounded-xl transition-colors"
+              >
+                View All Listings <ArrowRight size={16} />
+              </button>
+            </div>
+          )}
         </section>
 
         {/* CTA banner — TODO: restore post listing, temporarily disabled

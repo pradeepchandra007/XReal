@@ -172,6 +172,17 @@ export default function HomeScreen() {
           />
         )}
 
+        {featured.length > 0 && (
+          <TouchableOpacity
+            style={styles.viewAllBtn}
+            onPress={() => router.push('/(tabs)/listings')}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.viewAllBtnText}>View All Listings</Text>
+            <Ionicons name="arrow-forward" size={16} color={Colors.primary} />
+          </TouchableOpacity>
+        )}
+
         <View style={{ height: 100 }} />
       </ScrollView>
 
@@ -248,6 +259,13 @@ const styles = StyleSheet.create({
     borderRadius: 20, marginBottom: 20,
   },
   sellCtaText: { fontSize: 12.5, fontWeight: '600', color: Colors.primary },
+  viewAllBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    marginHorizontal: 20, marginTop: 18,
+    backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border,
+    borderRadius: 14, paddingVertical: 14,
+  },
+  viewAllBtnText: { fontSize: 14, fontWeight: '700', color: Colors.textPrimary },
 
   heroBanner: {
     marginHorizontal: 20, borderRadius: 22,
