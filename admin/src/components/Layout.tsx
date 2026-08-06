@@ -4,15 +4,16 @@ import { supabase } from '../lib/supabase'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 
+// Roles allowed to see each nav item. Admin always sees everything.
 const NAV = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, adminOnly: false, agentHidden: true },
-  { to: '/properties', label: 'Properties', icon: Building2, adminOnly: false, agentHidden: false },
-  { to: '/employees', label: 'Employees', icon: UserCheck, adminOnly: true, agentHidden: true },
-  { to: '/agents', label: 'Agents', icon: UserCircle2, adminOnly: true, agentHidden: true },
-  { to: '/users', label: 'Users', icon: Users, adminOnly: false, agentHidden: true },
-  { to: '/inquiries', label: 'Inquiries', icon: MessageSquare, adminOnly: false, agentHidden: true },
-  { to: '/messages', label: 'Contact Messages', icon: Mail, adminOnly: true, agentHidden: true },
-  { to: '/plans', label: 'Plans', icon: CreditCard, adminOnly: true, agentHidden: true },
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'employee'] },
+  { to: '/properties', label: 'Properties', icon: Building2, roles: ['admin', 'employee', 'agent'] },
+  { to: '/employees', label: 'Employees', icon: UserCheck, roles: ['admin'] },
+  { to: '/agents', label: 'Agents', icon: UserCircle2, roles: ['admin'] },
+  { to: '/users', label: 'Users', icon: Users, roles: ['admin', 'employee'] },
+  { to: '/inquiries', label: 'Inquiries', icon: MessageSquare, roles: ['admin', 'employee'] },
+  { to: '/messages', label: 'Contact Messages', icon: Mail, roles: ['admin', 'employee'] },
+  { to: '/plans', label: 'Plans', icon: CreditCard, roles: ['admin'] },
 ]
 
 export default function Layout() {
@@ -24,11 +25,7 @@ export default function Layout() {
     supabase.auth.getUser().then(({ data }) => setUser(data.user))
   }, [])
 
-  const visibleNav = NAV.filter(n => {
-    if (role === 'agent' || role === 'employee') return !n.agentHidden
-    if (n.adminOnly) return role === 'admin'
-    return true
-  })
+  const visibleNav = NAV.filter(n => n.roles.includes(role))
 
   const current = NAV.find(n => location.pathname.startsWith(n.to))
 

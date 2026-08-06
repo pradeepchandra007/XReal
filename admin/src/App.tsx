@@ -22,7 +22,7 @@ function AppRoutes() {
     )
   }
 
-  const defaultPath = (role === 'agent' || role === 'employee') ? '/properties' : '/dashboard'
+  const defaultPath = role === 'agent' ? '/properties' : '/dashboard'
 
   return (
     <Routes>
@@ -30,7 +30,7 @@ function AppRoutes() {
       <Route path="/" element={session ? <Layout /> : <Navigate to="/login" replace />}>
         <Route index element={<Navigate to={defaultPath} replace />} />
         <Route path="dashboard" element={
-          (role === 'agent' || role === 'employee')
+          role === 'agent'
             ? <Navigate to="/properties" replace />
             : <Dashboard />
         } />
@@ -56,7 +56,7 @@ function AppRoutes() {
             : <Inquiries />
         } />
         <Route path="messages" element={
-          role === 'employee' || role === 'agent'
+          role === 'agent'
             ? <Navigate to={defaultPath} replace />
             : <ContactMessages />
         } />
