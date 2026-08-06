@@ -3,7 +3,7 @@ import { Mail, Phone, MapPin, Send } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 
 export default function Contact() {
-  const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' })
+  const [form, setForm] = useState({ name: '', phone: '', subject: '', message: '' })
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState(false)
   const [error, setError] = useState('')
@@ -12,7 +12,7 @@ export default function Contact() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.name.trim() || !form.email.trim() || !form.message.trim()) {
+    if (!form.name.trim() || !form.phone.trim() || !form.message.trim()) {
       setError('Please fill in all required fields.')
       return
     }
@@ -20,12 +20,12 @@ export default function Contact() {
     setError('')
     const { error: err } = await supabase.from('contact_messages').insert({
       name: form.name.trim(),
-      email: form.email.trim(),
+      phone: form.phone.trim(),
       subject: form.subject.trim(),
       message: form.message.trim(),
     })
     setSending(false)
-    if (err) { setError('Something went wrong. Please try emailing us directly.'); return }
+    if (err) { setError('Something went wrong. Please try calling us directly.'); return }
     setSent(true)
   }
 
@@ -92,7 +92,7 @@ export default function Contact() {
               </div>
               <h3 className="text-lg font-bold text-body mb-2">Message sent!</h3>
               <p className="text-secondary text-sm">Thanks for reaching out. We'll get back to you within 1–2 business days.</p>
-              <button onClick={() => { setSent(false); setForm({ name: '', email: '', subject: '', message: '' }) }}
+              <button onClick={() => { setSent(false); setForm({ name: '', phone: '', subject: '', message: '' }) }}
                 className="mt-5 text-sm text-primary hover:underline">Send another message</button>
             </div>
           ) : (
@@ -105,9 +105,9 @@ export default function Contact() {
                     className="w-full px-3 py-2.5 rounded-xl border border-border bg-white text-body text-sm focus:outline-none focus:border-primary transition-colors" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-body mb-1.5">Email <span className="text-red-500">*</span></label>
-                  <input type="email" value={form.email} onChange={e => set('email', e.target.value)}
-                    placeholder="you@email.com"
+                  <label className="block text-sm font-medium text-body mb-1.5">Mobile Number <span className="text-red-500">*</span></label>
+                  <input type="tel" value={form.phone} onChange={e => set('phone', e.target.value)}
+                    placeholder="+91 98765 43210"
                     className="w-full px-3 py-2.5 rounded-xl border border-border bg-white text-body text-sm focus:outline-none focus:border-primary transition-colors" />
                 </div>
               </div>

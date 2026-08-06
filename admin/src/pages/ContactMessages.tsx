@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabaseAdmin } from '../lib/supabase'
-import { Search, Mail, X, Check, Copy } from 'lucide-react'
+import { Search, Phone, X, Check, Copy } from 'lucide-react'
 
 const STATUS_OPTIONS = ['new', 'read', 'replied']
 
@@ -51,7 +51,7 @@ export default function ContactMessages() {
 
   const filtered = rows.filter(r =>
     (r.name ?? '').toLowerCase().includes(search.toLowerCase()) ||
-    (r.email ?? '').toLowerCase().includes(search.toLowerCase()) ||
+    (r.phone ?? '').toLowerCase().includes(search.toLowerCase()) ||
     (r.subject ?? '').toLowerCase().includes(search.toLowerCase())
   )
 
@@ -80,7 +80,7 @@ export default function ContactMessages() {
         <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
         <input
           className="w-full pl-8 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#3ECF8E]/20 focus:border-[#3ECF8E]"
-          placeholder="Search by name, email or subject…"
+          placeholder="Search by name, phone or subject…"
           value={search}
           onChange={e => setSearch(e.target.value)}
         />
@@ -118,11 +118,11 @@ export default function ContactMessages() {
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
                     <div className="w-7 h-7 rounded-md flex items-center justify-center flex-shrink-0 bg-[#3ECF8E]/10">
-                      <Mail size={13} className="text-[#3ECF8E]" />
+                      <Phone size={13} className="text-[#3ECF8E]" />
                     </div>
                     <div>
                       <p className="text-sm text-gray-800 font-medium truncate max-w-[160px]">{msg.name}</p>
-                      <p className="text-xs text-gray-400 truncate max-w-[160px]">{msg.email}</p>
+                      <p className="text-xs text-gray-400 truncate max-w-[160px]">{msg.phone}</p>
                     </div>
                   </div>
                 </td>
@@ -168,8 +168,8 @@ export default function ContactMessages() {
                 <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">From</p>
                 <p className="text-sm font-semibold text-gray-900">{detail.name}</p>
                 <div className="flex items-center gap-2 mt-1">
-                  <a href={`mailto:${detail.email}`} className="text-sm text-[#3ECF8E] hover:underline">{detail.email}</a>
-                  <CopyButton text={detail.email} />
+                  <a href={`tel:${detail.phone}`} className="text-sm text-[#3ECF8E] hover:underline">{detail.phone}</a>
+                  <CopyButton text={detail.phone} />
                 </div>
               </div>
 
@@ -190,11 +190,11 @@ export default function ContactMessages() {
               {/* Reply */}
               <div className="px-6 py-4">
                 <a
-                  href={`mailto:${detail.email}?subject=${encodeURIComponent(`Re: ${detail.subject || 'Your message to XReal'}`)}`}
+                  href={`tel:${detail.phone}`}
                   onClick={() => updateStatus(detail.id, 'replied')}
                   className="flex items-center justify-center gap-2 w-full bg-[#3ECF8E] hover:bg-[#2db97d] text-white text-sm font-semibold py-2.5 rounded-lg transition-colors"
                 >
-                  <Mail size={14} /> Reply by Email
+                  <Phone size={14} /> Call Back
                 </a>
               </div>
 
