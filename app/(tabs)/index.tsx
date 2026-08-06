@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
-  FlatList, Dimensions, Linking,
+  FlatList, Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
@@ -90,11 +90,11 @@ export default function HomeScreen() {
         {/* Sell CTA */}
         <TouchableOpacity
           style={styles.sellCta}
-          onPress={() => Linking.openURL('tel:+919642798955')}
+          onPress={() => router.push('/contact')}
           activeOpacity={0.8}
         >
           <Ionicons name="call-outline" size={15} color={Colors.primary} />
-          <Text style={styles.sellCtaText}>Have a property to sell? Call +91 96427 98955</Text>
+          <Text style={styles.sellCtaText}>Have a property to sell? Contact us</Text>
         </TouchableOpacity>
 
         {/* Hero banner */}
