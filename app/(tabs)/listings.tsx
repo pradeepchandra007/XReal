@@ -19,10 +19,11 @@ import type { Property, PropertyType } from '@/types';
 const RADIUS_OPTIONS = [5, 10, 25];
 
 export default function ListingsScreen() {
-  const params = useLocalSearchParams<{ type?: string }>();
+  const params = useLocalSearchParams<{ type?: string; q?: string }>();
   const { properties, loading, loadingMore, hasMore, total, error, filters, loadProperties, loadMore, savedIds, toggleSaved } = usePropertyStore();
   const { user } = useAuthStore();
-  const [searchText, setSearchText] = useState('');
+  // Seeded from ?q= so a search started on the Home tab carries over
+  const [searchText, setSearchText] = useState(params.q ?? '');
   const [showFilter, setShowFilter] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [radiusKm, setRadiusKm] = useState(10);
@@ -37,6 +38,12 @@ export default function ListingsScreen() {
     if (term.length < 3) { setNearby([]); return; }
 
     const run = async () => {
+      // Debounced: without this every keystroke resolves a partial term
+      // ("kompall", "kompally -"), which wastes geocoder calls and fills the
+      // lookup log with fragments that were never real searches.
+      await new Promise(r => setTimeout(r, 500));
+      if (cancelled) return;
+
       const centre = await resolvePlace(term);
       if (cancelled || !centre) { if (!cancelled) setNearby([]); return; }
 
@@ -68,9 +75,10 @@ export default function ListingsScreen() {
   }, [searchText, radiusKm, filters.type]);
 
   useEffect(() => {
-    const initial = params.type ? { type: [params.type as PropertyType] } : {};
+    const initial: any = params.type ? { type: [params.type as PropertyType] } : {};
+    if (params.q) { initial.query = params.q; setSearchText(params.q); }
     loadProperties(initial);
-  }, [params.type]);
+  }, [params.type, params.q]);
 
   const handleSearch = (text?: string) => loadProperties({ ...filters, query: text ?? searchText });
 

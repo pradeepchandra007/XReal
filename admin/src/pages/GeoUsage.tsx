@@ -45,29 +45,53 @@ export default function GeoUsage() {
    * candidate for the local gazetteer — adding it means that search is served
    * locally from then on.
    */
+  const [refreshTerms, setRefreshTerms] = useState(0)
+
   useEffect(() => {
     let cancelled = false
-    supabaseAdmin
-      .from('geo_lookup_logs')
-      .select('term, source')
-      .in('source', ['photon', 'none'])
-      .gte('created_at', new Date(Date.now() - days * 864e5).toISOString())
-      .limit(2000)
-      .then(({ data, error }) => {
-        if (cancelled || error) return
-        const byTerm = new Map<string, TermRow>()
-        for (const r of (data ?? []) as any[]) {
-          const t = String(r.term ?? '').trim().toLowerCase()
-          if (!t) continue
-          const entry = byTerm.get(t) ?? { term: t, count: 0, sources: new Set<Source>() }
-          entry.count += 1
-          entry.sources.add(r.source)
-          byTerm.set(t, entry)
-        }
-        setTerms([...byTerm.values()].sort((a, b) => b.count - a.count).slice(0, 40))
-      })
+
+    const run = async () => {
+      const { data, error } = await supabaseAdmin
+        .from('geo_lookup_logs')
+        .select('term, source')
+        .in('source', ['photon', 'none'])
+        .gte('created_at', new Date(Date.now() - days * 864e5).toISOString())
+        .limit(2000)
+      if (cancelled || error) return
+
+      const byTerm = new Map<string, TermRow>()
+      for (const r of (data ?? []) as any[]) {
+        const t = String(r.term ?? '').trim().toLowerCase()
+        if (!t) continue
+        const entry = byTerm.get(t) ?? { term: t, count: 0, sources: new Set<Source>() }
+        entry.count += 1
+        entry.sources.add(r.source)
+        byTerm.set(t, entry)
+      }
+      const candidates = [...byTerm.values()].sort((a, b) => b.count - a.count).slice(0, 60)
+
+      // The logs are history — a term stays in them forever even after it's been
+      // added. Drop anything the places table now covers, so this list only ever
+      // shows work still to do.
+      const safe = candidates.filter(c => !/[,()]/.test(c.term))   // chars that break PostgREST or()
+      if (safe.length) {
+        const { data: covered } = await supabaseAdmin
+          .from('places')
+          .select('name')
+          .or(safe.map(c => `name.ilike.%${c.term}%`).join(','))
+          .limit(500)
+        if (cancelled) return
+        const names = (covered ?? []).map((p: any) => String(p.name).toLowerCase())
+        const stillMissing = candidates.filter(c => !names.some(n => n.includes(c.term)))
+        setTerms(stillMissing.slice(0, 40))
+        return
+      }
+      setTerms(candidates.slice(0, 40))
+    }
+
+    run()
     return () => { cancelled = true }
-  }, [days])
+  }, [days, refreshTerms])
 
   /**
    * Geocode a term and store it in `places`, so the next search for it never
@@ -108,6 +132,7 @@ export default function GeoUsage() {
         }, { onConflict: 'id' })
         if (error) { alert(`Failed to add: ${error.message}`); return }
         setAdded(prev => ({ ...prev, [term]: name }))
+        setRefreshTerms(n => n + 1)
         return
       }
 
@@ -137,6 +162,7 @@ export default function GeoUsage() {
 
       if (error) { alert(`Failed to add: ${error.message}`); return }
       setAdded(prev => ({ ...prev, [term]: best.name }))
+      setRefreshTerms(n => n + 1)
     } catch (e: any) {
       alert(
         e?.name === 'AbortError'
