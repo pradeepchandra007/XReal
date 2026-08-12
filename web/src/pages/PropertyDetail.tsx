@@ -4,6 +4,7 @@ import { ArrowLeft, MapPin, Maximize2, Bookmark, BookmarkCheck, X, ChevronLeft, 
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { supabase } from '../lib/supabase'
+import { isValidPhone, PHONE_ERROR } from '../lib/phone'
 import { useAuth } from '../context/AuthContext'
 import type { Property } from '../types'
 
@@ -72,6 +73,26 @@ function formatPrice(price: number, unit: string) {
   return base
 }
 
+// Phone numbers this browser has submitted before, so signed-out visitors
+// don't have to retype on every inquiry. Kept device-local; account history
+// is fetched separately for signed-in users.
+const PHONES_KEY = 'xreal_recent_phones'
+
+function readLocalPhones(): string[] {
+  try {
+    const raw = localStorage.getItem(PHONES_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed.filter((p: any) => typeof p === 'string' && p.trim()) : []
+  } catch { return [] }
+}
+
+function rememberLocalPhone(phone: string) {
+  try {
+    const next = [phone, ...readLocalPhones().filter(p => p !== phone)].slice(0, 3)
+    localStorage.setItem(PHONES_KEY, JSON.stringify(next))
+  } catch { /* storage unavailable (private mode / quota) — suggestions just won't persist */ }
+}
+
 export default function PropertyDetail() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -84,6 +105,7 @@ export default function PropertyDetail() {
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState(false)
   const [calling, setCalling] = useState(false)
+  const [recentPhones, setRecentPhones] = useState<string[]>([])
 
   useEffect(() => {
     if (!id) return
@@ -98,6 +120,24 @@ export default function PropertyDetail() {
         .then(({ error }) => { if (error) console.error('View log failed:', error) })
     }
   }, [id, user])
+
+  // Numbers this visitor has given before — offered as one-tap suggestions so
+  // they don't have to retype. Signed-out visitors get their device history;
+  // signed-in users also get numbers from their account (account first).
+  useEffect(() => {
+    const local = readLocalPhones()
+    if (!user) { setRecentPhones(local.slice(0, 3)); return }
+    Promise.all([
+      supabase.from('inquiries').select('phone').eq('user_id', user.id)
+        .not('phone', 'is', null).order('created_at', { ascending: false }).limit(20),
+      supabase.from('profiles').select('phone').eq('id', user.id).maybeSingle(),
+    ]).then(([{ data: inqs }, { data: profile }]) => {
+      const all = [profile?.phone, ...(inqs ?? []).map((r: any) => r.phone), ...local]
+        .map(p => (p ?? '').trim())
+        .filter(Boolean)
+      setRecentPhones([...new Set(all)].slice(0, 3))
+    })
+  }, [user])
 
   const toggleSave = async () => {
     if (!user || !id) return navigate('/auth')
@@ -160,13 +200,20 @@ export default function PropertyDetail() {
       alert('Please enter your phone number so the owner can contact you.')
       return
     }
+    if (!isValidPhone(form.phone)) {
+      alert(PHONE_ERROR)
+      return
+    }
     setSending(true)
+    const phone = form.phone.trim()
     const { error } = await supabase.from('inquiries').insert({
       property_id: id, user_id: user?.id ?? null,
-      message: form.message, phone: form.phone.trim(), type: 'message',
+      message: form.message, phone, type: 'message',
     })
     setSending(false)
     if (error) { alert(`Failed to send: ${error.message}`); return }
+    rememberLocalPhone(phone)
+    setRecentPhones(prev => [phone, ...prev.filter(p => p !== phone)].slice(0, 3))
     setSent(true)
     setForm({ phone: '', message: '' })
   }
@@ -325,7 +372,27 @@ export default function PropertyDetail() {
               </div>
             ) : (
               <form onSubmit={sendInquiry} className="space-y-3">
-                <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="Phone number *" type="tel" required className="h-10 text-sm" />
+                <div>
+                  <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="10-digit mobile number *" type="tel" inputMode="numeric" maxLength={15} required className="h-10 text-sm" />
+                  {recentPhones.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                      {recentPhones.map(p => (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => setForm(f => ({ ...f, phone: p }))}
+                          className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${
+                            form.phone === p
+                              ? 'bg-primary/10 border-primary text-primaryDk font-semibold'
+                              : 'border-border text-secondary hover:border-primary/40 hover:text-body'
+                          }`}
+                        >
+                          {p}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 <textarea value={form.message} onChange={e => setForm(f => ({ ...f, message: e.target.value }))}
                   placeholder="I'm interested in this property..." rows={4} required className="resize-none text-sm" />
                 <button type="submit" disabled={sending}

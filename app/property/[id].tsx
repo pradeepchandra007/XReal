@@ -13,11 +13,34 @@ import { Button } from '@/components/common/Button';
 import { fetchPropertyById } from '@/lib/api';
 import { submitInquiry } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
+import { isValidPhone, PHONE_ERROR } from '@/lib/phone';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { usePropertyStore } from '@/store/propertyStore';
 import { useAuthStore } from '@/store/authStore';
 import type { Property } from '@/types';
 
 const { width } = Dimensions.get('window');
+
+// Phone numbers submitted from this device before, so signed-out visitors
+// don't have to retype on every inquiry. Account history is fetched
+// separately for signed-in users.
+const PHONES_KEY = 'xreal_recent_phones';
+
+async function readLocalPhones(): Promise<string[]> {
+  try {
+    const raw = await AsyncStorage.getItem(PHONES_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((p: any) => typeof p === 'string' && p.trim()) : [];
+  } catch { return []; }
+}
+
+async function rememberLocalPhone(phone: string) {
+  try {
+    const prev = await readLocalPhones();
+    const next = [phone, ...prev.filter(p => p !== phone)].slice(0, 3);
+    await AsyncStorage.setItem(PHONES_KEY, JSON.stringify(next));
+  } catch { /* storage unavailable — suggestions just won't persist */ }
+}
 
 function getAmenityIcon(name: string): any {
   const n = name.toLowerCase();
@@ -100,6 +123,7 @@ export default function PropertyDetailScreen() {
   const viewerRef = useRef<FlatList>(null);
   const [message, setMessage] = useState('');
   const [phone, setPhone] = useState('');
+  const [recentPhones, setRecentPhones] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const { savedIds, toggleSaved } = usePropertyStore();
   const { user } = useAuthStore();
@@ -120,6 +144,27 @@ export default function PropertyDetailScreen() {
       .rpc('log_property_view', { p_property_id: id })
       .then(({ error }) => { if (error) console.error('View log failed:', error); });
   }, [id, user]);
+
+  // Numbers this visitor has given before — offered as one-tap suggestions so
+  // they don't have to retype. Signed-out visitors get their device history;
+  // signed-in users also get numbers from their account (account first).
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const local = await readLocalPhones();
+      if (!user) { if (!cancelled) setRecentPhones(local.slice(0, 3)); return; }
+      const [{ data: inqs }, { data: profile }] = await Promise.all([
+        supabase.from('inquiries').select('phone').eq('user_id', user.id)
+          .not('phone', 'is', null).order('created_at', { ascending: false }).limit(20),
+        supabase.from('profiles').select('phone').eq('id', user.id).maybeSingle(),
+      ]);
+      const all = [(profile as any)?.phone, ...(inqs ?? []).map((r: any) => r.phone), ...local]
+        .map((p: any) => (p ?? '').trim())
+        .filter(Boolean);
+      if (!cancelled) setRecentPhones([...new Set(all)].slice(0, 3));
+    })();
+    return () => { cancelled = true; };
+  }, [user]);
 
   const handleToggleSave = () => {
     if (!user) { router.push('/(auth)/sign-in'); return; }
@@ -143,16 +188,20 @@ export default function PropertyDetailScreen() {
   const handleSubmitInquiry = async () => {
     if (!user) { setShowInquiry(false); router.push('/(auth)/sign-in'); return; }
     if (!phone.trim()) { Alert.alert('Phone required', 'Please enter your phone number so the owner can contact you.'); return; }
+    if (!isValidPhone(phone)) { Alert.alert('Invalid number', PHONE_ERROR); return; }
     if (!message.trim()) { Alert.alert('Please enter a message'); return; }
     if (!property) return;
     setSubmitting(true);
+    const trimmedPhone = phone.trim();
     try {
       await submitInquiry({
         propertyId: property.id,
         userId: user.id,
         message: message.trim(),
-        phone: phone.trim(),
+        phone: trimmedPhone,
       });
+      await rememberLocalPhone(trimmedPhone);
+      setRecentPhones(prev => [trimmedPhone, ...prev.filter(p => p !== trimmedPhone)].slice(0, 3));
       setShowInquiry(false);
       setMessage('');
       Alert.alert('Inquiry Sent', 'The owner will contact you shortly.');
@@ -394,10 +443,26 @@ export default function PropertyDetailScreen() {
             <TextInput
               value={phone}
               onChangeText={setPhone}
-              placeholder="555-0100"
+              placeholder="10-digit mobile number"
+              placeholderTextColor={Colors.textMuted}
               keyboardType="phone-pad"
+              maxLength={15}
               style={styles.phoneInput}
             />
+            {recentPhones.length > 0 && (
+              <View style={styles.phoneChipRow}>
+                {recentPhones.map((p) => (
+                  <TouchableOpacity
+                    key={p}
+                    onPress={() => setPhone(p)}
+                    activeOpacity={0.8}
+                    style={[styles.phoneChip, phone === p && styles.phoneChipActive]}
+                  >
+                    <Text style={[styles.phoneChipText, phone === p && styles.phoneChipTextActive]}>{p}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
             <Button
               title="Send Inquiry"
               onPress={handleSubmitInquiry}
@@ -490,9 +555,17 @@ const styles = StyleSheet.create({
   },
   phoneInput: {
     borderWidth: 1.5, borderColor: Colors.border, borderRadius: 12,
-    padding: 14, fontSize: 14, color: Colors.textPrimary, backgroundColor: Colors.surface, marginBottom: 24,
+    padding: 14, fontSize: 14, color: Colors.textPrimary, backgroundColor: Colors.surface, marginBottom: 12,
   },
-  sendBtn: { width: '100%' },
+  phoneChipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  phoneChip: {
+    paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16,
+    borderWidth: 1.5, borderColor: Colors.border, backgroundColor: Colors.surface,
+  },
+  phoneChipActive: { backgroundColor: `${Colors.primary}1A`, borderColor: Colors.primary },
+  phoneChipText: { fontSize: 12, color: Colors.textSecondary, fontWeight: '600' },
+  phoneChipTextActive: { color: Colors.primary },
+  sendBtn: { width: '100%', marginTop: 12 },
   viewerBg: { flex: 1, backgroundColor: '#000' },
   viewerImg: { width, height: '100%' },
   viewerClose: {
