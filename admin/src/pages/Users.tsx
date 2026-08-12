@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase, supabaseAdmin } from '../lib/supabase'
 import {
   Search, Mail, ShieldCheck, ChevronDown, ChevronUp,
-  Building2, MapPin, X, Car, Calendar, Tag, Star, Pencil, Check, Upload, ImagePlus, Phone, Bookmark, Eye
+  Building2, MapPin, X, Car, Calendar, Tag, Star, Pencil, Check, Upload, ImagePlus, Phone, Bookmark, Eye, MessageSquare
 } from 'lucide-react'
 
 export default function Users() {
   const [rows, setRows] = useState<any[]>([])
   const [listingCounts, setListingCounts] = useState<Record<string, number>>({})
+  const [inquiryPhones, setInquiryPhones] = useState<Record<string, string[]>>({})
   const [search, setSearch] = useState('')
   const [suggestions, setSuggestions] = useState<any[]>([])
   const [showSuggestions, setShowSuggestions] = useState(false)
@@ -31,14 +32,29 @@ export default function Users() {
     setLoading(true)
     let query = supabase.from('profiles').select('*').order('created_at', { ascending: false })
     if (q) query = query.or(`name.ilike.%${q}%,email.ilike.%${q}%,phone.ilike.%${q}%`)
-    const [{ data: users }, { data: props }] = await Promise.all([
+    // Inquiries are RLS-restricted, so the service-role client is needed to see
+    // every user's. Newest first so each user's list reads most-recent-first.
+    const [{ data: users }, { data: props }, { data: inqs, error: inqErr }] = await Promise.all([
       query,
       supabase.from('properties').select('user_id'),
+      supabaseAdmin.from('inquiries').select('user_id, phone')
+        .not('phone', 'is', null).not('user_id', 'is', null)
+        .order('created_at', { ascending: false }),
     ])
+    if (inqErr) console.error('Inquiry phones load error:', inqErr)
     setRows(users ?? [])
     const counts: Record<string, number> = {}
     for (const p of props ?? []) counts[p.user_id] = (counts[p.user_id] ?? 0) + 1
     setListingCounts(counts)
+    // Distinct numbers per user, most recent first.
+    const phones: Record<string, string[]> = {}
+    for (const i of inqs ?? []) {
+      const p = i.phone?.trim()
+      if (!p) continue
+      const list = phones[i.user_id] ??= []
+      if (!list.includes(p)) list.push(p)
+    }
+    setInquiryPhones(phones)
     setLoading(false)
   }
 
@@ -242,6 +258,16 @@ export default function Users() {
                   <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                     <div className="flex items-center gap-1 text-xs text-gray-400">
                       <Mail size={11} />{u.email ?? '—'}
+                    </div>
+                    <span className="text-gray-200">·</span>
+                    <div className="flex items-center gap-1 text-xs text-gray-400">
+                      <Phone size={11} />
+                      {u.phone ?? '—'}
+                    </div>
+                    <span className="text-gray-200">·</span>
+                    <div className="flex items-center gap-1 text-xs text-gray-400">
+                      <MessageSquare size={11} />
+                      {(inquiryPhones[u.id] ?? []).join(', ') || '—'}
                     </div>
                     <span className="text-gray-200">·</span>
                     <RoleBadge role={u.role} />
