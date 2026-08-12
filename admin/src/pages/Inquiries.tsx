@@ -179,6 +179,7 @@ export default function Inquiries() {
           <thead>
             <tr className="border-b border-gray-100 bg-gray-50">
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Property</th>
+              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Agent</th>
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Phone</th>
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Message</th>
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Status</th>
@@ -187,9 +188,9 @@ export default function Inquiries() {
           </thead>
           <tbody className="divide-y divide-gray-50">
             {loading ? (
-              <tr><td colSpan={5} className="px-4 py-8 text-center text-xs text-gray-400">Loading…</td></tr>
+              <tr><td colSpan={6} className="px-4 py-8 text-center text-xs text-gray-400">Loading…</td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={5} className="px-4 py-8 text-center text-xs text-gray-400">No inquiries found</td></tr>
+              <tr><td colSpan={6} className="px-4 py-8 text-center text-xs text-gray-400">No inquiries found</td></tr>
             ) : filtered.map(inq => (
               <tr
                 key={inq.id}
@@ -210,6 +211,9 @@ export default function Inquiries() {
                       {inq.property?.city && <p className="text-xs text-gray-400">{inq.property.city}</p>}
                     </div>
                   </div>
+                </td>
+                <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
+                  {inq.property?.agent_name ?? 'Unassigned'}
                 </td>
                 <td className="px-4 py-3 text-sm text-gray-700">{inq.phone ?? '—'}</td>
                 <td className="px-4 py-3 text-xs text-gray-500 max-w-[200px]">
