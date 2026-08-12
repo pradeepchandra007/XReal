@@ -731,6 +731,24 @@ export default function Properties() {
                 </div>
               </div>
 
+              {/* Location map */}
+              {(detail.latitude && detail.longitude) && (
+                <div className="px-6 py-5 border-b border-gray-100">
+                  <div className="flex items-center justify-between mb-3">
+                    <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Location</p>
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${detail.latitude},${detail.longitude}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[10px] font-medium text-[#3ECF8E] hover:underline flex items-center gap-1"
+                    >
+                      Open in Maps <Navigation size={10} />
+                    </a>
+                  </div>
+                  <AdminMapView lat={Number(detail.latitude)} lng={Number(detail.longitude)} />
+                </div>
+              )}
+
               {/* Engagement */}
               <div className="px-6 py-5 border-b border-gray-100">
                 <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-3">Engagement</p>
@@ -1126,6 +1144,35 @@ const AMENITY_ICONS: Record<string, string> = {
 function amenityIcon(name: string) {
   const n = name.toLowerCase()
   return Object.entries(AMENITY_ICONS).find(([k]) => n.includes(k))?.[1] ?? '✓'
+}
+
+// Read-only counterpart to AdminMapPicker — just shows where a listing is.
+function AdminMapView({ lat, lng }: { lat: number; lng: number }) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<L.Map | null>(null)
+
+  useEffect(() => {
+    if (!containerRef.current) return
+
+    if (!mapRef.current) {
+      const map = L.map(containerRef.current, {
+        scrollWheelZoom: false,
+        zoomControl: true,
+        attributionControl: false,
+      }).setView([lat, lng], 15)
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map)
+      L.marker([lat, lng]).addTo(map)
+      mapRef.current = map
+      // The panel animates in, so the container has no size on first paint
+      setTimeout(() => map.invalidateSize(), 100)
+    } else {
+      mapRef.current.setView([lat, lng], 15)
+    }
+
+    return () => { mapRef.current?.remove(); mapRef.current = null }
+  }, [lat, lng])
+
+  return <div ref={containerRef} className="h-52 w-full rounded-lg overflow-hidden border border-gray-200" />
 }
 
 function AdminMapPicker({ lat, lng, onChange, onReverseGeocode, savedLocations }: {
