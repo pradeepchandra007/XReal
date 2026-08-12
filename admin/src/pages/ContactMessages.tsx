@@ -98,6 +98,7 @@ export default function ContactMessages() {
           <thead>
             <tr className="border-b border-gray-100 bg-gray-50">
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">From</th>
+              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Contact</th>
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Subject</th>
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Message</th>
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Status</th>
@@ -106,9 +107,9 @@ export default function ContactMessages() {
           </thead>
           <tbody className="divide-y divide-gray-50">
             {loading ? (
-              <tr><td colSpan={5} className="px-4 py-8 text-center text-xs text-gray-400">Loading…</td></tr>
+              <tr><td colSpan={6} className="px-4 py-8 text-center text-xs text-gray-400">Loading…</td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={5} className="px-4 py-8 text-center text-xs text-gray-400">No messages found</td></tr>
+              <tr><td colSpan={6} className="px-4 py-8 text-center text-xs text-gray-400">No messages found</td></tr>
             ) : filtered.map(msg => (
               <tr
                 key={msg.id}
@@ -120,11 +121,17 @@ export default function ContactMessages() {
                     <div className="w-7 h-7 rounded-md flex items-center justify-center flex-shrink-0 bg-[#3ECF8E]/10">
                       <Phone size={13} className="text-[#3ECF8E]" />
                     </div>
-                    <div>
-                      <p className="text-sm text-gray-800 font-medium truncate max-w-[160px]">{msg.name}</p>
-                      <p className="text-xs text-gray-400 truncate max-w-[160px]">{msg.phone}</p>
-                    </div>
+                    <p className="text-sm text-gray-800 font-medium truncate max-w-[160px]">{msg.name}</p>
                   </div>
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap" onClick={e => e.stopPropagation()}>
+                  {msg.phone ? (
+                    <a href={`tel:${msg.phone}`} className="text-sm text-[#3ECF8E] hover:underline">{msg.phone}</a>
+                  ) : msg.email ? (
+                    <a href={`mailto:${msg.email}`} className="text-sm text-gray-500 hover:underline">{msg.email}</a>
+                  ) : (
+                    <span className="text-sm text-gray-400">—</span>
+                  )}
                 </td>
                 <td className="px-4 py-3 text-sm text-gray-700 max-w-[160px]">
                   <p className="truncate">{msg.subject || '—'}</p>
@@ -167,10 +174,18 @@ export default function ContactMessages() {
               <div className="px-6 py-4">
                 <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">From</p>
                 <p className="text-sm font-semibold text-gray-900">{detail.name}</p>
-                <div className="flex items-center gap-2 mt-1">
-                  <a href={`tel:${detail.phone}`} className="text-sm text-[#3ECF8E] hover:underline">{detail.phone}</a>
-                  <CopyButton text={detail.phone} />
-                </div>
+                {detail.phone && (
+                  <div className="flex items-center gap-2 mt-1">
+                    <a href={`tel:${detail.phone}`} className="text-sm text-[#3ECF8E] hover:underline">{detail.phone}</a>
+                    <CopyButton text={detail.phone} />
+                  </div>
+                )}
+                {detail.email && (
+                  <div className="flex items-center gap-2 mt-1">
+                    <a href={`mailto:${detail.email}`} className="text-sm text-gray-500 hover:underline">{detail.email}</a>
+                    <CopyButton text={detail.email} />
+                  </div>
+                )}
               </div>
 
               {/* Subject */}
