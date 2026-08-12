@@ -6,7 +6,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Shadows } from '@/constants/Colors';
 import { fetchSuggestions } from '@/lib/api';
-import { suggestPlaces, getCurrentLocation } from '@/lib/geo';
+import { suggestPlaces, getCurrentLocation, type Coords } from '@/lib/geo';
 
 interface SearchBarProps {
   value: string;
@@ -20,6 +20,10 @@ export function SearchBar({ value, onChangeText, onSubmit, onFilterPress, placeh
   const [focused, setFocused] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [cachedCoords, setCachedCoords] = useState<Coords | null>(null);
+
+  // Resolved once in the background; suggestions never wait on it.
+  useEffect(() => { getCurrentLocation().then(setCachedCoords).catch(() => {}); }, []);
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -29,9 +33,14 @@ export function SearchBar({ value, onChangeText, onSubmit, onFilterPress, placeh
       // Our own listings first, then areas from the gazetteer/geocoder — so a
       // place we don't list in yet ("Kompally") is still suggestable, and
       // picking it shows what's nearby.
+      //
+      // Both are individually guarded: one failing must not wipe out the
+      // other. Location is read from cache only (never awaited here) — it's a
+      // ranking nicety, and blocking suggestions on a permissions call would
+      // mean an empty dropdown whenever that hangs.
       const [fromListings, fromPlaces] = await Promise.all([
-        fetchSuggestions(value),
-        suggestPlaces(value, await getCurrentLocation()).catch(() => [] as string[]),
+        fetchSuggestions(value).catch(() => [] as string[]),
+        suggestPlaces(value, cachedCoords).catch(() => [] as string[]),
       ]);
       const seen = new Set<string>();
       const merged: string[] = [];
@@ -125,7 +134,9 @@ export function SearchBar({ value, onChangeText, onSubmit, onFilterPress, placeh
                   styles.suggestionRow,
                   index === suggestions.length - 1 && styles.suggestionRowLast,
                 ]}
-                onPress={() => handleSelect(item)}
+                // onPressIn, not onPress: the blur timer that hides this
+                // dropdown can otherwise unmount the row before onPress fires
+                onPressIn={() => handleSelect(item)}
                 activeOpacity={0.7}
               >
                 <View style={styles.sugIconWrap}>

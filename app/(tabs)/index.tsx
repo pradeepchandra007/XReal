@@ -12,6 +12,7 @@ import { Colors, Shadows } from '@/constants/Colors';
 import { PropertyCard } from '@/components/property/PropertyCard';
 import { usePropertyStore } from '@/store/propertyStore';
 import { useAuthStore } from '@/store/authStore';
+import { SearchBar } from '@/components/common/SearchBar';
 
 const TYPES = [
   { label: 'Apartments',      icon: 'business-outline',       value: 'apartment', color: Colors.apartment },
@@ -25,6 +26,15 @@ export default function HomeScreen() {
   const { featured, featuredPersonalized, savedIds, loadFeatured, toggleSaved } = usePropertyStore();
   const { user } = useAuthStore();
   const [locationLabel, setLocationLabel] = useState('Locating…');
+  const [searchText, setSearchText] = useState('');
+
+  // Hand the typed text to the Listings tab rather than dumping the user into
+  // an empty search there. `text` is passed when a suggestion is tapped —
+  // state hasn't updated yet at that point, so prefer the argument.
+  const submitSearch = (text?: string) => {
+    const q = (text ?? searchText).trim();
+    router.push(q ? `/(tabs)/listings?q=${encodeURIComponent(q)}` : '/(tabs)/listings');
+  };
 
   useEffect(() => { loadFeatured(user?.id); }, [user?.id]);
 
@@ -49,7 +59,13 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+      {/* keyboardShouldPersistTaps: without this the first tap on a search
+          suggestion is swallowed dismissing the keyboard and never fires */}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scroll}
+        keyboardShouldPersistTaps="handled"
+      >
 
         {/* Header */}
         <View style={styles.header}>
@@ -73,20 +89,17 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Search bar */}
-        <TouchableOpacity
-          style={styles.searchBar}
-          onPress={() => router.push('/(tabs)/listings')}
-          activeOpacity={0.8}
-        >
-          <View style={styles.searchIcon}>
-            <Ionicons name="search" size={16} color={Colors.primary} />
-          </View>
-          <Text style={styles.searchPlaceholder}>Search properties, city…</Text>
-          <View style={styles.filterBtn}>
-            <Ionicons name="options-outline" size={16} color="#fff" />
-          </View>
-        </TouchableOpacity>
+        {/* Shared search bar — gives the same place suggestions as Listings,
+            and hands the typed text through instead of opening an empty tab */}
+        <View style={styles.searchWrap}>
+          <SearchBar
+            value={searchText}
+            onChangeText={setSearchText}
+            onSubmit={submitSearch}
+            onFilterPress={() => router.push('/(tabs)/listings')}
+            placeholder="Search properties, city…"
+          />
+        </View>
 
         {/* Sell CTA */}
         <TouchableOpacity
@@ -233,25 +246,9 @@ const styles = StyleSheet.create({
   },
   avatarInitial: { color: '#fff', fontWeight: '700', fontSize: 16 },
 
-  searchBar: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: Colors.surface,
-    marginHorizontal: 20, borderRadius: 14,
-    paddingVertical: 13, paddingHorizontal: 14,
-    gap: 10, marginBottom: 20,
-    borderWidth: 1, borderColor: Colors.border,
-  },
-  searchIcon: {
-    width: 32, height: 32, borderRadius: 10,
-    backgroundColor: Colors.primaryDim,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  searchPlaceholder: { flex: 1, fontSize: 14, color: Colors.textMuted },
-  filterBtn: {
-    width: 32, height: 32, borderRadius: 10,
-    backgroundColor: Colors.primary,
-    alignItems: 'center', justifyContent: 'center',
-  },
+  // zIndex handles iOS; Android also needs elevation to lift this above the
+  // sibling cards below, which carry their own elevation from Shadows.
+  searchWrap: { marginHorizontal: 20, marginBottom: 20, zIndex: 100, elevation: 20 },
   sellCta: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     alignSelf: 'center',
