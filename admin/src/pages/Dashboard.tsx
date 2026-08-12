@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { supabase, supabaseAdmin } from '../lib/supabase'
 import { Building2, UserCheck, Users, MessageSquare, MapPin, ExternalLink, X, Star, Car, Calendar, Tag, ChevronDown, Check } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
 
 const STATUS_OPTIONS = ['active', 'pending', 'sold', 'leased']
 const STATUS_STYLE: Record<string, { badge: string; dot: string }> = {
@@ -70,7 +69,6 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true)
   const [detail, setDetail] = useState<any>(null)
   const [updatingStatus, setUpdatingStatus] = useState(false)
-  const navigate = useNavigate()
 
   async function updatePropertyStatus(id: string, status: string) {
     setUpdatingStatus(true)
@@ -227,9 +225,7 @@ export default function Dashboard() {
             ) : recentInquiries.length === 0 ? (
               <div className="px-4 py-8 text-center text-xs text-gray-400">No inquiries yet</div>
             ) : recentInquiries.map(inq => (
-              <div key={inq.id}
-                onClick={() => navigate(`/inquiries?inquiryId=${inq.id}`)}
-                className="px-4 py-3 hover:bg-gray-50/50 transition-colors cursor-pointer">
+              <div key={inq.id} className="px-4 py-3">
                 <div className="flex items-center justify-between mb-1">
                   <p className="text-sm font-medium text-gray-800">{inq.phone ?? 'No contact'}</p>
                   <StatusBadge status={inq.status} />
