@@ -1,5 +1,5 @@
 import { Outlet, NavLink, useLocation } from 'react-router-dom'
-import { LayoutDashboard, Building2, UserCheck, Users, MessageSquare, LogOut, ChevronRight, CreditCard, UserCircle2, Mail } from 'lucide-react'
+import { LayoutDashboard, Building2, UserCheck, Users, MessageSquare, LogOut, ChevronRight, CreditCard, UserCircle2, Mail, Globe } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
@@ -14,6 +14,7 @@ const NAV = [
   { to: '/inquiries', label: 'Inquiries', icon: MessageSquare, roles: ['admin', 'employee'] },
   { to: '/messages', label: 'Contact Messages', icon: Mail, roles: ['admin', 'employee'] },
   { to: '/plans', label: 'Plans', icon: CreditCard, roles: ['admin'] },
+  { to: '/geo-usage', label: 'Search Lookups', icon: Globe, roles: ['admin'] },
 ]
 
 export default function Layout() {

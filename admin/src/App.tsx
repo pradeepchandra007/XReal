@@ -10,6 +10,7 @@ import Users from './pages/Users'
 import Inquiries from './pages/Inquiries'
 import ContactMessages from './pages/ContactMessages'
 import Plans from './pages/Plans'
+import GeoUsage from './pages/GeoUsage'
 
 function AppRoutes() {
   const { session, role, loading } = useAuth()
@@ -64,6 +65,9 @@ function AppRoutes() {
           role === 'employee' || role === 'agent'
             ? <Navigate to={defaultPath} replace />
             : <Plans />
+        } />
+        <Route path="geo-usage" element={
+          role === 'admin' ? <GeoUsage /> : <Navigate to={defaultPath} replace />
         } />
       </Route>
       <Route path="*" element={<Navigate to={session ? defaultPath : '/login'} replace />} />
