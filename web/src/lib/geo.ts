@@ -84,6 +84,21 @@ const placeCache = new Map<string, string[]>()
 export const REGION_CENTRE: Coords = { lat: 17.3850, lng: 78.4867 }   // Hyderabad
 const REGION_RADIUS_KM = 80
 
+export type LookupSource = 'properties' | 'places' | 'photon' | 'none'
+
+/**
+ * Record which layer answered a lookup, so the admin panel can show how much
+ * traffic stays local vs goes to the external geocoder.
+ *
+ * Fire-and-forget: never awaited and errors are swallowed, so logging can
+ * never slow down or break a search.
+ */
+function logLookup(source: LookupSource, term: string) {
+  try {
+    void supabase.from('geo_lookup_logs').insert({ source, term }).then(() => {}, () => {})
+  } catch { /* logging must never affect search */ }
+}
+
 /** Names that describe a route rather than a locality. */
 const ROADLIKE = /\b(road|rd|highway|nh\d*|street|st|marg|flyover|bypass|junction|circle|to)\b/i
 
@@ -116,21 +131,27 @@ async function queryPlacesTable(key: string, centre: Coords, limit = 40) {
       coords: { lat: Number(r.latitude), lng: Number(r.longitude) },
     }))
     .map(x => ({ ...x, d: distanceKm(centre, x.coords) }))
-    .filter(x => Number.isFinite(x.d) && x.d <= REGION_RADIUS_KM && !ROADLIKE.test(x.name))
+    // The SQL bbox is a square, so it lets through corners beyond the radius.
+    // Use a slightly generous circle here: a locality just past the boundary is
+    // still a better answer than a fuzzy match from the middle of the city.
+    .filter(x => Number.isFinite(x.d) && x.d <= REGION_RADIUS_KM * 1.5 && !ROADLIKE.test(x.name))
     // Best match first, then closest — a fuzzy hit 2km away beats an exact one 60km away
     .sort((a, b) => (b.score - a.score) || (a.d - b.d))
 }
 
-async function suggestFromPlacesTable(key: string, centre: Coords): Promise<string[]> {
-  const rows = await queryPlacesTable(key, centre)
+/** Does this row literally contain what the user typed, vs merely score close? */
+const isExact = (name: string, key: string) => name.toLowerCase().includes(key)
+
+/** Dedupe by name (case/spacing insensitive), preserving order, capped. */
+function takeUnique(names: string[], cap = 3): string[] {
   const seen = new Set<string>()
   const out: string[] = []
-  for (const r of rows) {
-    const k = r.name.toLowerCase().replace(/\s+/g, ' ')
+  for (const n of names) {
+    const k = n.toLowerCase().replace(/\s+/g, ' ')
     if (seen.has(k)) continue
     seen.add(k)
-    out.push(titleCase(r.name))
-    if (out.length === 3) break
+    out.push(titleCase(n))
+    if (out.length === cap) break
   }
   return out
 }
@@ -150,14 +171,22 @@ export async function suggestPlaces(term: string, near?: Coords | null): Promise
 
   const centre = near ?? REGION_CENTRE
 
-  // 1. Our own gazetteer (see scripts/import-places.mjs). Instant, prefix-capable,
-  //    no rate limits, and unaffected by an external service going down.
-  const local = await suggestFromPlacesTable(key, centre)
-  if (local.length) {
-    placeCache.set(key, local)
-    return local
+  // 1. Our own gazetteer (see scripts/import-places.mjs). Instant, no rate
+  //    limits, unaffected by an external service going down.
+  const localRows = await queryPlacesTable(key, centre)
+  const localExact = localRows.filter(r => isExact(r.name, key)).map(r => r.name)
+  const localFuzzy = localRows.filter(r => !isExact(r.name, key)).map(r => r.name)
+
+  // Enough literal matches locally — no reason to call out.
+  if (localExact.length >= 3) {
+    const out = takeUnique(localExact)
+    placeCache.set(key, out)
+    return out
   }
 
+  // Otherwise still ask Photon. Fuzzy local hits ("Kompalle" for "Kompally")
+  // must not suppress the external lookup, or the place the user actually
+  // meant never appears — it just gets buried under near-spellings.
   try {
     // Photon, not Nominatim: Nominatim matches whole words only, so a partial
     // "kompall" returns nothing. Photon is built for type-ahead and takes a
@@ -190,22 +219,19 @@ export async function suggestPlaces(term: string, near?: Coords | null): Promise
       )
       .sort((a: any, b: any) => a.d - b.d)
 
-    // Collapse case/spacing variants ("kompally" vs "Kompally"), nearest wins
-    const seen = new Set<string>()
-    const unique: string[] = []
-    for (const x of scored as Array<{ name: string; d: number }>) {
-      const k = x.name.toLowerCase().replace(/\s+/g, ' ')
-      if (seen.has(k)) continue
-      seen.add(k)
-      unique.push(titleCase(x.name))
-      if (unique.length === 3) break
-    }
+    const remote = (scored as Array<{ name: string; d: number }>).map(x => x.name)
+
+    // Literal matches first (local, then remote), fuzzy near-spellings last —
+    // so "Kompally" outranks "Kompalle" rather than being hidden behind it.
+    const unique = takeUnique([...localExact, ...remote, ...localFuzzy])
+
     // Only cache hits — caching a miss would make a transient failure or
     // rate-limit stick for the rest of the session.
     if (unique.length) placeCache.set(key, unique)
     return unique
   } catch {
-    return []
+    // Photon unreachable — fall back to whatever the local table offered
+    return takeUnique([...localExact, ...localFuzzy])
   }
 }
 
@@ -245,16 +271,28 @@ export async function resolvePlace(term: string): Promise<Coords | null> {
     .map((r: any) => ({ lat: Number(r.latitude), lng: Number(r.longitude) }))
     .filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng))
 
+  let source: LookupSource = 'none'
+
   if (points.length) {
     coords = {
       lat: points.reduce((s, p) => s + p.lat, 0) / points.length,
       lng: points.reduce((s, p) => s + p.lng, 0) / points.length,
     }
-  } else {
+    source = 'properties'
+  }
+
+  // Kept outside the branch so it can serve as a last resort further down
+  let fuzzyLocal: Coords | null = null
+
+  if (!coords) {
     // 2. Our own gazetteer — covers places we don't list in yet, with no
-    //    external call. Nearest match to the region centre wins.
+    //    external call. Only trust a *literal* name match here; a fuzzy hit
+    //    would silently centre the search on a different village with a
+    //    similar name, so those fall through to Photon instead.
     const fromTable = await queryPlacesTable(key, REGION_CENTRE)
-    if (fromTable.length) coords = fromTable[0].coords
+    const exact = fromTable.find(r => isExact(r.name, key))
+    if (exact) { coords = exact.coords; source = 'places' }
+    else if (fromTable.length) fuzzyLocal = fromTable[0].coords
   }
 
   if (!coords) {
@@ -282,9 +320,17 @@ export async function resolvePlace(term: string): Promise<Coords | null> {
         // place would otherwise centre the search on the wrong spot.
         .filter((x: any) => x.d <= REGION_RADIUS_KM && x.name.toLowerCase().includes(key) && !ROADLIKE.test(x.name))
         .sort((a: any, b: any) => a.d - b.d)
-      if (inRegion.length) coords = inRegion[0].c
-    } catch { /* offline or unavailable — fall through to null */ }
+      if (inRegion.length) { coords = inRegion[0].c; source = 'photon' }
+    } catch { /* offline or unavailable — fall through */ }
   }
+
+  // 4. Nothing literal anywhere — a near-spelling from our own table beats
+  //    giving up entirely.
+  if (!coords && fuzzyLocal) { coords = fuzzyLocal; source = 'places' }
+
+  // Only logged on a real lookup — cached hits return earlier, so the numbers
+  // reflect actual work done rather than every keystroke.
+  logLookup(source, key)
 
   memoryCache.set(key, coords)
   writeCache(key, coords)
