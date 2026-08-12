@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, TextInput,
   ScrollView, Linking, ActivityIndicator, KeyboardAvoidingView, Platform,
@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
-import { isValidPhone, PHONE_ERROR } from '@/lib/phone';
+import { isValidPhone, PHONE_ERROR, readLocalPhones, rememberLocalPhone, fetchAccountPhones } from '@/lib/phone';
 import { useAuthStore } from '@/store/authStore';
 import { Colors, Shadows } from '@/constants/Colors';
 
@@ -17,6 +17,19 @@ export default function ContactScreen() {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
+  const [recentPhones, setRecentPhones] = useState<string[]>([]);
+
+  // Signed-in users see only their own account's numbers; signed-out visitors
+  // see this device's history. Never mixed — on a shared device that would show
+  // one person their predecessor's number.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const phones = user ? await fetchAccountPhones(user.id) : (await readLocalPhones()).slice(0, 3);
+      if (!cancelled) setRecentPhones(phones);
+    })();
+    return () => { cancelled = true; };
+  }, [user]);
 
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
 
@@ -31,14 +44,19 @@ export default function ContactScreen() {
     }
     setSending(true);
     setError('');
+    const phone = form.phone.trim();
     const { error: err } = await supabase.from('contact_messages').insert({
       name: form.name.trim(),
-      phone: form.phone.trim(),
+      phone,
       subject: form.subject.trim(),
       message: form.message.trim(),
     });
     setSending(false);
     if (err) { setError('Something went wrong. Please try calling us directly.'); return; }
+    // Only persist to the device for signed-out visitors — a signed-in user's
+    // number is already recoverable from their account history.
+    if (!user) await rememberLocalPhone(phone);
+    setRecentPhones(prev => [phone, ...prev.filter(p => p !== phone)].slice(0, 3));
     setSent(true);
   };
 
@@ -90,6 +108,20 @@ export default function ContactScreen() {
             <View style={styles.formCard}>
               <Field label="Name *" value={form.name} onChange={v => set('name', v)} placeholder="Your name" />
               <Field label="Mobile Number *" value={form.phone} onChange={v => set('phone', v)} placeholder="10-digit mobile number" keyboardType="phone-pad" />
+              {recentPhones.length > 0 && (
+                <View style={styles.phoneChipRow}>
+                  {recentPhones.map(p => (
+                    <TouchableOpacity
+                      key={p}
+                      onPress={() => set('phone', p)}
+                      activeOpacity={0.8}
+                      style={[styles.phoneChip, form.phone === p && styles.phoneChipActive]}
+                    >
+                      <Text style={[styles.phoneChipText, form.phone === p && styles.phoneChipTextActive]}>{p}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
               <Field label="Subject" value={form.subject} onChange={v => set('subject', v)} placeholder="How can we help?" />
               <Field label="Message *" value={form.message} onChange={v => set('message', v)} placeholder="Tell us more…" multiline />
 
@@ -179,6 +211,14 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1.5, borderColor: Colors.border, borderRadius: 10, padding: 12, fontSize: 14, color: Colors.textPrimary, backgroundColor: Colors.surface },
   inputMulti: { height: 90, textAlignVertical: 'top' },
   error: { color: Colors.error, fontSize: 13, marginBottom: 10 },
+  phoneChipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: -4, marginBottom: 12 },
+  phoneChip: {
+    paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16,
+    borderWidth: 1.5, borderColor: Colors.border, backgroundColor: Colors.surface,
+  },
+  phoneChipActive: { backgroundColor: `${Colors.primary}1A`, borderColor: Colors.primary },
+  phoneChipText: { fontSize: 12, color: Colors.textSecondary, fontWeight: '600' },
+  phoneChipTextActive: { color: Colors.primary },
 
   submitBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,

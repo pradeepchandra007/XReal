@@ -1,13 +1,26 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Mail, Phone, MapPin, Send } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { isValidPhone, PHONE_ERROR } from '../lib/phone'
+import { isValidPhone, PHONE_ERROR, readLocalPhones, rememberLocalPhone, fetchAccountPhones } from '../lib/phone'
+import { useAuth } from '../context/AuthContext'
 
 export default function Contact() {
+  const { user } = useAuth()
   const [form, setForm] = useState({ name: '', phone: '', subject: '', message: '' })
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState(false)
   const [error, setError] = useState('')
+  const [recentPhones, setRecentPhones] = useState<string[]>([])
+
+  // Signed-in users see only their own account's numbers; signed-out visitors
+  // see this device's history. Never mixed — on a shared device that would show
+  // one person their predecessor's number.
+  useEffect(() => {
+    let cancelled = false
+    if (!user) { setRecentPhones(readLocalPhones().slice(0, 3)); return }
+    fetchAccountPhones(user.id).then(phones => { if (!cancelled) setRecentPhones(phones) })
+    return () => { cancelled = true }
+  }, [user])
 
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }))
 
@@ -23,14 +36,17 @@ export default function Contact() {
     }
     setSending(true)
     setError('')
+    const phone = form.phone.trim()
     const { error: err } = await supabase.from('contact_messages').insert({
       name: form.name.trim(),
-      phone: form.phone.trim(),
+      phone,
       subject: form.subject.trim(),
       message: form.message.trim(),
     })
     setSending(false)
     if (err) { setError('Something went wrong. Please try calling us directly.'); return }
+    if (!user) rememberLocalPhone(phone)
+    setRecentPhones(prev => [phone, ...prev.filter(p => p !== phone)].slice(0, 3))
     setSent(true)
   }
 
@@ -114,6 +130,24 @@ export default function Contact() {
                   <input type="tel" inputMode="numeric" maxLength={15} value={form.phone} onChange={e => set('phone', e.target.value)}
                     placeholder="98765 43210"
                     className="w-full px-3 py-2.5 rounded-xl border border-border bg-white text-body text-sm focus:outline-none focus:border-primary transition-colors" />
+                  {recentPhones.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                      {recentPhones.map(p => (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => set('phone', p)}
+                          className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${
+                            form.phone === p
+                              ? 'bg-primary/10 border-primary text-primaryDk font-semibold'
+                              : 'border-border text-secondary hover:border-primary/40 hover:text-body'
+                          }`}
+                        >
+                          {p}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
               <div>

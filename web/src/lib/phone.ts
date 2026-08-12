@@ -1,3 +1,5 @@
+import { supabase } from './supabase'
+
 // Strips formatting (spaces, dashes, brackets) and any +91 / 91 / leading-0
 // prefix so the same number typed different ways validates the same.
 export function normalizePhone(input: string): string {
@@ -12,3 +14,38 @@ export function isValidPhone(input: string): boolean {
 }
 
 export const PHONE_ERROR = 'Please enter a valid 10-digit mobile number.'
+
+// Numbers this browser has submitted before, so signed-out visitors don't have
+// to retype. Deliberately NOT shown to signed-in users, and never written while
+// signed in — on a shared device that would leak one person's number to another.
+// Signed-in users get fetchAccountPhones() instead.
+const PHONES_KEY = 'xreal_recent_phones'
+
+export function readLocalPhones(): string[] {
+  try {
+    const raw = localStorage.getItem(PHONES_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed.filter((p: any) => typeof p === 'string' && p.trim()) : []
+  } catch { return [] }
+}
+
+export function rememberLocalPhone(phone: string) {
+  try {
+    const next = [phone, ...readLocalPhones().filter(p => p !== phone)].slice(0, 3)
+    localStorage.setItem(PHONES_KEY, JSON.stringify(next))
+  } catch { /* storage unavailable (private mode / quota) — suggestions just won't persist */ }
+}
+
+// A signed-in user's own numbers: their profile number plus any they've used on
+// past inquiries, most recent first.
+export async function fetchAccountPhones(userId: string): Promise<string[]> {
+  const [{ data: inqs }, { data: profile }] = await Promise.all([
+    supabase.from('inquiries').select('phone').eq('user_id', userId)
+      .not('phone', 'is', null).order('created_at', { ascending: false }).limit(20),
+    supabase.from('profiles').select('phone').eq('id', userId).maybeSingle(),
+  ])
+  const all = [profile?.phone, ...(inqs ?? []).map((r: any) => r.phone)]
+    .map((p: any) => (p ?? '').trim())
+    .filter(Boolean)
+  return [...new Set(all)].slice(0, 3)
+}

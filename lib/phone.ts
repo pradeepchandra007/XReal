@@ -1,3 +1,6 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { supabase } from './supabase';
+
 // Strips formatting (spaces, dashes, brackets) and any +91 / 91 / leading-0
 // prefix so the same number typed different ways validates the same.
 export function normalizePhone(input: string): string {
@@ -12,3 +15,39 @@ export function isValidPhone(input: string): boolean {
 }
 
 export const PHONE_ERROR = 'Please enter a valid 10-digit mobile number.';
+
+// Numbers submitted from this device before, so signed-out visitors don't have
+// to retype. Deliberately NOT shown to signed-in users, and never written while
+// signed in — on a shared device that would leak one person's number to another.
+// Signed-in users get fetchAccountPhones() instead.
+const PHONES_KEY = 'xreal_recent_phones';
+
+export async function readLocalPhones(): Promise<string[]> {
+  try {
+    const raw = await AsyncStorage.getItem(PHONES_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((p: any) => typeof p === 'string' && p.trim()) : [];
+  } catch { return []; }
+}
+
+export async function rememberLocalPhone(phone: string) {
+  try {
+    const prev = await readLocalPhones();
+    const next = [phone, ...prev.filter(p => p !== phone)].slice(0, 3);
+    await AsyncStorage.setItem(PHONES_KEY, JSON.stringify(next));
+  } catch { /* storage unavailable — suggestions just won't persist */ }
+}
+
+// A signed-in user's own numbers: their profile number plus any they've used on
+// past inquiries, most recent first.
+export async function fetchAccountPhones(userId: string): Promise<string[]> {
+  const [{ data: inqs }, { data: profile }] = await Promise.all([
+    supabase.from('inquiries').select('phone').eq('user_id', userId)
+      .not('phone', 'is', null).order('created_at', { ascending: false }).limit(20),
+    supabase.from('profiles').select('phone').eq('id', userId).maybeSingle(),
+  ]);
+  const all = [(profile as any)?.phone, ...(inqs ?? []).map((r: any) => r.phone)]
+    .map((p: any) => (p ?? '').trim())
+    .filter(Boolean);
+  return [...new Set(all)].slice(0, 3);
+}

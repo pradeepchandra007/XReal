@@ -13,34 +13,12 @@ import { Button } from '@/components/common/Button';
 import { fetchPropertyById } from '@/lib/api';
 import { submitInquiry } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
-import { isValidPhone, PHONE_ERROR } from '@/lib/phone';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { isValidPhone, PHONE_ERROR, readLocalPhones, fetchAccountPhones } from '@/lib/phone';
 import { usePropertyStore } from '@/store/propertyStore';
 import { useAuthStore } from '@/store/authStore';
 import type { Property } from '@/types';
 
 const { width } = Dimensions.get('window');
-
-// Phone numbers submitted from this device before, so signed-out visitors
-// don't have to retype on every inquiry. Account history is fetched
-// separately for signed-in users.
-const PHONES_KEY = 'xreal_recent_phones';
-
-async function readLocalPhones(): Promise<string[]> {
-  try {
-    const raw = await AsyncStorage.getItem(PHONES_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter((p: any) => typeof p === 'string' && p.trim()) : [];
-  } catch { return []; }
-}
-
-async function rememberLocalPhone(phone: string) {
-  try {
-    const prev = await readLocalPhones();
-    const next = [phone, ...prev.filter(p => p !== phone)].slice(0, 3);
-    await AsyncStorage.setItem(PHONES_KEY, JSON.stringify(next));
-  } catch { /* storage unavailable — suggestions just won't persist */ }
-}
 
 function getAmenityIcon(name: string): any {
   const n = name.toLowerCase();
@@ -145,23 +123,15 @@ export default function PropertyDetailScreen() {
       .then(({ error }) => { if (error) console.error('View log failed:', error); });
   }, [id, user]);
 
-  // Numbers this visitor has given before — offered as one-tap suggestions so
-  // they don't have to retype. Signed-out visitors get their device history;
-  // signed-in users also get numbers from their account (account first).
+  // Numbers this visitor has given before — offered as one-tap suggestions.
+  // Signed-in users see only their own account's numbers; signed-out visitors
+  // see this device's history. Never mixed: on a shared device that would show
+  // one person their predecessor's number.
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const local = await readLocalPhones();
-      if (!user) { if (!cancelled) setRecentPhones(local.slice(0, 3)); return; }
-      const [{ data: inqs }, { data: profile }] = await Promise.all([
-        supabase.from('inquiries').select('phone').eq('user_id', user.id)
-          .not('phone', 'is', null).order('created_at', { ascending: false }).limit(20),
-        supabase.from('profiles').select('phone').eq('id', user.id).maybeSingle(),
-      ]);
-      const all = [(profile as any)?.phone, ...(inqs ?? []).map((r: any) => r.phone), ...local]
-        .map((p: any) => (p ?? '').trim())
-        .filter(Boolean);
-      if (!cancelled) setRecentPhones([...new Set(all)].slice(0, 3));
+      const phones = user ? await fetchAccountPhones(user.id) : (await readLocalPhones()).slice(0, 3);
+      if (!cancelled) setRecentPhones(phones);
     })();
     return () => { cancelled = true; };
   }, [user]);
@@ -200,7 +170,8 @@ export default function PropertyDetailScreen() {
         message: message.trim(),
         phone: trimmedPhone,
       });
-      await rememberLocalPhone(trimmedPhone);
+      // Not persisted to the device: this flow requires sign-in, so the number
+      // is already recoverable from the user's account history.
       setRecentPhones(prev => [trimmedPhone, ...prev.filter(p => p !== trimmedPhone)].slice(0, 3));
       setShowInquiry(false);
       setMessage('');
