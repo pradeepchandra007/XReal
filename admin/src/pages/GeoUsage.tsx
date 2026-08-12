@@ -40,6 +40,31 @@ export default function GeoUsage() {
   const [coveredCount, setCoveredCount] = useState(0)   // already in places, hidden below
   const [adding, setAdding] = useState<string | null>(null)
   const [added, setAdded] = useState<Record<string, string>>({})   // term -> resolved name
+  const [topTerms, setTopTerms] = useState<Array<{ term: string; count: number; sources: Set<Source> }>>([])
+
+  /** What people are actually searching for, regardless of how it was resolved. */
+  useEffect(() => {
+    let cancelled = false
+    supabaseAdmin
+      .from('geo_lookup_logs')
+      .select('term, source')
+      .gte('created_at', new Date(Date.now() - days * 864e5).toISOString())
+      .limit(5000)
+      .then(({ data, error }) => {
+        if (cancelled || error) return
+        const byTerm = new Map<string, { term: string; count: number; sources: Set<Source> }>()
+        for (const r of (data ?? []) as any[]) {
+          const t = String(r.term ?? '').trim().toLowerCase()
+          if (!t) continue
+          const e = byTerm.get(t) ?? { term: t, count: 0, sources: new Set<Source>() }
+          e.count += 1
+          e.sources.add(r.source)
+          byTerm.set(t, e)
+        }
+        setTopTerms([...byTerm.values()].sort((a, b) => b.count - a.count).slice(0, 12))
+      })
+    return () => { cancelled = true }
+  }, [days])
 
   /**
    * The search terms that had to leave our infrastructure. Each one is a
@@ -69,7 +94,7 @@ export default function GeoUsage() {
         entry.sources.add(r.source)
         byTerm.set(t, entry)
       }
-      const candidates = [...byTerm.values()].sort((a, b) => b.count - a.count).slice(0, 60)
+      const candidates = [...byTerm.values()].sort((a, b) => b.count - a.count).slice(0, 150)
 
       // The logs are history — a term stays in them forever even after it's been
       // added. Drop anything the places table now covers, so this list only ever
@@ -91,11 +116,11 @@ export default function GeoUsage() {
             .filter(c => names.some(n => n.includes(c.term)))
             .reduce((s, c) => s + c.count, 0)
         )
-        setTerms(stillMissing.slice(0, 40))
+        setTerms(stillMissing.slice(0, 100))
         return
       }
       setCoveredCount(0)
-      setTerms(candidates.slice(0, 40))
+      setTerms(candidates.slice(0, 100))
     }
 
     run()
@@ -283,31 +308,74 @@ export default function GeoUsage() {
         </div>
       )}
 
+      {/* What people search for — demand signal, independent of how it resolved */}
+      {topTerms.length > 0 && (
+        <div className="border border-gray-200 rounded-lg bg-white mb-6 overflow-hidden">
+          <div className="px-5 py-4 border-b border-gray-100">
+            <p className="text-xs font-medium text-gray-700">Top search terms</p>
+            <p className="text-[11px] text-gray-400 mt-0.5">
+              Where demand is — areas searched often but with few listings are worth sourcing
+            </p>
+          </div>
+          <div className="p-5 space-y-2">
+            {topTerms.map(t => {
+              const max = topTerms[0].count || 1
+              // Colour by the best source that answered it: our own listings
+              // beat the gazetteer, which beats an external call.
+              const best: Source = t.sources.has('properties') ? 'properties'
+                : t.sources.has('places') ? 'places'
+                : t.sources.has('photon') ? 'photon' : 'none'
+              const colour = SOURCES.find(s => s.key === best)!.colour
+              return (
+                <div key={t.term} className="flex items-center gap-3">
+                  <span className="text-xs text-gray-700 w-44 truncate" title={t.term}>{t.term}</span>
+                  <div className="flex-1 h-2.5 rounded-full bg-gray-100 overflow-hidden">
+                    <div
+                      className="h-full rounded-full"
+                      style={{ width: `${(t.count / max) * 100}%`, backgroundColor: colour }}
+                    />
+                  </div>
+                  <span className="text-xs text-gray-400 w-8 text-right">{t.count}</span>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Terms that left our infrastructure — candidates for the gazetteer */}
       {terms.length > 0 && (
         <div className="border border-gray-200 rounded-lg bg-white mb-6 overflow-hidden">
-          <div className="px-5 py-4 border-b border-gray-100">
-            <p className="text-xs font-medium text-gray-700">Searches served externally</p>
-            <p className="text-[11px] text-gray-400 mt-0.5">
-              Adding one to your places table means that search is answered locally from then on
-              {coveredCount > 0 && (
-                <>
-                  {' · '}
-                  <span className="text-[#3ECF8E] font-medium">
-                    {coveredCount} lookup{coveredCount !== 1 ? 's' : ''} already covered
-                  </span>
-                  {' and hidden'}
-                </>
-              )}
-            </p>
+          <div className="px-5 py-4 border-b border-gray-100 flex items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-medium text-gray-700">Searches served externally</p>
+              <p className="text-[11px] text-gray-400 mt-0.5">
+                Adding one to your places table means that search is answered locally from then on
+                {coveredCount > 0 && (
+                  <>
+                    {' · '}
+                    <span className="text-[#3ECF8E] font-medium">
+                      {coveredCount} lookup{coveredCount !== 1 ? 's' : ''} already covered
+                    </span>
+                    {' and hidden'}
+                  </>
+                )}
+              </p>
+            </div>
+            <span className="text-[11px] text-gray-400 whitespace-nowrap mt-0.5">
+              {terms.length} term{terms.length !== 1 ? 's' : ''}
+            </span>
           </div>
+          {/* Capped height with a sticky header — this list grows with every
+              area we don't cover, and shouldn't push the chart off-screen. */}
+          <div className="max-h-96 overflow-y-auto">
           <table className="w-full">
-            <thead>
+            <thead className="sticky top-0 z-10">
               <tr className="border-b border-gray-100 bg-gray-50">
-                <th className="text-left px-5 py-2 text-xs font-medium text-gray-500">Search term</th>
-                <th className="text-left px-4 py-2 text-xs font-medium text-gray-500">Times</th>
-                <th className="text-left px-4 py-2 text-xs font-medium text-gray-500">Result</th>
-                <th className="px-4 py-2" />
+                <th className="text-left px-5 py-2 text-xs font-medium text-gray-500 bg-gray-50">Search term</th>
+                <th className="text-left px-4 py-2 text-xs font-medium text-gray-500 bg-gray-50">Times</th>
+                <th className="text-left px-4 py-2 text-xs font-medium text-gray-500 bg-gray-50">Result</th>
+                <th className="px-4 py-2 bg-gray-50" />
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
@@ -343,6 +411,7 @@ export default function GeoUsage() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
