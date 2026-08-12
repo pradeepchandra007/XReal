@@ -11,7 +11,7 @@ const STATUS_STYLE: Record<string, { label: string; color: string; icon: any }> 
   sold:     { label: 'Sold',     color: 'bg-gray-100 text-gray-500',     icon: CheckCircle },
 }
 
-const TYPES = ['apartment', 'house', 'villa', 'land']
+const TYPES = ['apartment', 'house', 'villa', 'land', 'commercial']
 const LISTING_TYPES = [{ label: 'For Sale', value: 'sale' }, { label: 'For Lease', value: 'lease' }]
 
 function fmt(price: number, unit?: string): string {

@@ -117,8 +117,7 @@ export default function PropertyDetailScreen() {
   useEffect(() => {
     if (!id || !user) return;
     supabase
-      .from('property_views')
-      .upsert({ user_id: user.id, property_id: id, viewed_at: new Date().toISOString() }, { onConflict: 'user_id,property_id' })
+      .rpc('log_property_view', { p_property_id: id })
       .then(({ error }) => { if (error) console.error('View log failed:', error); });
   }, [id, user]);
 

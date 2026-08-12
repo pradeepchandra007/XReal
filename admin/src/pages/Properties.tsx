@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, KeyboardEvent, useCallback } from '
 import { useSearchParams } from 'react-router-dom'
 import { supabase, supabaseAdmin } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
-import { Plus, Pencil, Trash2, Search, X, Upload, ImagePlus, ChevronDown, Check, MapPin, Building2, DollarSign, Calendar, Car, Tag, Star, ZoomIn, ChevronLeft, ChevronRight, Navigation, MessageSquare, Phone } from 'lucide-react'
+import { Plus, Pencil, Trash2, Search, X, Upload, ImagePlus, ChevronDown, ChevronUp, Check, MapPin, Building2, DollarSign, Calendar, Car, Tag, Star, ZoomIn, ChevronLeft, ChevronRight, Navigation, MessageSquare, Phone, Eye, Users as UsersIcon } from 'lucide-react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 
@@ -57,12 +57,18 @@ export default function Properties() {
   const [pendingInquiryCounts, setPendingInquiryCounts] = useState<Record<string, number>>({})
   const [detailInquiries, setDetailInquiries] = useState<any[]>([])
   const [detailInquiriesLoading, setDetailInquiriesLoading] = useState(false)
+  const [sort, setSort] = useState<{ key: 'created_at' | 'view_count' | 'unique_viewer_count'; dir: 'asc' | 'desc' }>({ key: 'created_at', dir: 'desc' })
+
+  function toggleSort(key: 'view_count' | 'unique_viewer_count') {
+    setPage(1)
+    setSort(s => s.key === key ? { key, dir: s.dir === 'desc' ? 'asc' : 'desc' } : { key, dir: 'desc' })
+  }
 
   async function load(q = '', p = page) {
     setLoading(true)
     const from = (p - 1) * PAGE_SIZE
     const to   = from + PAGE_SIZE - 1
-    let query = supabase.from('properties').select('*', { count: 'exact' }).order('created_at', { ascending: false }).range(from, to)
+    let query = supabase.from('properties').select('*', { count: 'exact' }).order(sort.key, { ascending: sort.dir === 'asc' }).range(from, to)
     if (agentId) query = query.eq('user_id', agentId)
     if (q) {
       query = query.or(
@@ -131,7 +137,7 @@ export default function Properties() {
     setSuggestions(data ?? [])
   }, [agentId])
 
-  useEffect(() => { load(search, page) }, [page])
+  useEffect(() => { load(search, page) }, [page, sort])
   // eslint-disable-next-line react-hooks/exhaustive-deps
 
   const [savedLocations, setSavedLocations] = useState<Array<{ label: string; lat: number; lng: number }>>([])
@@ -225,7 +231,7 @@ export default function Properties() {
   async function save() {
     if (!form.title?.trim()) { alert('Title is required'); return }
     if (!form.property_condition) { alert('Please select New Property or Resale'); return }
-    if (form.type !== 'land' && !form.bhk) { alert('Please select BHK'); return }
+    if (form.type !== 'land' && form.type !== 'commercial' && !form.bhk) { alert('Please select BHK'); return }
     if (!Number(form.latitude) || !Number(form.longitude)) { alert('Location is required. Please select on map.'); return }
     setSaving(true)
     const payload = {
@@ -240,7 +246,7 @@ export default function Properties() {
       features: form.features ?? [],
       contact_phone: form.contact_phone || null,
       owner_contact: form.owner_contact || null,
-      bhk: form.type !== 'land' ? (form.bhk || null) : null,
+      bhk: form.type !== 'land' && form.type !== 'commercial' ? (form.bhk || null) : null,
       property_condition: form.property_condition || 'new',
     }
 
@@ -345,14 +351,24 @@ export default function Properties() {
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Status</th>
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Contact</th>
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Owner Contact</th>
+              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">
+                <button onClick={() => toggleSort('view_count')} className="flex items-center gap-1 hover:text-gray-700 transition-colors">
+                  Views {sort.key === 'view_count' && (sort.dir === 'desc' ? <ChevronDown size={12} /> : <ChevronUp size={12} />)}
+                </button>
+              </th>
+              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">
+                <button onClick={() => toggleSort('unique_viewer_count')} className="flex items-center gap-1 hover:text-gray-700 transition-colors">
+                  Viewers {sort.key === 'unique_viewer_count' && (sort.dir === 'desc' ? <ChevronDown size={12} /> : <ChevronUp size={12} />)}
+                </button>
+              </th>
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500"></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-50">
             {loading ? (
-              <tr><td colSpan={7} className="px-4 py-8 text-center text-xs text-gray-400">Loading…</td></tr>
+              <tr><td colSpan={10} className="px-4 py-8 text-center text-xs text-gray-400">Loading…</td></tr>
             ) : rows.length === 0 ? (
-              <tr><td colSpan={7} className="px-4 py-8 text-center text-xs text-gray-400">No properties found</td></tr>
+              <tr><td colSpan={10} className="px-4 py-8 text-center text-xs text-gray-400">No properties found</td></tr>
             ) : rows.map(p => (
               <tr key={p.id} onClick={() => { setDetail(p); loadDetailInquiries(p.id) }}
                 className={`transition-colors cursor-pointer ${pendingInquiryCounts[p.id] ? 'bg-amber-50/60 hover:bg-amber-50' : 'hover:bg-gray-50/50'}`}>
@@ -396,6 +412,8 @@ export default function Properties() {
                 <td className="px-4 py-3"><StatusBadge status={p.status} /></td>
                 <td className="px-4 py-3 text-xs text-gray-500">{p.contact_phone ?? '—'}</td>
                 <td className="px-4 py-3 text-xs text-gray-500">{p.owner_contact ?? '—'}</td>
+                <td className="px-4 py-3 text-xs text-gray-700 font-medium">{p.view_count ?? 0}</td>
+                <td className="px-4 py-3 text-xs text-gray-700 font-medium">{p.unique_viewer_count ?? 0}</td>
                 <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
                   <div className="flex items-center gap-1">
                     <button onClick={() => openEdit(p)} className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition-colors"><Pencil size={13} /></button>
@@ -577,6 +595,27 @@ export default function Properties() {
                 </div>
               </div>
 
+              {/* Engagement */}
+              <div className="px-6 py-5 border-b border-gray-100">
+                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-3">Engagement</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="bg-gray-50 rounded-xl px-4 py-3">
+                    <div className="flex items-center gap-1.5 text-gray-400 mb-1">
+                      <Eye size={13} />
+                      <span className="text-[10px] font-semibold uppercase">Views</span>
+                    </div>
+                    <p className="text-lg font-bold text-gray-900">{detail.view_count ?? 0}</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-xl px-4 py-3">
+                    <div className="flex items-center gap-1.5 text-gray-400 mb-1">
+                      <UsersIcon size={13} />
+                      <span className="text-[10px] font-semibold uppercase">Unique Viewers</span>
+                    </div>
+                    <p className="text-lg font-bold text-gray-900">{detail.unique_viewer_count ?? 0}</p>
+                  </div>
+                </div>
+              </div>
+
               {/* Amenities */}
               {(detail.features ?? []).length > 0 && (
                 <div className="px-6 py-5 border-b border-gray-100">
@@ -743,13 +782,13 @@ export default function Properties() {
                 <Field label="Title *" value={form.title} onChange={v => setForm((f:any)=>({...f,title:v}))} />
                 <Field label="Description" value={form.description} onChange={v => setForm((f:any)=>({...f,description:v}))} />
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Property type" value={form.type} onChange={v => setForm((f:any)=>({...f,type:v}))} options={[{value:'apartment',label:'Apartment'},{value:'house',label:'Individual House'},{value:'villa',label:'Villa'},{value:'land',label:'Land'}]} />
+                  <Field label="Property type" value={form.type} onChange={v => setForm((f:any)=>({...f,type:v}))} options={[{value:'apartment',label:'Apartment'},{value:'house',label:'Individual House'},{value:'villa',label:'Villa'},{value:'land',label:'Land'},{value:'commercial',label:'Commercial'}]} />
                   <Field label="Listing type" value={form.listing_type} onChange={v => setForm((f:any)=>({...f,listing_type:v}))} options={[{value:'sale',label:'For Sale'},{value:'lease',label:'For Lease'}]} />
                   {!agentId && <Field label="Status" value={form.status} onChange={v => setForm((f:any)=>({...f,status:v}))} options={['active','pending','sold','leased'].map(v=>({value:v,label:v.charAt(0).toUpperCase()+v.slice(1)}))} />}
                   <PhoneField label="Contact phone *" value={form.contact_phone} onChange={v => setForm((f:any)=>({...f,contact_phone:v}))} suggestions={recentPhones} />
                   <Field label="Owner contact" value={form.owner_contact} onChange={v => setForm((f:any)=>({...f,owner_contact:v}))} />
                   <Field label="New or Resale" value={form.property_condition} onChange={v => setForm((f:any)=>({...f,property_condition:v}))} options={CONDITION_OPTIONS} />
-                  {form.type !== 'land' && (
+                  {form.type !== 'land' && form.type !== 'commercial' && (
                     <Field label="BHK" value={form.bhk} onChange={v => setForm((f:any)=>({...f,bhk:v}))} options={[{value:'',label:'—'},...BHK_OPTIONS.map(b=>({value:b,label:b}))]} />
                   )}
                 </div>
@@ -1173,10 +1212,11 @@ function DetailRow({ icon, label, value }: { icon: React.ReactNode; label: strin
 
 function TypeBadge({ type }: { type: string }) {
   const map: Record<string, string> = {
-    apartment: 'bg-blue-50 text-blue-700 border border-blue-200',
-    house:     'bg-purple-50 text-purple-700 border border-purple-200',
-    villa:     'bg-orange-50 text-orange-700 border border-orange-200',
-    land:      'bg-green-50 text-green-700 border border-green-200',
+    apartment:  'bg-blue-50 text-blue-700 border border-blue-200',
+    house:      'bg-purple-50 text-purple-700 border border-purple-200',
+    villa:      'bg-orange-50 text-orange-700 border border-orange-200',
+    land:       'bg-green-50 text-green-700 border border-green-200',
+    commercial: 'bg-violet-50 text-violet-700 border border-violet-200',
   }
   return <span className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium capitalize ${map[type] ?? 'bg-gray-100 text-gray-600 border border-gray-200'}`}>{type}</span>
 }

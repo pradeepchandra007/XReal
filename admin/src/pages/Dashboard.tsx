@@ -369,6 +369,7 @@ function TypeBadge({ type }: { type: string }) {
   const map: Record<string, string> = {
     apartment: 'bg-blue-50 text-blue-700', house: 'bg-purple-50 text-purple-700',
     villa: 'bg-orange-50 text-orange-700', land: 'bg-green-50 text-green-700',
+    commercial: 'bg-violet-50 text-violet-700',
   }
   return <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize ${map[type] ?? 'bg-gray-100 text-gray-600'}`}>{type}</span>
 }

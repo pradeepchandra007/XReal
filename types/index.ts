@@ -1,4 +1,4 @@
-export type PropertyType = 'apartment' | 'house' | 'villa' | 'land';
+export type PropertyType = 'apartment' | 'house' | 'villa' | 'land' | 'commercial';
 export type ListingType = 'sale' | 'lease';
 export type PropertyStatus = 'active' | 'pending' | 'sold' | 'leased';
 

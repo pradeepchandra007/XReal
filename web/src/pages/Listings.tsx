@@ -8,7 +8,7 @@ import PropertyCard from '../components/PropertyCard'
 import type { Property } from '../types'
 
 const PAGE_SIZE = 12
-const TYPES = ['apartment', 'house', 'villa', 'land']
+const TYPES = ['apartment', 'house', 'villa', 'land', 'commercial']
 const PRICE_RANGES = [
   { label: 'Under ₹25L',   min: 0,          max: 2500000 },
   { label: '₹25L – ₹50L', min: 2500000,     max: 5000000 },

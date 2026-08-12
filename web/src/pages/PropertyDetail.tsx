@@ -92,9 +92,9 @@ export default function PropertyDetail() {
     if (user) {
       supabase.from('saved_properties').select('property_id').eq('user_id', user.id).eq('property_id', id).maybeSingle()
         .then(({ data, error }) => { if (error) console.error('Saved check failed:', error); setIsSaved(!!data) })
-      // Log this view for the admin's "recently visited" panel (re-viewing just bumps the timestamp)
-      supabase.from('property_views')
-        .upsert({ user_id: user.id, property_id: id, viewed_at: new Date().toISOString() }, { onConflict: 'user_id,property_id' })
+      // Log this view for the admin's "recently visited" panel and view-count stats
+      // (re-viewing bumps the timestamp and increments view_count via the RPC)
+      supabase.rpc('log_property_view', { p_property_id: id })
         .then(({ error }) => { if (error) console.error('View log failed:', error) })
     }
   }, [id, user])

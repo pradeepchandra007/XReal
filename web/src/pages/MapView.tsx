@@ -15,10 +15,11 @@ L.Icon.Default.mergeOptions({
 })
 
 const TYPE_COLORS: Record<string, string> = {
-  apartment: '#3ECF8E',
-  house:     '#E84393',
-  villa:     '#F0B429',
-  land:      '#3D9CF5',
+  apartment:  '#3ECF8E',
+  house:      '#E84393',
+  villa:      '#F0B429',
+  land:       '#3D9CF5',
+  commercial: '#8B5CF6',
 }
 
 function formatPrice(price: number, unit: string) {
@@ -62,7 +63,7 @@ export default function MapView() {
       .from('properties')
       .select('*')
       .eq('status', 'active')
-      .in('type', ['apartment', 'house', 'villa', 'land'])
+      .in('type', ['apartment', 'house', 'villa', 'land', 'commercial'])
       .then(({ data }) => {
         setProperties((data ?? []) as Property[])
         setLoading(false)

@@ -18,6 +18,7 @@ const TYPES = [
   { label: 'Individual House', icon: 'home-outline',           value: 'house',     color: Colors.house },
   { label: 'Villas',          icon: 'umbrella-outline',        value: 'villa',     color: Colors.villa },
   { label: 'Land',            icon: 'leaf-outline',            value: 'land',      color: Colors.land },
+  { label: 'Commercial',      icon: 'briefcase-outline',       value: 'commercial', color: Colors.commercial },
 ];
 
 export default function HomeScreen() {

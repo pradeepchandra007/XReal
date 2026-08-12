@@ -49,13 +49,13 @@ export default function SearchBar({ large, onSearch, value: controlledValue }: P
     debounceRef.current = setTimeout(async () => {
       const q = query.toLowerCase()
 
-      // Fetch matching properties (residential types only)
+      // Fetch matching properties (all listed types)
       const { data } = await supabase
         .from('properties')
         .select('id, title, city, state, address, type')
         .or(`title.ilike.%${q}%,city.ilike.%${q}%,state.ilike.%${q}%,address.ilike.%${q}%`)
         .eq('status', 'active')
-        .in('type', ['apartment', 'house', 'villa', 'land'])
+        .in('type', ['apartment', 'house', 'villa', 'land', 'commercial'])
         .limit(10)
 
       if (!data) return

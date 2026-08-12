@@ -9,6 +9,7 @@ const PROPERTY_TYPES: { label: string; value: PropertyType }[] = [
   { label: 'Individual House', value: 'house' },
   { label: 'Villa', value: 'villa' },
   { label: 'Land', value: 'land' },
+  { label: 'Commercial', value: 'commercial' },
 ];
 
 const PRICE_RANGES = [

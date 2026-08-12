@@ -20,7 +20,7 @@ const STATUS_COLOR: Record<string, string> = {
   sold:     '#A0ABBE',
 };
 
-const TYPES = ['apartment', 'house', 'villa', 'land'];
+const TYPES = ['apartment', 'house', 'villa', 'land', 'commercial'];
 const LISTING_TYPES = [{ label: 'For Sale', value: 'sale' }, { label: 'For Lease', value: 'lease' }];
 
 function fmt(price: number, unit?: string): string {
