@@ -106,6 +106,9 @@ export default function PropertyDetailScreen() {
   const { savedIds, toggleSaved } = usePropertyStore();
   const { user } = useAuthStore();
   const isSaved = property ? savedIds.has(property.id) : false;
+  // Only the assigned agent's number — no fallback. If there's no agent (or
+  // they have no number on file) the Call button is hidden entirely.
+  const callNumber = property?.agentPhone || null;
 
   useEffect(() => {
     if (!id) return;
@@ -313,7 +316,7 @@ export default function PropertyDetailScreen() {
 
       {/* CTA */}
       <View style={styles.cta}>
-        {property.contactPhone && (
+        {callNumber && (
           <TouchableOpacity
             style={styles.callBtn}
             onPress={async () => {
@@ -325,7 +328,7 @@ export default function PropertyDetailScreen() {
                   type: 'call',
                 });
               } catch {}
-              Linking.openURL(`tel:${property.contactPhone}`);
+              Linking.openURL(`tel:${callNumber}`);
             }}
           >
             <Ionicons name="call-outline" size={20} color={Colors.primary} />

@@ -1,5 +1,9 @@
 import { supabase } from './supabase'
 
+// Fallback for listings whose assigned agent has no number on file (or that
+// have no agent yet) — calls route to the main desk rather than dead-ending.
+export const DEFAULT_AGENT_PHONE = '+919642798955'
+
 // Strips formatting (spaces, dashes, brackets) and any +91 / 91 / leading-0
 // prefix so the same number typed different ways validates the same.
 export function normalizePhone(input: string): string {

@@ -124,8 +124,12 @@ export default function PropertyDetail() {
     setIsSaved(s => !s)
   }
 
+  // Only the assigned agent's number — no fallback. If there's no agent (or
+  // they have no number on file) the Call button is hidden entirely.
+  const callNumber = (property as any)?.agent_phone || null
+
   const handleCall = async () => {
-    if (!id || !property?.contact_phone || calling) return
+    if (!id || !callNumber || calling) return
     setCalling(true)
 
     const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string
@@ -163,7 +167,7 @@ export default function PropertyDetail() {
     }
 
     setCalling(false)
-    window.location.href = `tel:${property.contact_phone}`
+    window.location.href = `tel:${callNumber}`
   }
 
   const sendInquiry = async (e: React.FormEvent) => {
@@ -328,8 +332,8 @@ export default function PropertyDetail() {
 
         {/* Right */}
         <div className="space-y-4">
-          {/* Call owner */}
-          {property.contact_phone && (
+          {/* Call agent */}
+          {callNumber && (
             <button type="button" onClick={handleCall} disabled={calling}
               className="w-full flex items-center justify-center gap-2 bg-primary hover:bg-primaryDk disabled:opacity-70 text-white rounded-2xl py-3.5 text-sm font-semibold shadow-sm transition-colors">
               <Phone size={16} /> {calling ? 'Connecting…' : 'Call'}
