@@ -29,32 +29,47 @@ export function SearchBar({ value, onChangeText, onSubmit, onFilterPress, placeh
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (!focused || value.length < 2) { setSuggestions([]); return; }
 
-    debounceRef.current = setTimeout(async () => {
-      // Our own listings first, then areas from the gazetteer/geocoder — so a
-      // place we don't list in yet ("Kompally") is still suggestable, and
-      // picking it shows what's nearby.
-      //
-      // Both are individually guarded: one failing must not wipe out the
-      // other. Location is read from cache only (never awaited here) — it's a
-      // ranking nicety, and blocking suggestions on a permissions call would
-      // mean an empty dropdown whenever that hangs.
-      const [fromListings, fromPlaces] = await Promise.all([
-        fetchSuggestions(value).catch(() => [] as string[]),
-        suggestPlaces(value, cachedCoords).catch(() => [] as string[]),
-      ]);
-      const seen = new Set<string>();
-      const merged: string[] = [];
-      for (const s of [...fromListings, ...fromPlaces]) {
-        const k = s.toLowerCase().trim();
-        if (!k || seen.has(k)) continue;
-        seen.add(k);
-        merged.push(s);
-        if (merged.length === 6) break;
-      }
-      setSuggestions(merged);
-    }, 300);
+    let stale = false;
 
-    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+    debounceRef.current = setTimeout(() => {
+      // Rendered progressively rather than with Promise.all: our own listings
+      // come back in one round-trip, while place lookups may hit an external
+      // geocoder. Waiting for both made every keystroke pay the slowest path.
+      //
+      // Each source is guarded so one failing can't wipe out the other, and
+      // `stale` stops a slow response from overwriting a newer query.
+      let listings: string[] = [];
+      let places: string[] = [];
+
+      const render = () => {
+        if (stale) return;
+        const seen = new Set<string>();
+        const merged: string[] = [];
+        for (const s of [...listings, ...places]) {
+          const k = s.toLowerCase().trim();
+          if (!k || seen.has(k)) continue;
+          seen.add(k);
+          merged.push(s);
+          if (merged.length === 6) break;
+        }
+        setSuggestions(merged);
+      };
+
+      fetchSuggestions(value)
+        .then(r => { listings = r; render(); })
+        .catch(() => {});
+
+      // Location is read from cache only — blocking on a permissions call
+      // would mean an empty dropdown whenever it hangs.
+      suggestPlaces(value, cachedCoords)
+        .then(r => { places = r; render(); })
+        .catch(() => {});
+    }, 220);
+
+    return () => {
+      stale = true;
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
   }, [value, focused]);
 
   const handleSelect = (suggestion: string) => {
