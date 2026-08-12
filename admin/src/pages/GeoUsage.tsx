@@ -37,6 +37,7 @@ export default function GeoUsage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [terms, setTerms] = useState<TermRow[]>([])
+  const [coveredCount, setCoveredCount] = useState(0)   // already in places, hidden below
   const [adding, setAdding] = useState<string | null>(null)
   const [added, setAdded] = useState<Record<string, string>>({})   // term -> resolved name
 
@@ -83,9 +84,17 @@ export default function GeoUsage() {
         if (cancelled) return
         const names = (covered ?? []).map((p: any) => String(p.name).toLowerCase())
         const stillMissing = candidates.filter(c => !names.some(n => n.includes(c.term)))
+        // Lookups represented by terms we've since added — counted so the
+        // header can explain why this list is shorter than the Photon total.
+        setCoveredCount(
+          candidates
+            .filter(c => names.some(n => n.includes(c.term)))
+            .reduce((s, c) => s + c.count, 0)
+        )
         setTerms(stillMissing.slice(0, 40))
         return
       }
+      setCoveredCount(0)
       setTerms(candidates.slice(0, 40))
     }
 
@@ -281,6 +290,15 @@ export default function GeoUsage() {
             <p className="text-xs font-medium text-gray-700">Searches served externally</p>
             <p className="text-[11px] text-gray-400 mt-0.5">
               Adding one to your places table means that search is answered locally from then on
+              {coveredCount > 0 && (
+                <>
+                  {' · '}
+                  <span className="text-[#3ECF8E] font-medium">
+                    {coveredCount} lookup{coveredCount !== 1 ? 's' : ''} already covered
+                  </span>
+                  {' and hidden'}
+                </>
+              )}
             </p>
           </div>
           <table className="w-full">
