@@ -116,11 +116,23 @@ export default function Properties() {
     )]
     if (posterIds.length) {
       const { data: profiles } = await supabaseAdmin.from('profiles').select('id, name, email, phone').in('id', posterIds)
-      setPosterNames(prev => {
-        const next = { ...prev }
-        for (const p of profiles ?? []) next[p.id] = p.name || p.email || '—'
-        return next
-      })
+      const resolved: Record<string, string> = {}
+      for (const p of profiles ?? []) resolved[p.id] = p.name || p.email || '—'
+
+      // Admin accounts created straight in Supabase Auth have no profiles row,
+      // so fall back to their auth record (service role can read it).
+      const missing = posterIds.filter(id => !resolved[id])
+      if (missing.length) {
+        const authUsers = await Promise.all(
+          missing.map(id => supabaseAdmin.auth.admin.getUserById(id as string).catch(() => null))
+        )
+        authUsers.forEach((res, i) => {
+          const u = res?.data?.user
+          if (u) resolved[missing[i] as string] = u.user_metadata?.name || u.email || '—'
+        })
+      }
+
+      setPosterNames(prev => ({ ...prev, ...resolved }))
       setPosterPhones(prev => {
         const next = { ...prev }
         for (const p of profiles ?? []) if (p.phone) next[p.id] = p.phone
