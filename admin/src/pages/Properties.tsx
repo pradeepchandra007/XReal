@@ -66,6 +66,12 @@ export default function Properties() {
   const [agentFilter, setAgentFilter] = useState('')   // '' = all agents
   const [agentOptions, setAgentOptions] = useState<any[]>([])
   const [posterNames, setPosterNames] = useState<Record<string, string>>({})
+  const [posterPhones, setPosterPhones] = useState<Record<string, string>>({})
+
+  function agentPhone(userId?: string | null) {
+    if (!userId) return null
+    return posterPhones[userId] ?? agentOptions.find(a => a.id === userId)?.phone ?? null
+  }
 
   // Listings can be posted by agents or ordinary users, so resolve the name from
   // whoever actually owns the row rather than only matching the agent list.
@@ -109,10 +115,15 @@ export default function Properties() {
       (data ?? []).flatMap((r: any) => [r.user_id, r.created_by]).filter(Boolean)
     )]
     if (posterIds.length) {
-      const { data: profiles } = await supabaseAdmin.from('profiles').select('id, name, email').in('id', posterIds)
+      const { data: profiles } = await supabaseAdmin.from('profiles').select('id, name, email, phone').in('id', posterIds)
       setPosterNames(prev => {
         const next = { ...prev }
         for (const p of profiles ?? []) next[p.id] = p.name || p.email || '—'
+        return next
+      })
+      setPosterPhones(prev => {
+        const next = { ...prev }
+        for (const p of profiles ?? []) if (p.phone) next[p.id] = p.phone
         return next
       })
     }
@@ -228,7 +239,7 @@ export default function Properties() {
   // Only admins/employees see the picker — an agent's own view is already scoped.
   useEffect(() => {
     if (agentId) return
-    supabase.from('profiles').select('id, name, email').eq('role', 'agent').order('name')
+    supabase.from('profiles').select('id, name, email, phone').eq('role', 'agent').order('name')
       .then(({ data, error }) => {
         if (error) { console.error('Agent options load error:', error); return }
         setAgentOptions(data ?? [])
@@ -257,20 +268,6 @@ export default function Properties() {
           .slice(0, 5)
           .map((r: any) => ({ label: r.address || r.city || 'Saved location', lat: r.latitude, lng: r.longitude }))
         setSavedLocations(unique)
-      })
-  }, [])
-
-  const [recentPhones, setRecentPhones] = useState<string[]>([])
-  useEffect(() => {
-    supabase.from('properties')
-      .select('contact_phone')
-      .not('contact_phone', 'is', null)
-      .order('created_at', { ascending: false })
-      .limit(50)
-      .then(({ data }) => {
-        if (!data) return
-        const unique = [...new Set(data.map((r: any) => r.contact_phone).filter(Boolean))].slice(0, 8)
-        setRecentPhones(unique as string[])
       })
   }, [])
 
@@ -718,7 +715,7 @@ export default function Properties() {
                 <div className="space-y-2.5">
                   {detail.bhk && <DetailRow icon={<Building2 size={13} />} label="BHK" value={detail.bhk} />}
                   {detail.property_condition && <DetailRow icon={<Tag size={13} />} label="Condition" value={detail.property_condition === 'new' ? 'New Property' : 'Resale'} />}
-                  {detail.contact_phone && <DetailRow icon={<Tag size={13} />} label="Contact" value={detail.contact_phone} />}
+                  <DetailRow icon={<Phone size={13} />} label="Agent Contact" value={agentPhone(detail.user_id) ?? '—'} />
                   {detail.owner_contact && <DetailRow icon={<Phone size={13} />} label="Owner Contact" value={detail.owner_contact} />}
                   <DetailRow icon={<UsersIcon size={13} />} label="Agent" value={agentName(detail.user_id)} />
                   <DetailRow icon={<Pencil size={13} />} label="Created by" value={creatorName(detail.created_by)} />
@@ -989,7 +986,6 @@ export default function Properties() {
                       options={[{ value: '', label: 'Unassigned' }, ...agentOptions.map(a => ({ value: a.id, label: a.name || a.email }))]}
                     />
                   )}
-                  <PhoneField label="Contact phone *" value={form.contact_phone} onChange={v => setForm((f:any)=>({...f,contact_phone:v}))} suggestions={recentPhones} />
                   <Field label="Owner contact" value={form.owner_contact} onChange={v => setForm((f:any)=>({...f,owner_contact:v}))} />
                   <Field label="New or Resale" value={form.property_condition} onChange={v => setForm((f:any)=>({...f,property_condition:v}))} options={CONDITION_OPTIONS} />
                   {form.type !== 'land' && form.type !== 'commercial' && (
@@ -1314,52 +1310,6 @@ function Field({ label, value, onChange, type = 'text', options }: {
         <Dropdown options={options} value={value ?? ''} onChange={onChange} />
       ) : (
         <input type={type} className={inputCls} value={value ?? ''} onChange={e => onChange(e.target.value)} />
-      )}
-    </div>
-  )
-}
-
-function PhoneField({ label, value, onChange, suggestions }: {
-  label: string; value: any; onChange: (v: string) => void; suggestions: string[]
-}) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  const inputCls = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-[#3ECF8E]/30 focus:border-[#3ECF8E] transition-colors'
-
-  const matches = suggestions.filter(p => !value || p.toLowerCase().includes(String(value).toLowerCase()))
-
-  useEffect(() => {
-    function handle(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
-    }
-    if (open) document.addEventListener('mousedown', handle)
-    return () => document.removeEventListener('mousedown', handle)
-  }, [open])
-
-  return (
-    <div ref={ref} className="relative">
-      <label className="block text-xs font-semibold text-gray-500 mb-1">{label}</label>
-      <input
-        type="tel"
-        className={inputCls}
-        value={value ?? ''}
-        onChange={e => onChange(e.target.value)}
-        onFocus={() => setOpen(true)}
-      />
-      {open && matches.length > 0 && (
-        <div className="absolute z-50 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden max-h-48 overflow-y-auto">
-          {matches.map(p => (
-            <button
-              key={p}
-              type="button"
-              onMouseDown={() => { onChange(p); setOpen(false) }}
-              className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left text-gray-700 hover:bg-gray-50 transition-colors"
-            >
-              <Phone size={12} className="text-gray-400 flex-shrink-0" />
-              {p}
-            </button>
-          ))}
-        </div>
       )}
     </div>
   )
