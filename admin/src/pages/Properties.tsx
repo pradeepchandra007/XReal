@@ -59,9 +59,10 @@ export default function Properties() {
   const [detailInquiriesLoading, setDetailInquiriesLoading] = useState(false)
   const [detailSavers, setDetailSavers] = useState<any[]>([])
   const [detailSaversLoading, setDetailSaversLoading] = useState(false)
-  const [sort, setSort] = useState<{ key: 'created_at' | 'view_count' | 'unique_viewer_count'; dir: 'asc' | 'desc' }>({ key: 'created_at', dir: 'desc' })
+  const [sort, setSort] = useState<{ key: 'created_at' | 'view_count' | 'unique_viewer_count' | 'save_count'; dir: 'asc' | 'desc' }>({ key: 'created_at', dir: 'desc' })
+  const [savedOnly, setSavedOnly] = useState(false)
 
-  function toggleSort(key: 'view_count' | 'unique_viewer_count') {
+  function toggleSort(key: 'view_count' | 'unique_viewer_count' | 'save_count') {
     setPage(1)
     setSort(s => s.key === key ? { key, dir: s.dir === 'desc' ? 'asc' : 'desc' } : { key, dir: 'desc' })
   }
@@ -72,6 +73,7 @@ export default function Properties() {
     const to   = from + PAGE_SIZE - 1
     let query = supabase.from('properties').select('*', { count: 'exact' }).order(sort.key, { ascending: sort.dir === 'asc' }).range(from, to)
     if (agentId) query = query.eq('user_id', agentId)
+    if (savedOnly) query = query.gt('save_count', 0)
     if (q) {
       query = query.or(
         `title.ilike.%${q}%,city.ilike.%${q}%,contact_phone.ilike.%${q}%,address.ilike.%${q}%`
@@ -164,7 +166,7 @@ export default function Properties() {
     setSuggestions(data ?? [])
   }, [agentId])
 
-  useEffect(() => { load(search, page) }, [page, sort])
+  useEffect(() => { load(search, page) }, [page, sort, savedOnly])
   // eslint-disable-next-line react-hooks/exhaustive-deps
 
   const [savedLocations, setSavedLocations] = useState<Array<{ label: string; lat: number; lng: number }>>([])
@@ -307,11 +309,23 @@ export default function Properties() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-base font-semibold text-gray-900">Properties</h2>
-          <p className="text-sm text-gray-500 mt-0.5">{total} total listings</p>
+          <p className="text-sm text-gray-500 mt-0.5">{total} {savedOnly ? 'saved listings' : 'total listings'}</p>
         </div>
-        <button onClick={openAdd} className="flex items-center gap-2 bg-[#3ECF8E] text-white px-3 py-1.5 rounded-md text-xs font-medium hover:bg-[#2db97d] transition-colors">
-          <Plus size={14} /> Add Property
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => { setPage(1); setSavedOnly(v => !v) }}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+              savedOnly
+                ? 'bg-[#3ECF8E]/10 border-[#3ECF8E] text-[#2db97d]'
+                : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
+            }`}
+          >
+            <Bookmark size={13} /> Saved only
+          </button>
+          <button onClick={openAdd} className="flex items-center gap-2 bg-[#3ECF8E] text-white px-3 py-1.5 rounded-md text-xs font-medium hover:bg-[#2db97d] transition-colors">
+            <Plus size={14} /> Add Property
+          </button>
+        </div>
       </div>
 
       {/* Search */}
@@ -388,14 +402,19 @@ export default function Properties() {
                   Viewers {sort.key === 'unique_viewer_count' && (sort.dir === 'desc' ? <ChevronDown size={12} /> : <ChevronUp size={12} />)}
                 </button>
               </th>
+              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">
+                <button onClick={() => toggleSort('save_count')} className="flex items-center gap-1 hover:text-gray-700 transition-colors">
+                  Saves {sort.key === 'save_count' && (sort.dir === 'desc' ? <ChevronDown size={12} /> : <ChevronUp size={12} />)}
+                </button>
+              </th>
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500"></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-50">
             {loading ? (
-              <tr><td colSpan={10} className="px-4 py-8 text-center text-xs text-gray-400">Loading…</td></tr>
+              <tr><td colSpan={11} className="px-4 py-8 text-center text-xs text-gray-400">Loading…</td></tr>
             ) : rows.length === 0 ? (
-              <tr><td colSpan={10} className="px-4 py-8 text-center text-xs text-gray-400">No properties found</td></tr>
+              <tr><td colSpan={11} className="px-4 py-8 text-center text-xs text-gray-400">No properties found</td></tr>
             ) : rows.map(p => (
               <tr key={p.id} onClick={() => { setDetail(p); loadDetailInquiries(p.id); loadDetailSavers(p.id) }}
                 className={`transition-colors cursor-pointer ${pendingInquiryCounts[p.id] ? 'bg-amber-50/60 hover:bg-amber-50' : 'hover:bg-gray-50/50'}`}>
@@ -441,6 +460,7 @@ export default function Properties() {
                 <td className="px-4 py-3 text-xs text-gray-500">{p.owner_contact ?? '—'}</td>
                 <td className="px-4 py-3 text-xs text-gray-700 font-medium">{p.view_count ?? 0}</td>
                 <td className="px-4 py-3 text-xs text-gray-700 font-medium">{p.unique_viewer_count ?? 0}</td>
+                <td className="px-4 py-3 text-xs text-gray-700 font-medium">{p.save_count ?? 0}</td>
                 <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
                   <div className="flex items-center gap-1">
                     <button onClick={() => openEdit(p)} className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition-colors"><Pencil size={13} /></button>
