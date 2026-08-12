@@ -20,11 +20,134 @@ const SOURCES: { key: Source; label: string; hint: string; colour: string; icon:
 
 const RANGES = [7, 30, 90]
 
+const REGION_CENTRE = { lat: 17.3850, lng: 78.4867 }   // Hyderabad
+
+/** Stable positive integer from a term, used to build a deterministic row id. */
+function hashTerm(s: string) {
+  let h = 0
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0
+  return Math.abs(h) || 1
+}
+
+interface TermRow { term: string; count: number; sources: Set<Source> }
+
 export default function GeoUsage() {
   const [days, setDays] = useState(30)
   const [rows, setRows] = useState<Array<{ day: string; source: Source; count: number }>>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [terms, setTerms] = useState<TermRow[]>([])
+  const [adding, setAdding] = useState<string | null>(null)
+  const [added, setAdded] = useState<Record<string, string>>({})   // term -> resolved name
+
+  /**
+   * The search terms that had to leave our infrastructure. Each one is a
+   * candidate for the local gazetteer — adding it means that search is served
+   * locally from then on.
+   */
+  useEffect(() => {
+    let cancelled = false
+    supabaseAdmin
+      .from('geo_lookup_logs')
+      .select('term, source')
+      .in('source', ['photon', 'none'])
+      .gte('created_at', new Date(Date.now() - days * 864e5).toISOString())
+      .limit(2000)
+      .then(({ data, error }) => {
+        if (cancelled || error) return
+        const byTerm = new Map<string, TermRow>()
+        for (const r of (data ?? []) as any[]) {
+          const t = String(r.term ?? '').trim().toLowerCase()
+          if (!t) continue
+          const entry = byTerm.get(t) ?? { term: t, count: 0, sources: new Set<Source>() }
+          entry.count += 1
+          entry.sources.add(r.source)
+          byTerm.set(t, entry)
+        }
+        setTerms([...byTerm.values()].sort((a, b) => b.count - a.count).slice(0, 40))
+      })
+    return () => { cancelled = true }
+  }, [days])
+
+  /**
+   * Geocode a term and store it in `places`, so the next search for it never
+   * leaves our database. Manual/derived rows use negative ids to keep them
+   * clearly apart from OSM node ids, which the importer upserts on.
+   */
+  async function addToPlaces(term: string) {
+    setAdding(term)
+    // Photon has no SLA and throttles under load, so cap the wait rather than
+    // leaving the button spinning indefinitely.
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 8000)
+    try {
+      // Our own listings first — if we have properties in this area their
+      // average position is a good centre, and it costs one fast local query
+      // instead of an external round-trip.
+      const { data: own } = await supabaseAdmin
+        .from('properties')
+        .select('latitude, longitude')
+        .or(`city.ilike.%${term}%,address.ilike.%${term}%`)
+        .eq('status', 'active')
+        .not('latitude', 'is', null)
+        .limit(20)
+
+      const pts = (own ?? [])
+        .map((r: any) => ({ lat: Number(r.latitude), lng: Number(r.longitude) }))
+        .filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng))
+
+      if (pts.length) {
+        const centre = {
+          lat: pts.reduce((s, p) => s + p.lat, 0) / pts.length,
+          lng: pts.reduce((s, p) => s + p.lng, 0) / pts.length,
+        }
+        const name = term.replace(/\w\S*/g, w => w[0].toUpperCase() + w.slice(1).toLowerCase())
+        const { error } = await supabaseAdmin.from('places').upsert({
+          id: -Math.abs(hashTerm(term)), name, kind: 'manual',
+          latitude: centre.lat, longitude: centre.lng,
+        }, { onConflict: 'id' })
+        if (error) { alert(`Failed to add: ${error.message}`); return }
+        setAdded(prev => ({ ...prev, [term]: name }))
+        return
+      }
+
+      const res = await fetch(
+        `https://photon.komoot.io/api/?limit=3&lang=en&lat=${REGION_CENTRE.lat}&lon=${REGION_CENTRE.lng}` +
+        `&q=${encodeURIComponent(term)}`,
+        { signal: controller.signal }
+      )
+      const json = await res.json()
+      const best = (json?.features ?? [])
+        .map((f: any) => {
+          const [lon, lat] = f.geometry?.coordinates ?? []
+          const p = f.properties ?? {}
+          return { name: String(p.name || p.district || p.city || '').trim(), lat: Number(lat), lng: Number(lon) }
+        })
+        .find((x: any) => x.name && Number.isFinite(x.lat) && Number.isFinite(x.lng))
+
+      if (!best) { alert(`Couldn't geocode "${term}" — nothing found.`); return }
+
+      const { error } = await supabaseAdmin.from('places').upsert({
+        id: -Math.abs(hashTerm(term)),
+        name: best.name,
+        kind: 'manual',
+        latitude: best.lat,
+        longitude: best.lng,
+      }, { onConflict: 'id' })
+
+      if (error) { alert(`Failed to add: ${error.message}`); return }
+      setAdded(prev => ({ ...prev, [term]: best.name }))
+    } catch (e: any) {
+      alert(
+        e?.name === 'AbortError'
+          ? `Geocoder timed out looking up "${term}". Photon may be throttling — try again shortly.`
+          : `Failed to add: ${e.message}`
+      )
+    } finally {
+      clearTimeout(timer)
+      setAdding(null)
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -122,6 +245,60 @@ export default function GeoUsage() {
               />
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Terms that left our infrastructure — candidates for the gazetteer */}
+      {terms.length > 0 && (
+        <div className="border border-gray-200 rounded-lg bg-white mb-6 overflow-hidden">
+          <div className="px-5 py-4 border-b border-gray-100">
+            <p className="text-xs font-medium text-gray-700">Searches served externally</p>
+            <p className="text-[11px] text-gray-400 mt-0.5">
+              Adding one to your places table means that search is answered locally from then on
+            </p>
+          </div>
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-gray-100 bg-gray-50">
+                <th className="text-left px-5 py-2 text-xs font-medium text-gray-500">Search term</th>
+                <th className="text-left px-4 py-2 text-xs font-medium text-gray-500">Times</th>
+                <th className="text-left px-4 py-2 text-xs font-medium text-gray-500">Result</th>
+                <th className="px-4 py-2" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-50">
+              {terms.map(t => (
+                <tr key={t.term} className="hover:bg-gray-50/50">
+                  <td className="px-5 py-2.5 text-sm text-gray-800">{t.term}</td>
+                  <td className="px-4 py-2.5 text-xs text-gray-500">{t.count}</td>
+                  <td className="px-4 py-2.5">
+                    {t.sources.has('none') ? (
+                      <span className="inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-gray-500 border border-gray-200">
+                        unresolved
+                      </span>
+                    ) : (
+                      <span className="inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                        photon
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-4 py-2.5 text-right">
+                    {added[t.term] ? (
+                      <span className="text-[11px] font-medium text-[#3ECF8E]">Added as “{added[t.term]}”</span>
+                    ) : (
+                      <button
+                        onClick={() => addToPlaces(t.term)}
+                        disabled={adding === t.term}
+                        className="text-[11px] font-medium px-2.5 py-1 rounded border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+                      >
+                        {adding === t.term ? 'Adding…' : 'Add to places'}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
 
