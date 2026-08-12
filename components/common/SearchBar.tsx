@@ -6,6 +6,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Shadows } from '@/constants/Colors';
 import { fetchSuggestions } from '@/lib/api';
+import { suggestPlaces, getCurrentLocation } from '@/lib/geo';
 
 interface SearchBarProps {
   value: string;
@@ -25,8 +26,23 @@ export function SearchBar({ value, onChangeText, onSubmit, onFilterPress, placeh
     if (!focused || value.length < 2) { setSuggestions([]); return; }
 
     debounceRef.current = setTimeout(async () => {
-      const results = await fetchSuggestions(value);
-      setSuggestions(results);
+      // Our own listings first, then areas from the gazetteer/geocoder — so a
+      // place we don't list in yet ("Kompally") is still suggestable, and
+      // picking it shows what's nearby.
+      const [fromListings, fromPlaces] = await Promise.all([
+        fetchSuggestions(value),
+        suggestPlaces(value, await getCurrentLocation()).catch(() => [] as string[]),
+      ]);
+      const seen = new Set<string>();
+      const merged: string[] = [];
+      for (const s of [...fromListings, ...fromPlaces]) {
+        const k = s.toLowerCase().trim();
+        if (!k || seen.has(k)) continue;
+        seen.add(k);
+        merged.push(s);
+        if (merged.length === 6) break;
+      }
+      setSuggestions(merged);
     }, 300);
 
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
@@ -118,7 +134,7 @@ export function SearchBar({ value, onChangeText, onSubmit, onFilterPress, placeh
                 <View style={styles.sugContent}>
                   {highlight(item)}
                 </View>
-                <Ionicons name="arrow-up-back-outline" size={14} color={Colors.textMuted} />
+                <Ionicons name="arrow-up-outline" size={14} color={Colors.textMuted} />
               </TouchableOpacity>
             )}
           />

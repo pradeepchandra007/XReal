@@ -12,7 +12,11 @@ import { PropertyCard } from '@/components/property/PropertyCard';
 import { FilterSheet } from '@/components/property/FilterSheet';
 import { usePropertyStore } from '@/store/propertyStore';
 import { useAuthStore } from '@/store/authStore';
-import type { PropertyType } from '@/types';
+import { supabase } from '@/lib/supabase';
+import { resolvePlace, boundingBox, distanceKm } from '@/lib/geo';
+import type { Property, PropertyType } from '@/types';
+
+const RADIUS_OPTIONS = [5, 10, 25];
 
 export default function ListingsScreen() {
   const params = useLocalSearchParams<{ type?: string }>();
@@ -21,6 +25,47 @@ export default function ListingsScreen() {
   const [searchText, setSearchText] = useState('');
   const [showFilter, setShowFilter] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [radiusKm, setRadiusKm] = useState(10);
+  const [nearby, setNearby] = useState<Array<Property & { _distanceKm: number }>>([]);
+
+  // Nearby results: resolve the search term to coordinates, then pull active
+  // listings inside a bounding box around it. The box is a cheap indexed
+  // pre-filter — the exact circular radius is applied below.
+  useEffect(() => {
+    let cancelled = false;
+    const term = searchText.trim();
+    if (term.length < 3) { setNearby([]); return; }
+
+    const run = async () => {
+      const centre = await resolvePlace(term);
+      if (cancelled || !centre) { if (!cancelled) setNearby([]); return; }
+
+      const box = boundingBox(centre, radiusKm);
+      let q = supabase.from('properties').select('*').eq('status', 'active')
+        .gte('latitude', box.minLat).lte('latitude', box.maxLat)
+        .gte('longitude', box.minLng).lte('longitude', box.maxLng);
+      // Respect the active type filter so "nearby" isn't a way around it
+      if (filters.type?.length) q = q.in('type', filters.type);
+
+      const { data } = await q.limit(100);
+      if (cancelled) return;
+
+      const withDistance = ((data ?? []) as any[])
+        .map(p => ({
+          ...p,
+          priceUnit: p.price_unit, listingType: p.listing_type,
+          contactPhone: p.contact_phone, agentPhone: p.agent_phone,
+          _distanceKm: distanceKm(centre, { lat: Number(p.latitude), lng: Number(p.longitude) }),
+        }))
+        .filter(p => Number.isFinite(p._distanceKm) && p._distanceKm <= radiusKm)
+        .sort((a, b) => a._distanceKm - b._distanceKm);
+
+      setNearby(withDistance as any);
+    };
+
+    run();
+    return () => { cancelled = true; };
+  }, [searchText, radiusKm, filters.type]);
 
   useEffect(() => {
     const initial = params.type ? { type: [params.type as PropertyType] } : {};
@@ -47,6 +92,10 @@ export default function ListingsScreen() {
     toggleSaved(user.id, propertyId);
   };
 
+  // Drop anything already shown as an exact text match
+  const loadedIds = new Set(properties.map(p => p.id));
+  const nearbyResults = nearby.filter(p => !loadedIds.has(p.id));
+
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.searchWrap}>
@@ -59,7 +108,14 @@ export default function ListingsScreen() {
       </View>
 
       <Text style={styles.count}>
-        {loading ? 'Searching…' : `${total} propert${total !== 1 ? 'ies' : 'y'} found`}
+        {loading
+          ? 'Searching…'
+          : total > 0
+            ? `${total} propert${total !== 1 ? 'ies' : 'y'} found`
+            // Saying "0 found" above a full list of nearby results reads as a bug
+            : nearbyResults.length > 0
+              ? `No exact matches — showing ${nearbyResults.length} nearby`
+              : 'No properties found'}
       </Text>
       {error && (
         <Text style={styles.error}>⚠️ {error}</Text>
@@ -73,13 +129,55 @@ export default function ListingsScreen() {
           keyExtractor={(p) => p.id}
           contentContainerStyle={styles.list}
           ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
-          ListEmptyComponent={<EmptyState />}
+          ListEmptyComponent={nearbyResults.length > 0 ? null : <EmptyState />}
           onEndReached={() => loadMore()}
           onEndReachedThreshold={0.3}
           ListFooterComponent={
-            loadingMore ? (
-              <ActivityIndicator style={{ paddingVertical: 20 }} color={Colors.primary} />
-            ) : null
+            <>
+              {loadingMore && <ActivityIndicator style={{ paddingVertical: 20 }} color={Colors.primary} />}
+              {!loadingMore && !hasMore && nearbyResults.length > 0 && (
+                <View style={styles.nearbySection}>
+                  <View style={styles.nearbyHeader}>
+                    <View style={styles.nearbyTitleRow}>
+                      <Ionicons name="location" size={16} color={Colors.primary} />
+                      <Text style={styles.nearbyTitle}>Nearby properties</Text>
+                    </View>
+                    <View style={styles.radiusRow}>
+                      {RADIUS_OPTIONS.map(r => (
+                        <TouchableOpacity
+                          key={r}
+                          onPress={() => setRadiusKm(r)}
+                          style={[styles.radiusChip, radiusKm === r && styles.radiusChipActive]}
+                        >
+                          <Text style={[styles.radiusChipText, radiusKm === r && styles.radiusChipTextActive]}>
+                            {r} km
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </View>
+                  <Text style={styles.nearbySub}>Within {radiusKm} km of {searchText.trim()}</Text>
+
+                  {nearbyResults.map(p => (
+                    <View key={p.id} style={styles.nearbyItem}>
+                      <PropertyCard
+                        property={p}
+                        compact
+                        isSaved={savedIds.has(p.id)}
+                        onToggleSave={() => handleToggleSave(p.id)}
+                      />
+                      <View style={styles.distanceBadge}>
+                        <Text style={styles.distanceText}>
+                          {p._distanceKm < 1
+                            ? `${Math.round(p._distanceKm * 1000)} m away`
+                            : `${p._distanceKm.toFixed(1)} km away`}
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </>
           }
           renderItem={({ item }) => (
             <PropertyCard
@@ -132,4 +230,25 @@ const styles = StyleSheet.create({
   modalHeader: { paddingHorizontal: 16, paddingTop: 16, alignItems: 'flex-end', backgroundColor: Colors.surface },
   closeBtn: { padding: 4 },
   error: { paddingHorizontal: 16, paddingBottom: 8, fontSize: 12, color: Colors.error },
+
+  nearbySection: { marginTop: 24, borderTopWidth: 1, borderTopColor: Colors.border, paddingTop: 20 },
+  nearbyHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
+  nearbyTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  nearbyTitle: { fontSize: 17, fontWeight: '700', color: Colors.textPrimary },
+  nearbySub: { fontSize: 13, color: Colors.textSecondary, marginTop: 2, marginBottom: 14 },
+  radiusRow: { flexDirection: 'row', gap: 6 },
+  radiusChip: {
+    paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14,
+    borderWidth: 1.5, borderColor: Colors.border, backgroundColor: Colors.surface,
+  },
+  radiusChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  radiusChipText: { fontSize: 11, fontWeight: '700', color: Colors.textSecondary },
+  radiusChipTextActive: { color: '#fff' },
+  nearbyItem: { marginBottom: 14, position: 'relative' },
+  distanceBadge: {
+    position: 'absolute', top: 10, right: 10,
+    backgroundColor: 'rgba(255,255,255,0.95)', borderRadius: 12,
+    paddingHorizontal: 8, paddingVertical: 3,
+  },
+  distanceText: { fontSize: 11, fontWeight: '700', color: Colors.textPrimary },
 });
