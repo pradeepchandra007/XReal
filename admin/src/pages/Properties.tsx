@@ -29,6 +29,7 @@ const EMPTY = {
   size: '', address: '', city: '', state: '', zip: '',
   latitude: '', longitude: '', parking_spaces: '', year_built: '',
   zoning: '', contact_phone: '', owner_contact: '', bhk: '', property_condition: 'new',
+  user_id: '',
 }
 
 export default function Properties() {
@@ -62,6 +63,23 @@ export default function Properties() {
   const [savingCover, setSavingCover] = useState(false)
   const [sort, setSort] = useState<{ key: 'created_at' | 'view_count' | 'unique_viewer_count' | 'save_count'; dir: 'asc' | 'desc' }>({ key: 'created_at', dir: 'desc' })
   const [savedOnly, setSavedOnly] = useState(false)
+  const [agentFilter, setAgentFilter] = useState('')   // '' = all agents
+  const [agentOptions, setAgentOptions] = useState<any[]>([])
+  const [posterNames, setPosterNames] = useState<Record<string, string>>({})
+
+  // Listings can be posted by agents or ordinary users, so resolve the name from
+  // whoever actually owns the row rather than only matching the agent list.
+  function agentName(userId?: string | null) {
+    if (!userId) return 'Unassigned'
+    const fromAgents = agentOptions.find(a => a.id === userId)
+    return posterNames[userId] ?? (fromAgents ? (fromAgents.name || fromAgents.email) : '—')
+  }
+
+  function creatorName(userId?: string | null) {
+    if (!userId) return '—'
+    const fromAgents = agentOptions.find(a => a.id === userId)
+    return posterNames[userId] ?? (fromAgents ? (fromAgents.name || fromAgents.email) : '—')
+  }
 
   function toggleSort(key: 'view_count' | 'unique_viewer_count' | 'save_count') {
     setPage(1)
@@ -74,6 +92,7 @@ export default function Properties() {
     const to   = from + PAGE_SIZE - 1
     let query = supabase.from('properties').select('*', { count: 'exact' }).order(sort.key, { ascending: sort.dir === 'asc' }).range(from, to)
     if (agentId) query = query.eq('user_id', agentId)
+    else if (agentFilter) query = query.eq('user_id', agentFilter)
     if (savedOnly) query = query.gt('save_count', 0)
     if (q) {
       query = query.or(
@@ -84,6 +103,19 @@ export default function Properties() {
     setRows(data ?? [])
     setTotal(count ?? 0)
     setLoading(false)
+
+    // Resolve names for both the assigned agent and the original creator
+    const posterIds = [...new Set(
+      (data ?? []).flatMap((r: any) => [r.user_id, r.created_by]).filter(Boolean)
+    )]
+    if (posterIds.length) {
+      const { data: profiles } = await supabaseAdmin.from('profiles').select('id, name, email').in('id', posterIds)
+      setPosterNames(prev => {
+        const next = { ...prev }
+        for (const p of profiles ?? []) next[p.id] = p.name || p.email || '—'
+        return next
+      })
+    }
 
     // Fetch inquiry counts for the properties on this page (service role — bypasses RLS)
     const ids = (data ?? []).map((r: any) => r.id)
@@ -190,7 +222,18 @@ export default function Properties() {
     setSuggestions(data ?? [])
   }, [agentId])
 
-  useEffect(() => { load(search, page) }, [page, sort, savedOnly])
+  useEffect(() => { load(search, page) }, [page, sort, savedOnly, agentFilter])
+
+  // Agents are profiles with role 'agent'; properties link to them via user_id.
+  // Only admins/employees see the picker — an agent's own view is already scoped.
+  useEffect(() => {
+    if (agentId) return
+    supabase.from('profiles').select('id, name, email').eq('role', 'agent').order('name')
+      .then(({ data, error }) => {
+        if (error) { console.error('Agent options load error:', error); return }
+        setAgentOptions(data ?? [])
+      })
+  }, [agentId])
   // eslint-disable-next-line react-hooks/exhaustive-deps
 
   const [savedLocations, setSavedLocations] = useState<Array<{ label: string; lat: number; lng: number }>>([])
@@ -256,7 +299,8 @@ export default function Properties() {
 
   function openAdd() { setForm({ ...EMPTY }); setModal('add') }
   function openEdit(row: any) {
-    setForm({ ...row })
+    // Normalise null → '' so the agent <select> is controlled
+    setForm({ ...row, user_id: row.user_id ?? '' })
     setModal('edit')
   }
 
@@ -301,11 +345,14 @@ export default function Properties() {
       owner_contact: form.owner_contact || null,
       bhk: form.type !== 'land' && form.type !== 'commercial' ? (form.bhk || null) : null,
       property_condition: form.property_condition || 'new',
+      // Unassigned is stored as null, not an empty string (uuid column)
+      user_id: form.user_id || null,
     }
 
     const { error } = modal === 'add'
+      // A logged-in agent's own listings always stay assigned to them
       ? await supabase.from('properties').insert({ ...payload, ...(agentId ? { user_id: agentId, status: 'active' } : {}) })
-      : await supabase.from('properties').update(payload).eq('id', form.id)
+      : await supabase.from('properties').update(agentId ? { ...payload, user_id: agentId } : payload).eq('id', form.id)
 
     setSaving(false)
 
@@ -336,6 +383,22 @@ export default function Properties() {
           <p className="text-sm text-gray-500 mt-0.5">{total} {savedOnly ? 'saved listings' : 'total listings'}</p>
         </div>
         <div className="flex items-center gap-2">
+          {!agentId && agentOptions.length > 0 && (
+            <select
+              value={agentFilter}
+              onChange={e => { setPage(1); setAgentFilter(e.target.value) }}
+              className={`px-2.5 py-1.5 rounded-md text-xs font-medium border transition-colors focus:outline-none focus:ring-2 focus:ring-[#3ECF8E]/20 ${
+                agentFilter
+                  ? 'bg-[#3ECF8E]/10 border-[#3ECF8E] text-[#2db97d]'
+                  : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
+              }`}
+            >
+              <option value="">All agents</option>
+              {agentOptions.map(a => (
+                <option key={a.id} value={a.id}>{a.name || a.email}</option>
+              ))}
+            </select>
+          )}
           <button
             onClick={() => { setPage(1); setSavedOnly(v => !v) }}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
@@ -411,11 +474,9 @@ export default function Properties() {
             <tr className="border-b border-gray-100 bg-gray-50">
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Property</th>
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Type</th>
-              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">City</th>
-              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Price</th>
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Status</th>
-              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Contact</th>
-              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Owner Contact</th>
+              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Agent</th>
+              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Created by</th>
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">
                 <button onClick={() => toggleSort('view_count')} className="flex items-center gap-1 hover:text-gray-700 transition-colors">
                   Views {sort.key === 'view_count' && (sort.dir === 'desc' ? <ChevronDown size={12} /> : <ChevronUp size={12} />)}
@@ -436,9 +497,9 @@ export default function Properties() {
           </thead>
           <tbody className="divide-y divide-gray-50">
             {loading ? (
-              <tr><td colSpan={11} className="px-4 py-8 text-center text-xs text-gray-400">Loading…</td></tr>
+              <tr><td colSpan={9} className="px-4 py-8 text-center text-xs text-gray-400">Loading…</td></tr>
             ) : rows.length === 0 ? (
-              <tr><td colSpan={11} className="px-4 py-8 text-center text-xs text-gray-400">No properties found</td></tr>
+              <tr><td colSpan={9} className="px-4 py-8 text-center text-xs text-gray-400">No properties found</td></tr>
             ) : rows.map(p => (
               <tr key={p.id} onClick={() => { setDetail(p); loadDetailInquiries(p.id); loadDetailSavers(p.id) }}
                 className={`transition-colors cursor-pointer ${pendingInquiryCounts[p.id] ? 'bg-amber-50/60 hover:bg-amber-50' : 'hover:bg-gray-50/50'}`}>
@@ -470,18 +531,9 @@ export default function Properties() {
                   </div>
                 </td>
                 <td className="px-4 py-3"><TypeBadge type={p.type} /></td>
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-1 text-xs text-gray-500">
-                    <MapPin size={10} className="text-gray-300" />{p.city}
-                  </div>
-                </td>
-                <td className="px-4 py-3 text-xs text-gray-700 font-medium whitespace-nowrap">
-                  ₹{Number(p.price).toLocaleString('en-IN')}
-                  <span className="text-gray-400 font-normal">/{p.price_unit}</span>
-                </td>
                 <td className="px-4 py-3"><StatusBadge status={p.status} /></td>
-                <td className="px-4 py-3 text-xs text-gray-500">{p.contact_phone ?? '—'}</td>
-                <td className="px-4 py-3 text-xs text-gray-500">{p.owner_contact ?? '—'}</td>
+                <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{agentName(p.user_id)}</td>
+                <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{creatorName(p.created_by)}</td>
                 <td className="px-4 py-3 text-xs text-gray-700 font-medium">{p.view_count ?? 0}</td>
                 <td className="px-4 py-3 text-xs text-gray-700 font-medium">{p.unique_viewer_count ?? 0}</td>
                 <td className="px-4 py-3 text-xs text-gray-700 font-medium">{p.save_count ?? 0}</td>
@@ -668,6 +720,8 @@ export default function Properties() {
                   {detail.property_condition && <DetailRow icon={<Tag size={13} />} label="Condition" value={detail.property_condition === 'new' ? 'New Property' : 'Resale'} />}
                   {detail.contact_phone && <DetailRow icon={<Tag size={13} />} label="Contact" value={detail.contact_phone} />}
                   {detail.owner_contact && <DetailRow icon={<Phone size={13} />} label="Owner Contact" value={detail.owner_contact} />}
+                  <DetailRow icon={<UsersIcon size={13} />} label="Agent" value={agentName(detail.user_id)} />
+                  <DetailRow icon={<Pencil size={13} />} label="Created by" value={creatorName(detail.created_by)} />
                   {detail.parking_spaces && <DetailRow icon={<Car size={13} />} label="Parking" value={`${detail.parking_spaces} spaces`} />}
                   {detail.year_built && <DetailRow icon={<Calendar size={13} />} label="Year built" value={detail.year_built} />}
                   {detail.zoning && <DetailRow icon={<Building2 size={13} />} label="Zoning" value={detail.zoning} />}
@@ -909,6 +963,14 @@ export default function Properties() {
                   <Field label="Property type" value={form.type} onChange={v => setForm((f:any)=>({...f,type:v}))} options={[{value:'apartment',label:'Apartment'},{value:'house',label:'Individual House'},{value:'villa',label:'Villa'},{value:'land',label:'Land'},{value:'commercial',label:'Commercial'}]} />
                   <Field label="Listing type" value={form.listing_type} onChange={v => setForm((f:any)=>({...f,listing_type:v}))} options={[{value:'sale',label:'For Sale'},{value:'lease',label:'For Lease'}]} />
                   {!agentId && <Field label="Status" value={form.status} onChange={v => setForm((f:any)=>({...f,status:v}))} options={['active','pending','sold','leased'].map(v=>({value:v,label:v.charAt(0).toUpperCase()+v.slice(1)}))} />}
+                  {!agentId && (
+                    <Field
+                      label="Assigned agent"
+                      value={form.user_id ?? ''}
+                      onChange={v => setForm((f:any)=>({...f,user_id:v}))}
+                      options={[{ value: '', label: 'Unassigned' }, ...agentOptions.map(a => ({ value: a.id, label: a.name || a.email }))]}
+                    />
+                  )}
                   <PhoneField label="Contact phone *" value={form.contact_phone} onChange={v => setForm((f:any)=>({...f,contact_phone:v}))} suggestions={recentPhones} />
                   <Field label="Owner contact" value={form.owner_contact} onChange={v => setForm((f:any)=>({...f,owner_contact:v}))} />
                   <Field label="New or Resale" value={form.property_condition} onChange={v => setForm((f:any)=>({...f,property_condition:v}))} options={CONDITION_OPTIONS} />
