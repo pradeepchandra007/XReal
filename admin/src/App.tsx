@@ -51,11 +51,8 @@ function AppRoutes() {
             ? <Navigate to="/properties" replace />
             : <Users />
         } />
-        <Route path="inquiries" element={
-          role === 'agent'
-            ? <Navigate to="/properties" replace />
-            : <Inquiries />
-        } />
+        {/* Agents see inquiries too — scoped to their own listings inside the page */}
+        <Route path="inquiries" element={<Inquiries />} />
         <Route path="messages" element={
           role === 'agent'
             ? <Navigate to={defaultPath} replace />

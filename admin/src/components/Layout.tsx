@@ -11,7 +11,7 @@ const NAV = [
   { to: '/employees', label: 'Employees', icon: UserCheck, roles: ['admin'] },
   { to: '/agents', label: 'Agents', icon: UserCircle2, roles: ['admin'] },
   { to: '/users', label: 'Users', icon: Users, roles: ['admin', 'employee'] },
-  { to: '/inquiries', label: 'Inquiries', icon: MessageSquare, roles: ['admin', 'employee'] },
+  { to: '/inquiries', label: 'Inquiries', icon: MessageSquare, roles: ['admin', 'employee', 'agent'] },
   { to: '/messages', label: 'Contact Messages', icon: Mail, roles: ['admin', 'employee'] },
   { to: '/plans', label: 'Plans', icon: CreditCard, roles: ['admin'] },
   { to: '/geo-usage', label: 'Search Lookups', icon: Globe, roles: ['admin'] },

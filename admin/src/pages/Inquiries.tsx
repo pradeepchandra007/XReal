@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabaseAdmin } from '../lib/supabase'
+import { useAuth } from '../context/AuthContext'
 import { Search, MessageSquare, ChevronDown, ChevronUp, Phone, Check, Copy, UserPlus, X, Building2, ExternalLink } from 'lucide-react'
 
 const STATUS_OPTIONS = ['pending', 'answered', 'closed']
@@ -25,6 +26,9 @@ async function attachAgentNames(list: any[]) {
 
 export default function Inquiries() {
   const navigate = useNavigate()
+  const { role, session } = useAuth()
+  // Agents only ever see inquiries on their own listings
+  const agentId = role === 'agent' ? session?.user?.id : null
   const [searchParams, setSearchParams] = useSearchParams()
   const [rows, setRows] = useState<any[]>([])
   const [search, setSearch] = useState('')
@@ -41,21 +45,32 @@ export default function Inquiries() {
   // Agents are profiles with role 'agent'; an inquiry belongs to whichever
   // agent owns the property it was made against.
   useEffect(() => {
+    if (agentId) return   // every row is already theirs; nothing to filter by
     supabaseAdmin.from('profiles').select('id, name, email').eq('role', 'agent').order('name')
       .then(({ data, error }) => {
         if (error) { console.error('Agent options load error:', error); return }
         setAgentOptions(data ?? [])
       })
-  }, [])
+  }, [agentId])
 
   async function load() {
     setLoading(true)
     setLoadError(null)
-    const query = supabaseAdmin
+    // `!inner` makes the property join a filter rather than an optional embed,
+    // so scoping an agent to their own listings happens in SQL, not after the
+    // fact — otherwise they'd still receive every row over the wire.
+    let query = supabaseAdmin
       .from('inquiries')
-      .select('*, property:properties(id, title, city, contact_phone, owner_contact, images, user_id)')
+      .select(
+        agentId
+          ? '*, property:properties!inner(id, title, city, contact_phone, owner_contact, images, user_id)'
+          : '*, property:properties(id, title, city, contact_phone, owner_contact, images, user_id)'
+      )
       .order('created_at', { ascending: false })
-    const { data, error } = filter !== 'all' ? await query.eq('status', filter) : await query
+    if (agentId) query = query.eq('property.user_id', agentId)
+    if (filter !== 'all') query = query.eq('status', filter)
+
+    const { data, error } = await query
     if (error) {
       console.error('Inquiries load error:', error)
       setLoadError(`${error.message} (code: ${error.code})`)
@@ -179,7 +194,7 @@ export default function Inquiries() {
           <thead>
             <tr className="border-b border-gray-100 bg-gray-50">
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Property</th>
-              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Agent</th>
+              {!agentId && <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Agent</th>}
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Phone</th>
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Message</th>
               <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500">Status</th>
@@ -188,9 +203,9 @@ export default function Inquiries() {
           </thead>
           <tbody className="divide-y divide-gray-50">
             {loading ? (
-              <tr><td colSpan={6} className="px-4 py-8 text-center text-xs text-gray-400">Loading…</td></tr>
+              <tr><td colSpan={agentId ? 5 : 6} className="px-4 py-8 text-center text-xs text-gray-400">Loading…</td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={6} className="px-4 py-8 text-center text-xs text-gray-400">No inquiries found</td></tr>
+              <tr><td colSpan={agentId ? 5 : 6} className="px-4 py-8 text-center text-xs text-gray-400">No inquiries found</td></tr>
             ) : filtered.map(inq => (
               <tr
                 key={inq.id}
@@ -212,9 +227,11 @@ export default function Inquiries() {
                     </div>
                   </div>
                 </td>
-                <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
-                  {inq.property?.agent_name ?? 'Unassigned'}
-                </td>
+                {!agentId && (
+                  <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
+                    {inq.property?.agent_name ?? 'Unassigned'}
+                  </td>
+                )}
                 <td className="px-4 py-3 text-sm text-gray-700">{inq.phone ?? '—'}</td>
                 <td className="px-4 py-3 text-xs text-gray-500 max-w-[200px]">
                   <p className="truncate">{inq.message ?? '—'}</p>
