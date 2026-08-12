@@ -10,6 +10,7 @@ function mapProperty(row: any): Property {
     parkingSpaces: row.parking_spaces ?? row.parkingSpaces,
     yearBuilt: row.year_built ?? row.yearBuilt,
     contactPhone: row.contact_phone ?? row.contactPhone,
+    agentPhone: row.agent_phone ?? row.agentPhone,
     userId: row.user_id ?? row.userId,
     createdAt: row.created_at ?? row.createdAt,
     updatedAt: row.updated_at ?? row.updatedAt,

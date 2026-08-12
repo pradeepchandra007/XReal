@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { supabase, supabaseAdmin } from '../lib/supabase'
-import { Building2, UserCheck, Users, MessageSquare, MapPin, ExternalLink, X, Star, Car, Calendar, Tag, ChevronDown, Check } from 'lucide-react'
+import { Building2, UserCheck, Users, MessageSquare, MapPin, ExternalLink, X, Star, Car, Calendar, Tag, ChevronDown, Check, Eye, Bookmark, UserCircle, TrendingUp } from 'lucide-react'
 
 const STATUS_OPTIONS = ['active', 'pending', 'sold', 'leased']
 const STATUS_STYLE: Record<string, { badge: string; dot: string }> = {
@@ -60,10 +60,15 @@ function PropertyStatusPicker({ status, onChange }: { status: string; onChange: 
 interface Stats {
   properties: number; agents: number; users: number; inquiries: number
   activeListings: number; pendingInquiries: number
+  totalViews: number; uniqueViewers: number; totalSaves: number
+  savedListings: number; viewedListings: number
 }
 
 export default function Dashboard() {
-  const [stats, setStats] = useState<Stats>({ properties: 0, agents: 0, users: 0, inquiries: 0, activeListings: 0, pendingInquiries: 0 })
+  const [stats, setStats] = useState<Stats>({
+    properties: 0, agents: 0, users: 0, inquiries: 0, activeListings: 0, pendingInquiries: 0,
+    totalViews: 0, uniqueViewers: 0, totalSaves: 0, savedListings: 0, viewedListings: 0,
+  })
   const [recentProperties, setRecentProperties] = useState<any[]>([])
   const [recentInquiries, setRecentInquiries] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -84,6 +89,7 @@ export default function Dashboard() {
       const [
         { count: propCount }, { count: agentCount }, { count: userCount }, { count: inqCount },
         { count: activeCount }, { count: pendingCount },
+        { data: engagementRows }, { data: viewerRows }, { count: saveCount },
       ] = await Promise.all([
         supabase.from('properties').select('*', { count: 'exact', head: true }),
         supabase.from('agents').select('*', { count: 'exact', head: true }),
@@ -91,11 +97,24 @@ export default function Dashboard() {
         supabaseAdmin.from('inquiries').select('*', { count: 'exact', head: true }),
         supabase.from('properties').select('*', { count: 'exact', head: true }).eq('status', 'active'),
         supabaseAdmin.from('inquiries').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+        // Per-listing counters, summed for platform totals
+        supabase.from('properties').select('view_count, save_count'),
+        // Distinct people who've viewed anything — the per-listing unique counts
+        // can't just be summed, since one person viewing 3 listings counts 3 times
+        supabaseAdmin.from('property_views').select('user_id'),
+        supabaseAdmin.from('saved_properties').select('*', { count: 'exact', head: true }),
       ])
+
+      const engagement = engagementRows ?? []
       setStats({
         properties: propCount ?? 0, agents: agentCount ?? 0,
         users: userCount ?? 0, inquiries: inqCount ?? 0,
         activeListings: activeCount ?? 0, pendingInquiries: pendingCount ?? 0,
+        totalViews: engagement.reduce((s, r: any) => s + (r.view_count ?? 0), 0),
+        viewedListings: engagement.filter((r: any) => (r.view_count ?? 0) > 0).length,
+        savedListings: engagement.filter((r: any) => (r.save_count ?? 0) > 0).length,
+        uniqueViewers: new Set((viewerRows ?? []).map((r: any) => r.user_id).filter(Boolean)).size,
+        totalSaves: saveCount ?? 0,
       })
 
       // Recent properties
@@ -132,6 +151,18 @@ export default function Dashboard() {
     { label: 'Agents', value: stats.agents, sub: 'on platform', icon: UserCheck },
   ]
 
+  const ENGAGEMENT_STATS = [
+    { label: 'Total Views', value: stats.totalViews, sub: `across ${stats.viewedListings} listing${stats.viewedListings === 1 ? '' : 's'}`, icon: Eye },
+    { label: 'Unique Viewers', value: stats.uniqueViewers, sub: 'distinct signed-in users', icon: UserCircle },
+    { label: 'Saves', value: stats.totalSaves, sub: `on ${stats.savedListings} listing${stats.savedListings === 1 ? '' : 's'}`, icon: Bookmark },
+    {
+      label: 'Avg Views / Listing',
+      value: stats.viewedListings ? Math.round((stats.totalViews / stats.viewedListings) * 10) / 10 : 0,
+      sub: 'among viewed listings',
+      icon: TrendingUp,
+    },
+  ]
+
   return (
     <div className="p-6 max-w-6xl">
 
@@ -142,9 +173,23 @@ export default function Dashboard() {
       </div>
 
       {/* Stat cards */}
-      <div className="grid grid-cols-4 gap-4 mb-8">
+      <div className="grid grid-cols-4 gap-4 mb-4">
         {STATS.map(({ label, value, sub, icon: Icon }) => (
           <div key={label} className="border border-gray-200 rounded-lg p-4 bg-white hover:border-gray-300 transition-colors">
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-xs text-gray-500 font-medium">{label}</p>
+              <Icon size={14} className="text-gray-400" />
+            </div>
+            <p className="text-2xl font-semibold text-gray-900 mb-0.5">{loading ? '—' : value}</p>
+            <p className="text-xs text-gray-400">{sub}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Engagement stats */}
+      <div className="grid grid-cols-4 gap-4 mb-8">
+        {ENGAGEMENT_STATS.map(({ label, value, sub, icon: Icon }) => (
+          <div key={label} className="border border-gray-200 rounded-lg p-4 bg-gray-50/60 hover:border-gray-300 transition-colors">
             <div className="flex items-center justify-between mb-3">
               <p className="text-xs text-gray-500 font-medium">{label}</p>
               <Icon size={14} className="text-gray-400" />

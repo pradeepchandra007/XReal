@@ -1,7 +1,9 @@
 -- Who originally created a listing. Distinct from user_id, which is now the
 -- *assigned* agent and can be reassigned by an admin — without this, the
 -- original creator would be lost on reassignment.
-alter table public.properties add column if not exists created_by uuid references public.profiles(id) on delete set null;
+-- References auth.users (not profiles): created_by comes from auth.uid(), and
+-- admin accounts created directly in Supabase Auth have no profiles row.
+alter table public.properties add column if not exists created_by uuid references auth.users(id) on delete set null;
 
 -- Backfill: before reassignment existed, the poster was the owner.
 update public.properties set created_by = user_id where created_by is null and user_id is not null;

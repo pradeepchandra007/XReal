@@ -23,6 +23,7 @@ export interface Property {
   parkingSpaces?: number;
   yearBuilt?: number;
   contactPhone?: string;
+  agentPhone?: string;
   userId: string;
   createdAt: string;
   updatedAt: string;
