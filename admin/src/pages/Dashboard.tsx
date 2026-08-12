@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { supabase, supabaseAdmin } from '../lib/supabase'
-import { Building2, UserCheck, Users, MessageSquare, MapPin, ExternalLink, X, Star, Pencil, Car, Calendar, Tag, ChevronDown, Check } from 'lucide-react'
+import { Building2, UserCheck, Users, MessageSquare, MapPin, ExternalLink, X, Star, Car, Calendar, Tag, ChevronDown, Check } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 
 const STATUS_OPTIONS = ['active', 'pending', 'sold', 'leased']
@@ -260,17 +260,9 @@ export default function Dashboard() {
                 />
                 {detail.featured && <span className="flex items-center gap-1 text-xs text-amber-500 font-semibold"><Star size={11} className="fill-amber-400" />Featured</span>}
               </div>
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => { setDetail(null); navigate(`/properties?edit=${detail.id}`) }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100 rounded-md transition-colors"
-                >
-                  <Pencil size={12} /> Edit
-                </button>
-                <button onClick={() => setDetail(null)} className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition-colors">
-                  <X size={16} />
-                </button>
-              </div>
+              <button onClick={() => setDetail(null)} className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition-colors">
+                <X size={16} />
+              </button>
             </div>
 
             <div className="flex-1 overflow-y-auto">
