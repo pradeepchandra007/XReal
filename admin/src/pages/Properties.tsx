@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, KeyboardEvent, useCallback } from '
 import { useSearchParams } from 'react-router-dom'
 import { supabase, supabaseAdmin } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
-import { Plus, Pencil, Trash2, Search, X, Upload, ImagePlus, ChevronDown, ChevronUp, Check, MapPin, Building2, DollarSign, Calendar, Car, Tag, Star, ZoomIn, ChevronLeft, ChevronRight, Navigation, MessageSquare, Phone, Eye, Users as UsersIcon } from 'lucide-react'
+import { Plus, Pencil, Trash2, Search, X, Upload, ImagePlus, ChevronDown, ChevronUp, Check, MapPin, Building2, DollarSign, Calendar, Car, Tag, Star, ZoomIn, ChevronLeft, ChevronRight, Navigation, MessageSquare, Phone, Eye, Bookmark, Users as UsersIcon } from 'lucide-react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 
@@ -57,6 +57,8 @@ export default function Properties() {
   const [pendingInquiryCounts, setPendingInquiryCounts] = useState<Record<string, number>>({})
   const [detailInquiries, setDetailInquiries] = useState<any[]>([])
   const [detailInquiriesLoading, setDetailInquiriesLoading] = useState(false)
+  const [detailSavers, setDetailSavers] = useState<any[]>([])
+  const [detailSaversLoading, setDetailSaversLoading] = useState(false)
   const [sort, setSort] = useState<{ key: 'created_at' | 'view_count' | 'unique_viewer_count'; dir: 'asc' | 'desc' }>({ key: 'created_at', dir: 'desc' })
 
   function toggleSort(key: 'view_count' | 'unique_viewer_count') {
@@ -99,6 +101,31 @@ export default function Properties() {
     }
   }
 
+  // Who saved/bookmarked this listing. saved_properties is RLS-restricted to
+  // each row's owner, so this needs the service-role client. Profile names are
+  // fetched separately rather than via an embed, since PostgREST can't be
+  // relied on to expose that relationship.
+  async function loadDetailSavers(propertyId: string) {
+    setDetailSaversLoading(true)
+    setDetailSavers([])
+    const { data, error } = await supabaseAdmin
+      .from('saved_properties')
+      .select('user_id, saved_at')
+      .eq('property_id', propertyId)
+      .order('saved_at', { ascending: false })
+    if (error) { console.error('Detail savers load error:', error); setDetailSaversLoading(false); return }
+
+    const rows = data ?? []
+    const ids = [...new Set(rows.map((r: any) => r.user_id).filter(Boolean))]
+    let profileById = new Map<string, any>()
+    if (ids.length) {
+      const { data: profiles } = await supabaseAdmin.from('profiles').select('id, name, email, avatar').in('id', ids)
+      profileById = new Map((profiles ?? []).map((p: any) => [p.id, p]))
+    }
+    setDetailSavers(rows.map((r: any) => ({ ...r, profile: profileById.get(r.user_id) ?? null })))
+    setDetailSaversLoading(false)
+  }
+
   async function loadDetailInquiries(propertyId: string) {
     setDetailInquiriesLoading(true)
     setDetailInquiries([])
@@ -118,7 +145,7 @@ export default function Properties() {
     if (!propertyId) return
     supabase.from('properties').select('*').eq('id', propertyId).single().then(({ data, error }) => {
       if (error) { console.error('Deep-link property load error:', error); return }
-      if (data) { setDetail(data); loadDetailInquiries(data.id) }
+      if (data) { setDetail(data); loadDetailInquiries(data.id); loadDetailSavers(data.id) }
     })
     // Clear the param so it doesn't re-trigger / persist in the URL
     setSearchParams(prev => { prev.delete('propertyId'); return prev }, { replace: true })
@@ -370,7 +397,7 @@ export default function Properties() {
             ) : rows.length === 0 ? (
               <tr><td colSpan={10} className="px-4 py-8 text-center text-xs text-gray-400">No properties found</td></tr>
             ) : rows.map(p => (
-              <tr key={p.id} onClick={() => { setDetail(p); loadDetailInquiries(p.id) }}
+              <tr key={p.id} onClick={() => { setDetail(p); loadDetailInquiries(p.id); loadDetailSavers(p.id) }}
                 className={`transition-colors cursor-pointer ${pendingInquiryCounts[p.id] ? 'bg-amber-50/60 hover:bg-amber-50' : 'hover:bg-gray-50/50'}`}>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2.5">
@@ -598,7 +625,7 @@ export default function Properties() {
               {/* Engagement */}
               <div className="px-6 py-5 border-b border-gray-100">
                 <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-3">Engagement</p>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-3 gap-3">
                   <div className="bg-gray-50 rounded-xl px-4 py-3">
                     <div className="flex items-center gap-1.5 text-gray-400 mb-1">
                       <Eye size={13} />
@@ -609,10 +636,52 @@ export default function Properties() {
                   <div className="bg-gray-50 rounded-xl px-4 py-3">
                     <div className="flex items-center gap-1.5 text-gray-400 mb-1">
                       <UsersIcon size={13} />
-                      <span className="text-[10px] font-semibold uppercase">Unique Viewers</span>
+                      <span className="text-[10px] font-semibold uppercase">Viewers</span>
                     </div>
                     <p className="text-lg font-bold text-gray-900">{detail.unique_viewer_count ?? 0}</p>
                   </div>
+                  <div className="bg-gray-50 rounded-xl px-4 py-3">
+                    <div className="flex items-center gap-1.5 text-gray-400 mb-1">
+                      <Bookmark size={13} />
+                      <span className="text-[10px] font-semibold uppercase">Saves</span>
+                    </div>
+                    <p className="text-lg font-bold text-gray-900">
+                      {detailSaversLoading ? '…' : detailSavers.length}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Who saved it */}
+                <div className="mt-4">
+                  <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-2">Saved by</p>
+                  {detailSaversLoading ? (
+                    <p className="text-xs text-gray-400">Loading…</p>
+                  ) : detailSavers.length === 0 ? (
+                    <p className="text-xs text-gray-400">No one has saved this listing yet.</p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {detailSavers.map((s: any) => (
+                        <div key={s.user_id} className="flex items-center gap-2.5 bg-gray-50 rounded-lg px-3 py-2">
+                          {s.profile?.avatar ? (
+                            <img src={s.profile.avatar} alt="" className="w-7 h-7 rounded-full object-cover flex-shrink-0" />
+                          ) : (
+                            <div className="w-7 h-7 rounded-full bg-[#3ECF8E]/10 flex items-center justify-center flex-shrink-0">
+                              <span className="text-[10px] font-bold text-[#3ECF8E]">
+                                {(s.profile?.name ?? '?').charAt(0).toUpperCase()}
+                              </span>
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-medium text-gray-800 truncate">{s.profile?.name ?? 'Unknown user'}</p>
+                            {s.profile?.email && <p className="text-[10px] text-gray-400 truncate">{s.profile.email}</p>}
+                          </div>
+                          <span className="text-[10px] text-gray-400 flex-shrink-0">
+                            {new Date(s.saved_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
 
