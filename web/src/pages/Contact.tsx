@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Mail, Phone, MapPin, Send } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { isValidPhone, PHONE_ERROR } from '../lib/phone'
 
 export default function Contact() {
   const [form, setForm] = useState({ name: '', phone: '', subject: '', message: '' })
@@ -14,6 +15,10 @@ export default function Contact() {
     e.preventDefault()
     if (!form.name.trim() || !form.phone.trim() || !form.message.trim()) {
       setError('Please fill in all required fields.')
+      return
+    }
+    if (!isValidPhone(form.phone)) {
+      setError(PHONE_ERROR)
       return
     }
     setSending(true)
@@ -106,8 +111,8 @@ export default function Contact() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-body mb-1.5">Mobile Number <span className="text-red-500">*</span></label>
-                  <input type="tel" value={form.phone} onChange={e => set('phone', e.target.value)}
-                    placeholder="+91 98765 43210"
+                  <input type="tel" inputMode="numeric" maxLength={15} value={form.phone} onChange={e => set('phone', e.target.value)}
+                    placeholder="98765 43210"
                     className="w-full px-3 py-2.5 rounded-xl border border-border bg-white text-body text-sm focus:outline-none focus:border-primary transition-colors" />
                 </div>
               </div>

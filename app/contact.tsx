@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
+import { isValidPhone, PHONE_ERROR } from '@/lib/phone';
 import { useAuthStore } from '@/store/authStore';
 import { Colors, Shadows } from '@/constants/Colors';
 
@@ -22,6 +23,10 @@ export default function ContactScreen() {
   const submit = async () => {
     if (!form.name.trim() || !form.phone.trim() || !form.message.trim()) {
       setError('Please fill in all required fields.');
+      return;
+    }
+    if (!isValidPhone(form.phone)) {
+      setError(PHONE_ERROR);
       return;
     }
     setSending(true);
@@ -84,7 +89,7 @@ export default function ContactScreen() {
           ) : (
             <View style={styles.formCard}>
               <Field label="Name *" value={form.name} onChange={v => set('name', v)} placeholder="Your name" />
-              <Field label="Mobile Number *" value={form.phone} onChange={v => set('phone', v)} placeholder="+91 98765 43210" keyboardType="phone-pad" />
+              <Field label="Mobile Number *" value={form.phone} onChange={v => set('phone', v)} placeholder="10-digit mobile number" keyboardType="phone-pad" />
               <Field label="Subject" value={form.subject} onChange={v => set('subject', v)} placeholder="How can we help?" />
               <Field label="Message *" value={form.message} onChange={v => set('message', v)} placeholder="Tell us more…" multiline />
 
