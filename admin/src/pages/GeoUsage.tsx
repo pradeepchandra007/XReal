@@ -349,14 +349,18 @@ export default function GeoUsage() {
             No lookups recorded yet — search for a place on the site to generate data.
           </p>
         ) : (
-          <div className="flex items-end gap-1 h-48">
+          // items-stretch (not items-end): each column must fill the row's
+          // height, otherwise the percentage-height bars inside resolve
+          // against an auto-height parent and collapse to nothing.
+          <div className="flex items-stretch gap-1 h-48">
             {dayList.map(([day, v]) => {
               const total = v.properties + v.places + v.photon + v.none
               return (
-                <div key={day} className="flex-1 flex flex-col justify-end group relative min-w-0">
+                <div key={day} className="flex-1 h-full flex flex-col justify-end group relative min-w-0">
+                  {/* minHeight keeps a quiet day visible next to a busy one */}
                   <div
                     className="w-full flex flex-col-reverse rounded-t overflow-hidden"
-                    style={{ height: `${(total / maxDay) * 100}%` }}
+                    style={{ height: `${(total / maxDay) * 100}%`, minHeight: total > 0 ? 3 : 0 }}
                   >
                     {SOURCES.map(s => v[s.key] > 0 && (
                       <div
