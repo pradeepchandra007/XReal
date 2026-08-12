@@ -337,7 +337,6 @@ export default function Properties() {
   async function save() {
     if (!form.title?.trim()) { alert('Title is required'); return }
     if (!form.property_condition) { alert('Please select New Property or Resale'); return }
-    if (form.type !== 'land' && form.type !== 'commercial' && !form.bhk) { alert('Please select BHK'); return }
     // Agents implicitly own their own listings; admins must pick one, since the
     // public Call button has no number to dial without an assigned agent.
     if (!agentId && !form.user_id) { alert('Please assign an agent'); return }
