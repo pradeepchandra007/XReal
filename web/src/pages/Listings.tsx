@@ -1,13 +1,15 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { SlidersHorizontal, X } from 'lucide-react'
+import { SlidersHorizontal, X, MapPin } from 'lucide-react'
 import SearchBar from '../components/SearchBar'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import PropertyCard from '../components/PropertyCard'
+import { resolvePlace, boundingBox, distanceKm } from '../lib/geo'
 import type { Property } from '../types'
 
 const PAGE_SIZE = 12
+const RADIUS_OPTIONS = [5, 10, 25]
 const TYPES = ['apartment', 'house', 'villa', 'land', 'commercial']
 const PRICE_RANGES = [
   { label: 'Under ₹25L',   min: 0,          max: 2500000 },
@@ -35,6 +37,9 @@ export default function Listings() {
   const [selectedTypes, setSelectedTypes] = useState<string[]>(params.get('type') ? [params.get('type')!] : [])
   const [listingType, setListingType] = useState('')
   const [priceRange, setPriceRange] = useState<null | typeof PRICE_RANGES[0]>(null)
+  const [radiusKm, setRadiusKm] = useState(10)
+  const [nearby, setNearby] = useState<Array<Property & { _distanceKm: number }>>([])
+  const [nearbyLoading, setNearbyLoading] = useState(false)
 
   // Sync from URL params on navigation
   useEffect(() => {
@@ -86,6 +91,48 @@ export default function Listings() {
     return () => { cancelled = true }
   }, [selectedTypes, listingType, priceRange, queries])
 
+  // Nearby results: resolve the searched place to coordinates, then pull active
+  // listings inside a bounding box around it. The box is a cheap indexed
+  // pre-filter — the exact circular radius is applied below with distanceKm.
+  useEffect(() => {
+    let cancelled = false
+
+    if (!queries.length) { setNearby([]); return }
+
+    const run = async () => {
+      setNearbyLoading(true)
+      // Use the most recently added search term as the centre
+      const centre = await resolvePlace(queries[queries.length - 1])
+      if (cancelled) return
+      if (!centre) { setNearby([]); setNearbyLoading(false); return }
+
+      const box = boundingBox(centre, radiusKm)
+      let q = supabase.from('properties').select('*').eq('status', 'active')
+        .gte('latitude', box.minLat).lte('latitude', box.maxLat)
+        .gte('longitude', box.minLng).lte('longitude', box.maxLng)
+      // Respect the other active filters so "nearby" isn't a loophole around them
+      if (selectedTypes.length) q = q.in('type', selectedTypes)
+      if (listingType) q = q.eq('listing_type', listingType)
+      if (priceRange) q = q.gte('price', priceRange.min).lte('price', priceRange.max)
+
+      const { data } = await q.limit(100)
+      if (cancelled) return
+
+      // Exact matches are removed at render time, not here — otherwise this
+      // would depend on `properties` and refetch on every infinite-scroll page.
+      const withDistance = ((data ?? []) as Property[])
+        .map(p => ({ ...p, _distanceKm: distanceKm(centre, { lat: Number(p.latitude), lng: Number(p.longitude) }) }))
+        .filter(p => Number.isFinite(p._distanceKm) && p._distanceKm <= radiusKm)
+        .sort((a, b) => a._distanceKm - b._distanceKm)
+
+      setNearby(withDistance)
+      setNearbyLoading(false)
+    }
+
+    run()
+    return () => { cancelled = true }
+  }, [queries, radiusKm, selectedTypes, listingType, priceRange])
+
   // Load more on scroll
   const loadMore = useCallback(async () => {
     if (loadingMore || !hasMore) return
@@ -135,6 +182,10 @@ export default function Listings() {
 
   const clearFilters = () => { setSelectedTypes([]); setListingType(''); setPriceRange(null); setQueries([]); setSearchInput('') }
   const hasFilters = !!(selectedTypes.length || listingType || priceRange || queries.length)
+
+  // Drop anything already shown as an exact text match
+  const loadedIds = new Set(properties.map(p => p.id))
+  const nearbyResults = nearby.filter(p => !loadedIds.has(p.id))
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-10">
@@ -236,6 +287,21 @@ export default function Listings() {
               ))}
             </div>
           </div>
+          {queries.length > 0 && (
+            <div>
+              <p className="text-xs font-semibold text-secondary uppercase tracking-wider mb-3">Nearby Radius</p>
+              <div className="flex gap-2">
+                {RADIUS_OPTIONS.map(r => (
+                  <button key={r} onClick={() => setRadiusKm(r)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border ${
+                      radiusKm === r ? 'bg-primary border-primary text-white' : 'border-border text-secondary hover:text-body bg-white'
+                    }`}>
+                    {r} km
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {hasFilters && (
             <div className="md:col-span-3 flex justify-end">
               <button onClick={clearFilters} className="flex items-center gap-1 text-xs text-secondary hover:text-body">
@@ -250,18 +316,20 @@ export default function Listings() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {[...Array(6)].map((_, i) => <div key={i} className="bg-white rounded-2xl h-72 animate-pulse border border-border" />)}
         </div>
-      ) : properties.length === 0 ? (
+      ) : properties.length === 0 && nearbyResults.length === 0 ? (
         <div className="text-center py-24 text-secondary">
           <p className="text-lg mb-2">No properties found</p>
           {hasFilters && <button onClick={clearFilters} className="text-primary text-sm font-medium">Clear filters</button>}
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {properties.map(p => (
-              <PropertyCard key={p.id} property={p} isSaved={savedIds.has(p.id)} onToggleSave={user ? () => toggleSaved(p.id) : undefined} />
-            ))}
-          </div>
+          {properties.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {properties.map(p => (
+                <PropertyCard key={p.id} property={p} isSaved={savedIds.has(p.id)} onToggleSave={user ? () => toggleSaved(p.id) : undefined} />
+              ))}
+            </div>
+          )}
 
           {/* Infinite scroll sentinel */}
           <div ref={sentinelRef} className="h-16 flex items-center justify-center mt-6">
@@ -276,6 +344,45 @@ export default function Listings() {
               <p className="text-xs text-secondary">All {total} listings loaded</p>
             )}
           </div>
+
+          {/* Nearby — listings that didn't match the text but are close by */}
+          {!hasMore && nearbyResults.length > 0 && (
+            <section className="mt-6 pt-8 border-t border-border">
+              <div className="flex items-center justify-between gap-4 mb-1 flex-wrap">
+                <h2 className="text-xl font-bold text-body flex items-center gap-2">
+                  <MapPin size={18} className="text-primary" />
+                  Nearby properties
+                </h2>
+                <div className="flex gap-1.5">
+                  {RADIUS_OPTIONS.map(r => (
+                    <button key={r} onClick={() => setRadiusKm(r)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors border ${
+                        radiusKm === r ? 'bg-primary border-primary text-white' : 'border-border text-secondary hover:text-body bg-white'
+                      }`}>
+                      {r} km
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="text-secondary text-sm mb-6">
+                Within {radiusKm} km of {queries[queries.length - 1]}
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {nearbyResults.map(p => (
+                  <div key={p.id} className="relative">
+                    <span className="absolute top-3 right-3 z-10 bg-white/95 backdrop-blur text-body text-[11px] font-semibold px-2 py-1 rounded-full shadow-sm">
+                      {p._distanceKm < 1 ? `${Math.round(p._distanceKm * 1000)} m` : `${p._distanceKm.toFixed(1)} km`} away
+                    </span>
+                    <PropertyCard property={p} isSaved={savedIds.has(p.id)} onToggleSave={user ? () => toggleSaved(p.id) : undefined} />
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {nearbyLoading && properties.length === 0 && (
+            <p className="text-center text-sm text-secondary py-8">Looking for nearby properties…</p>
+          )}
         </>
       )}
     </div>

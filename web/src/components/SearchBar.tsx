@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Search, MapPin, Home, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { suggestPlaces, getCurrentLocation } from '../lib/geo'
 
 interface Suggestion {
   type: 'city' | 'property'
@@ -9,6 +10,7 @@ interface Suggestion {
   sub?: string
   id?: string
 }
+
 
 interface Props {
   large?: boolean
@@ -58,22 +60,25 @@ export default function SearchBar({ large, onSearch, value: controlledValue }: P
         .in('type', ['apartment', 'house', 'villa', 'land', 'commercial'])
         .limit(10)
 
-      if (!data) return
-
       // Deduplicate cities/areas
       const citySet = new Set<string>()
       const citySuggestions: Suggestion[] = []
       const propertySuggestions: Suggestion[] = []
 
-      for (const p of data) {
+      // Don't bail on a null/errored result — the place-name fallback below
+      // is exactly what should run when we have no local matches.
+      for (const p of data ?? []) {
         if (p.city?.toLowerCase().includes(q) && !citySet.has(p.city)) {
           citySet.add(p.city)
           citySuggestions.push({ type: 'city', label: p.city, sub: p.state })
         }
-        // Match address area (e.g. "Madhapur") — show as a location suggestion
+        // Match address area (e.g. "Kompally") — show as a location suggestion.
+        // Pick the comma-separated segment that actually contains the query;
+        // blindly taking the first one surfaces the street ("Plot 5") instead.
         if (p.address?.toLowerCase().includes(q)) {
-          const area = p.address.split(',')[0].trim() // take first part of address
-          if (!citySet.has(area)) {
+          const segments = p.address.split(',').map((s: string) => s.trim()).filter(Boolean)
+          const area = segments.find((s: string) => s.toLowerCase().includes(q)) ?? segments[0]
+          if (area && !citySet.has(area)) {
             citySet.add(area)
             citySuggestions.push({ type: 'city', label: area, sub: p.city })
           }
@@ -83,7 +88,17 @@ export default function SearchBar({ large, onSearch, value: controlledValue }: P
         }
       }
 
-      const combined = [...citySuggestions.slice(0, 3), ...propertySuggestions.slice(0, 5)]
+      let cities = citySuggestions.slice(0, 3)
+
+      // Nothing local matched — offer the place itself so the user can still
+      // search it and get nearby results.
+      if (cities.length === 0) {
+        // Bias to the visitor's location when we have it, so results are local
+        const places = await suggestPlaces(query, await getCurrentLocation())
+        cities = places.slice(0, 3).map(name => ({ type: 'city' as const, label: name, sub: 'Search nearby' }))
+      }
+
+      const combined = [...cities, ...propertySuggestions.slice(0, 5)]
       setSuggestions(combined)
       setOpen(combined.length > 0)
       setActive(-1)
@@ -118,8 +133,8 @@ export default function SearchBar({ large, onSearch, value: controlledValue }: P
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     setOpen(false)
-    if (active >= 0 && suggestions[active]) {
-      pick(suggestions[active])
+    if (active >= 0 && visible[active]) {
+      pick(visible[active])
     } else if (query.trim()) {
       if (onSearch) {
         onSearch(query)
@@ -131,9 +146,12 @@ export default function SearchBar({ large, onSearch, value: controlledValue }: P
     }
   }
 
+  const hasQuery = query.trim().length >= 2
+  const visible = suggestions
+
   const handleKey = (e: React.KeyboardEvent) => {
     if (!open) return
-    if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => Math.min(a + 1, suggestions.length - 1)) }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => Math.min(a + 1, visible.length - 1)) }
     if (e.key === 'ArrowUp')   { e.preventDefault(); setActive(a => Math.max(a - 1, -1)) }
     if (e.key === 'Escape')    { setOpen(false); setActive(-1) }
   }
@@ -171,36 +189,38 @@ export default function SearchBar({ large, onSearch, value: controlledValue }: P
       </form>
 
       {/* Dropdown */}
-      {open && suggestions.length > 0 && (
+      {open && visible.length > 0 && (
         <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-border rounded-2xl shadow-lg overflow-hidden z-50">
           {/* Footer — clickable "Search all" at top */}
-          <button
-            onMouseDown={() => {
-              setOpen(false)
-              if (query.trim()) {
-                if (onSearch) {
-                  onSearch(query)
-                  setQuery('')
-                } else {
-                  navigate(`/listings?q=${encodeURIComponent(query)}`)
-                  setQuery('')
+          {hasQuery && (
+            <button
+              onMouseDown={() => {
+                setOpen(false)
+                if (query.trim()) {
+                  if (onSearch) {
+                    onSearch(query)
+                    setQuery('')
+                  } else {
+                    navigate(`/listings?q=${encodeURIComponent(query)}`)
+                    setQuery('')
+                  }
                 }
-              }
-            }}
-            className="w-full flex items-center justify-between px-4 py-2.5 border-b border-border bg-surface2 hover:bg-primary/5 transition-colors"
-          >
-            <span className="text-xs text-muted">Search all results for</span>
-            <span className="text-xs font-semibold text-primary">"{query}" →</span>
-          </button>
+              }}
+              className="w-full flex items-center justify-between px-4 py-2.5 border-b border-border bg-surface2 hover:bg-primary/5 transition-colors"
+            >
+              <span className="text-xs text-muted">Search all results for</span>
+              <span className="text-xs font-semibold text-primary">"{query}" →</span>
+            </button>
+          )}
 
           {/* Cities group */}
-          {suggestions.some(s => s.type === 'city') && (
+          {visible.some(s => s.type === 'city') && (
             <>
               <div className="px-4 pt-3 pb-1">
                 <p className="text-[10px] font-bold text-muted uppercase tracking-widest">Cities</p>
               </div>
-              {suggestions.filter(s => s.type === 'city').map((s, i) => {
-                const idx = suggestions.indexOf(s)
+              {visible.filter(s => s.type === 'city').map((s, i) => {
+                const idx = visible.indexOf(s)
                 return (
                   <button
                     key={`city-${i}`}
@@ -221,13 +241,13 @@ export default function SearchBar({ large, onSearch, value: controlledValue }: P
           )}
 
           {/* Properties group */}
-          {suggestions.some(s => s.type === 'property') && (
+          {visible.some(s => s.type === 'property') && (
             <>
-              <div className={`px-4 pb-1 ${suggestions.some(s => s.type === 'city') ? 'pt-2 border-t border-border mt-1' : 'pt-3'}`}>
+              <div className={`px-4 pb-1 ${visible.some(s => s.type === 'city') ? 'pt-2 border-t border-border mt-1' : 'pt-3'}`}>
                 <p className="text-[10px] font-bold text-muted uppercase tracking-widest">Properties</p>
               </div>
-              {suggestions.filter(s => s.type === 'property').map((s, i) => {
-                const idx = suggestions.indexOf(s)
+              {visible.filter(s => s.type === 'property').map((s, i) => {
+                const idx = visible.indexOf(s)
                 return (
                   <button
                     key={`prop-${i}`}
@@ -255,6 +275,8 @@ export default function SearchBar({ large, onSearch, value: controlledValue }: P
 
 // Highlight matching substring
 function highlight(text: string, query: string) {
+  // Near-me suggestions have no query to highlight against
+  if (!query.trim()) return <span>{text}</span>
   const idx = text.toLowerCase().indexOf(query.toLowerCase())
   if (idx === -1) return <span>{text}</span>
   return (

@@ -1156,6 +1156,83 @@ function amenityIcon(name: string) {
   return Object.entries(AMENITY_ICONS).find(([k]) => n.includes(k))?.[1] ?? '✓'
 }
 
+/**
+ * Search a place by name and drop the map pin on it, so an admin doesn't have
+ * to hunt for an area by dragging. Uses Photon (OSM-based, handles partial
+ * words) biased to Hyderabad.
+ */
+function PlaceSearchBox({ onPick }: { onPick: (lat: number, lng: number) => void }) {
+  const [q, setQ] = useState('')
+  const [results, setResults] = useState<Array<{ label: string; lat: number; lng: number }>>([])
+  const [searching, setSearching] = useState(false)
+  const [open, setOpen] = useState(false)
+  const debounce = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    if (debounce.current) clearTimeout(debounce.current)
+    if (q.trim().length < 3) { setResults([]); setOpen(false); return }
+
+    debounce.current = setTimeout(async () => {
+      setSearching(true)
+      try {
+        const res = await fetch(
+          `https://photon.komoot.io/api/?limit=6&lang=en&lat=17.3850&lon=78.4867&q=${encodeURIComponent(q)}`
+        )
+        const json = await res.json()
+        const items = (json?.features ?? []).map((f: any) => {
+          const [lon, lat] = f.geometry?.coordinates ?? []
+          const p = f.properties ?? {}
+          // Build a readable label: "Kompally, Medchal, Telangana"
+          const parts = [p.name, p.district || p.city, p.state].filter(Boolean)
+          return { label: [...new Set(parts)].join(', '), lat: Number(lat), lng: Number(lon) }
+        }).filter((r: any) => r.label && Number.isFinite(r.lat) && Number.isFinite(r.lng))
+        setResults(items)
+        setOpen(items.length > 0)
+      } catch {
+        setResults([])
+      } finally {
+        setSearching(false)
+      }
+    }, 300)
+  }, [q])
+
+  return (
+    <div className="relative mb-2">
+      <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+      <input
+        value={q}
+        onChange={e => setQ(e.target.value)}
+        onFocus={() => results.length > 0 && setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        placeholder="Search a place to drop the pin…"
+        className="w-full pl-8 pr-8 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#3ECF8E]/30 focus:border-[#3ECF8E]"
+      />
+      {q && (
+        <button type="button" onClick={() => { setQ(''); setResults([]); setOpen(false) }}
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+          <X size={13} />
+        </button>
+      )}
+      {open && (
+        <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-[500] overflow-hidden max-h-56 overflow-y-auto">
+          {results.map((r, i) => (
+            <button
+              key={i}
+              type="button"
+              onMouseDown={() => { onPick(r.lat, r.lng); setQ(r.label); setOpen(false) }}
+              className="w-full flex items-start gap-2 px-3 py-2 text-left hover:bg-gray-50 transition-colors"
+            >
+              <MapPin size={12} className="text-[#3ECF8E] mt-0.5 shrink-0" />
+              <span className="text-xs text-gray-700">{r.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {searching && <p className="text-[10px] text-gray-400 mt-1">Searching…</p>}
+    </div>
+  )
+}
+
 // Read-only counterpart to AdminMapPicker — just shows where a listing is.
 function AdminMapView({ lat, lng }: { lat: number; lng: number }) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -1290,6 +1367,8 @@ function AdminMapPicker({ lat, lng, onChange, onReverseGeocode, savedLocations }
           {detecting ? 'Detecting…' : 'Use my location'}
         </button>
       </div>
+      <PlaceSearchBox onPick={(la, ln) => jumpTo(la, ln)} />
+
       {savedLocations && savedLocations.length > 0 && (
         <div className="mb-2">
           <p className="text-xs font-bold text-gray-800 mb-1.5">Select a previously used location</p>
