@@ -192,7 +192,17 @@ export default function Listings() {
       <div className="flex items-center justify-between mb-8 gap-4 flex-wrap">
         <div>
           <h1 className="text-3xl font-bold text-body">Properties</h1>
-          <p className="text-secondary text-sm mt-1">{loading ? '…' : `${total} listing${total !== 1 ? 's' : ''} found`}</p>
+          <p className="text-secondary text-sm mt-1">
+            {loading
+              ? '…'
+              : total > 0
+                ? `${total} listing${total !== 1 ? 's' : ''} found`
+                // No exact matches, but nearby results are shown below — saying
+                // "0 listings found" above a full grid reads as a bug.
+                : nearbyResults.length > 0
+                  ? `No exact matches — showing ${nearbyResults.length} nearby`
+                  : 'No listings found'}
+          </p>
         </div>
         <div className="flex gap-3 flex-1 max-w-lg">
           <div className="flex-1">
