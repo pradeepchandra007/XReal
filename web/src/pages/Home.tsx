@@ -112,7 +112,7 @@ export default function Home() {
             Hyderabad's Real Estate Platform
           </span>
           <h1 className="text-3xl md:text-4xl font-black text-body leading-tight mb-6">
-            Find Your Dream <span className="text-primary">Home</span>
+            Find Your <span className="text-primary">Place</span>
           </h1>
 
           {/* Search bar */}
