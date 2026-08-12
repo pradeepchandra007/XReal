@@ -35,6 +35,18 @@ export default function Inquiries() {
   const [updating, setUpdating] = useState(false)
   const [callerInput, setCallerInput] = useState('')
   const [savingCaller, setSavingCaller] = useState(false)
+  const [agentFilter, setAgentFilter] = useState('')   // '' = all agents
+  const [agentOptions, setAgentOptions] = useState<any[]>([])
+
+  // Agents are profiles with role 'agent'; an inquiry belongs to whichever
+  // agent owns the property it was made against.
+  useEffect(() => {
+    supabaseAdmin.from('profiles').select('id, name, email').eq('role', 'agent').order('name')
+      .then(({ data, error }) => {
+        if (error) { console.error('Agent options load error:', error); return }
+        setAgentOptions(data ?? [])
+      })
+  }, [])
 
   async function load() {
     setLoading(true)
@@ -98,19 +110,40 @@ export default function Inquiries() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const filtered = rows.filter(r =>
-    (r.property?.title ?? '').toLowerCase().includes(search.toLowerCase()) ||
-    (r.phone ?? '').toLowerCase().includes(search.toLowerCase())
-  )
+  const filtered = rows.filter(r => {
+    const matchesSearch =
+      (r.property?.title ?? '').toLowerCase().includes(search.toLowerCase()) ||
+      (r.phone ?? '').toLowerCase().includes(search.toLowerCase())
+    const matchesAgent = !agentFilter || r.property?.user_id === agentFilter
+    return matchesSearch && matchesAgent
+  })
 
   return (
     <div className="p-6 max-w-6xl">
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-base font-semibold text-gray-900">Inquiries</h2>
-          <p className="text-sm text-gray-500 mt-0.5">{rows.length} {filter !== 'all' ? filter : 'total'} inquiries</p>
+          <p className="text-sm text-gray-500 mt-0.5">
+            {agentFilter ? filtered.length : rows.length} {filter !== 'all' ? filter : 'total'} inquiries
+          </p>
         </div>
-        <div className="flex gap-1.5">
+        <div className="flex items-center gap-1.5">
+          {agentOptions.length > 0 && (
+            <select
+              value={agentFilter}
+              onChange={e => setAgentFilter(e.target.value)}
+              className={`px-2.5 py-1 rounded text-xs font-medium border transition-colors focus:outline-none focus:ring-2 focus:ring-[#3ECF8E]/20 mr-1 ${
+                agentFilter
+                  ? 'bg-[#3ECF8E]/10 border-[#3ECF8E] text-[#2db97d]'
+                  : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
+              }`}
+            >
+              <option value="">All agents</option>
+              {agentOptions.map(a => (
+                <option key={a.id} value={a.id}>{a.name || a.email}</option>
+              ))}
+            </select>
+          )}
           {['all', ...STATUS_OPTIONS].map(s => (
             <button
               key={s}
