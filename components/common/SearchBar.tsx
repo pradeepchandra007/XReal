@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View, TextInput, TouchableOpacity, StyleSheet,
-  FlatList, Text, Keyboard,
+  Text, Keyboard,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Shadows } from '@/constants/Colors';
-import { fetchSuggestions } from '@/lib/api';
+import { fetchSuggestionItems, type SuggestionItem } from '@/lib/api';
 import { suggestPlaces, getCurrentLocation, type Coords } from '@/lib/geo';
 
 interface SearchBarProps {
@@ -18,7 +18,7 @@ interface SearchBarProps {
 
 export function SearchBar({ value, onChangeText, onSubmit, onFilterPress, placeholder }: SearchBarProps) {
   const [focused, setFocused] = useState(false);
-  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [suggestions, setSuggestions] = useState<SuggestionItem[]>([]);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [cachedCoords, setCachedCoords] = useState<Coords | null>(null);
 
@@ -38,31 +38,33 @@ export function SearchBar({ value, onChangeText, onSubmit, onFilterPress, placeh
       //
       // Each source is guarded so one failing can't wipe out the other, and
       // `stale` stops a slow response from overwriting a newer query.
-      let listings: string[] = [];
-      let places: string[] = [];
+      let listings: SuggestionItem[] = [];
+      let places: SuggestionItem[] = [];
 
       const render = () => {
         if (stale) return;
         const seen = new Set<string>();
-        const merged: string[] = [];
+        const cities: SuggestionItem[] = [];
+        const properties: SuggestionItem[] = [];
+
+        // Locations lead — that's usually what someone is searching for.
         for (const s of [...listings, ...places]) {
-          const k = s.toLowerCase().trim();
+          const k = s.label.toLowerCase().trim();
           if (!k || seen.has(k)) continue;
           seen.add(k);
-          merged.push(s);
-          if (merged.length === 6) break;
+          (s.type === 'city' ? cities : properties).push(s);
         }
-        setSuggestions(merged);
+        setSuggestions([...cities.slice(0, 4), ...properties.slice(0, 4)]);
       };
 
-      fetchSuggestions(value)
+      fetchSuggestionItems(value)
         .then(r => { listings = r; render(); })
         .catch(() => {});
 
       // Location is read from cache only — blocking on a permissions call
       // would mean an empty dropdown whenever it hangs.
       suggestPlaces(value, cachedCoords)
-        .then(r => { places = r; render(); })
+        .then(r => { places = r.map(label => ({ type: 'city' as const, label })); render(); })
         .catch(() => {});
     }, 220);
 
@@ -129,41 +131,50 @@ export function SearchBar({ value, onChangeText, onSubmit, onFilterPress, placeh
         )}
       </View>
 
-      {/* Suggestions dropdown */}
+      {/* Suggestions dropdown — locations first, then individual listings */}
       {suggestions.length > 0 && (
         <View style={styles.dropdown}>
-          {/* Header label */}
-          <View style={styles.dropdownHeader}>
-            <Ionicons name="search" size={12} color={Colors.textMuted} />
-            <Text style={styles.dropdownHeaderText}>Suggestions</Text>
-          </View>
-
-          <FlatList
-            data={suggestions}
-            keyExtractor={(item, i) => `${item}-${i}`}
-            keyboardShouldPersistTaps="always"
-            scrollEnabled={false}
-            renderItem={({ item, index }) => (
-              <TouchableOpacity
-                style={[
-                  styles.suggestionRow,
-                  index === suggestions.length - 1 && styles.suggestionRowLast,
-                ]}
-                // onPressIn, not onPress: the blur timer that hides this
-                // dropdown can otherwise unmount the row before onPress fires
-                onPressIn={() => handleSelect(item)}
-                activeOpacity={0.7}
-              >
-                <View style={styles.sugIconWrap}>
-                  <Ionicons name="location-outline" size={15} color={Colors.primary} />
+          {(['city', 'property'] as const).map(group => {
+            const items = suggestions.filter(s => s.type === group);
+            if (!items.length) return null;
+            return (
+              <View key={group}>
+                <View style={styles.dropdownHeader}>
+                  <Ionicons
+                    name={group === 'city' ? 'location' : 'business'}
+                    size={11}
+                    color={Colors.textMuted}
+                  />
+                  <Text style={styles.dropdownHeaderText}>
+                    {group === 'city' ? 'Cities & Areas' : 'Properties'}
+                  </Text>
                 </View>
-                <View style={styles.sugContent}>
-                  {highlight(item)}
-                </View>
-                <Ionicons name="arrow-up-outline" size={14} color={Colors.textMuted} />
-              </TouchableOpacity>
-            )}
-          />
+                {items.map((item, i) => (
+                  <TouchableOpacity
+                    key={`${item.type}-${item.label}-${i}`}
+                    style={[styles.suggestionRow, i === items.length - 1 && styles.suggestionRowLast]}
+                    // onPressIn, not onPress: the blur timer that hides this
+                    // dropdown can otherwise unmount the row before onPress fires
+                    onPressIn={() => handleSelect(item.label)}
+                    activeOpacity={0.7}
+                  >
+                    <View style={[styles.sugIconWrap, item.type === 'property' && styles.sugIconWrapProperty]}>
+                      <Ionicons
+                        name={item.type === 'city' ? 'location-outline' : 'home-outline'}
+                        size={15}
+                        color={item.type === 'city' ? Colors.primary : Colors.textSecondary}
+                      />
+                    </View>
+                    <View style={styles.sugContent}>
+                      {highlight(item.label)}
+                      {item.sub ? <Text style={styles.sugSub}>{item.sub}</Text> : null}
+                    </View>
+                    <Ionicons name="arrow-up-outline" size={14} color={Colors.textMuted} />
+                  </TouchableOpacity>
+                ))}
+              </View>
+            );
+          })}
         </View>
       )}
     </View>
@@ -257,7 +268,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  sugIconWrapProperty: { backgroundColor: `${Colors.textSecondary}12` },
   sugContent: { flex: 1 },
+  sugSub: { fontSize: 11, color: Colors.textMuted, marginTop: 1 },
   suggestionText: {
     fontSize: 14,
     color: Colors.textPrimary,

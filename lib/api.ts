@@ -125,6 +125,59 @@ export async function fetchFeaturedProperties(userId?: string): Promise<{ items:
 
 // ─── Search Suggestions ────────────────────────────────────────────────────────
 
+export interface SuggestionItem {
+  type: 'city' | 'property';
+  label: string;
+  sub?: string;
+}
+
+/**
+ * Typed variant of fetchSuggestions — keeps cities and individual listings
+ * apart so the dropdown can group them (locations are usually what someone
+ * means when searching, so they lead).
+ */
+export async function fetchSuggestionItems(query: string): Promise<SuggestionItem[]> {
+  if (!query || query.length < 2) return [];
+  const q = query.toLowerCase();
+
+  const { data, error } = await supabase
+    .from('properties')
+    .select('id, title, city, address, type')
+    .eq('status', 'active')
+    .or(`title.ilike.%${q}%,city.ilike.%${q}%,address.ilike.%${q}%`)
+    .limit(10);
+
+  if (error || !data) return [];
+
+  const seen = new Set<string>();
+  const cities: SuggestionItem[] = [];
+  const properties: SuggestionItem[] = [];
+
+  for (const row of data as any[]) {
+    // City match
+    if (row.city?.toLowerCase().includes(q) && !seen.has(row.city.toLowerCase())) {
+      seen.add(row.city.toLowerCase());
+      cities.push({ type: 'city', label: row.city });
+    }
+    // Area from the address — pick the comma-separated part that actually
+    // matches, not blindly the first (which is usually the street).
+    if (row.address?.toLowerCase().includes(q)) {
+      const segments = String(row.address).split(',').map(s => s.trim()).filter(Boolean);
+      const area = segments.find(s => s.toLowerCase().includes(q));
+      if (area && !seen.has(area.toLowerCase())) {
+        seen.add(area.toLowerCase());
+        cities.push({ type: 'city', label: area, sub: row.city });
+      }
+    }
+    if (row.title?.toLowerCase().includes(q) && !seen.has(row.title.toLowerCase())) {
+      seen.add(row.title.toLowerCase());
+      properties.push({ type: 'property', label: row.title, sub: row.city });
+    }
+  }
+
+  return [...cities, ...properties];
+}
+
 export async function fetchSuggestions(query: string): Promise<string[]> {
   if (!query || query.length < 2) return [];
 
