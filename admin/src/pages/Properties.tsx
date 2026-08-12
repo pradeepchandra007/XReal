@@ -59,6 +59,7 @@ export default function Properties() {
   const [detailInquiriesLoading, setDetailInquiriesLoading] = useState(false)
   const [detailSavers, setDetailSavers] = useState<any[]>([])
   const [detailSaversLoading, setDetailSaversLoading] = useState(false)
+  const [savingCover, setSavingCover] = useState(false)
   const [sort, setSort] = useState<{ key: 'created_at' | 'view_count' | 'unique_viewer_count' | 'save_count'; dir: 'asc' | 'desc' }>({ key: 'created_at', dir: 'desc' })
   const [savedOnly, setSavedOnly] = useState(false)
 
@@ -126,6 +127,29 @@ export default function Properties() {
     }
     setDetailSavers(rows.map((r: any) => ({ ...r, profile: profileById.get(r.user_id) ?? null })))
     setDetailSaversLoading(false)
+  }
+
+  // The cover photo is just images[0], so "set as cover" reorders the array.
+  // Updates optimistically and reverts if the write fails.
+  async function setCoverImage(index: number) {
+    if (!detail || index === 0) return
+    const prev = detail.images as string[]
+    const imgs = [...prev]
+    const [picked] = imgs.splice(index, 1)
+    imgs.unshift(picked)
+
+    setDetail({ ...detail, images: imgs })
+    setSavingCover(true)
+    const { error } = await supabase.from('properties').update({ images: imgs }).eq('id', detail.id)
+    setSavingCover(false)
+
+    if (error) {
+      setDetail({ ...detail, images: prev })
+      alert(`Failed to set cover photo: ${error.message}`)
+      return
+    }
+    // Keep the list row's thumbnail in sync without a full reload
+    setRows(rs => rs.map(r => r.id === detail.id ? { ...r, images: imgs } : r))
   }
 
   async function loadDetailInquiries(propertyId: string) {
@@ -560,29 +584,40 @@ export default function Properties() {
                     <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
                       <ZoomIn size={28} className="text-white opacity-0 group-hover:opacity-100 transition-opacity drop-shadow-lg" />
                     </div>
+                    <span className="absolute bottom-2 left-2 bg-[#3ECF8E] text-white text-[10px] font-semibold px-2 py-0.5 rounded-full">
+                      {savingCover ? 'Saving…' : 'Cover'}
+                    </span>
                     {detail.images.length > 1 && (
                       <span className="absolute bottom-2 right-2 bg-black/50 text-white text-xs px-2 py-0.5 rounded-full">
                         1 / {detail.images.length}
                       </span>
                     )}
                   </div>
-                  {/* Thumbnail strip */}
+                  {/* Thumbnail strip — click a photo to make it the cover */}
                   {detail.images.length > 1 && (
-                    <div className="flex gap-2 p-2.5 overflow-x-auto bg-gray-50 border-b border-gray-100">
-                      {detail.images.map((url: string, i: number) => (
-                        <img
-                          key={i}
-                          src={url}
-                          alt=""
-                          className={`w-20 h-20 flex-shrink-0 rounded-lg object-cover cursor-pointer transition-all hover:opacity-100 ${i === 0 ? 'ring-2 ring-[#3ECF8E] opacity-100' : 'opacity-60'}`}
-                          onClick={() => {
-                            const imgs = [...detail.images]
-                            imgs.splice(i, 1)
-                            imgs.unshift(url)
-                            setDetail({ ...detail, images: imgs })
-                          }}
-                        />
-                      ))}
+                    <div className="bg-gray-50 border-b border-gray-100 p-2.5">
+                      <p className="text-[10px] text-gray-400 mb-1.5">Click a photo to make it the cover</p>
+                      <div className="flex gap-2 overflow-x-auto">
+                        {detail.images.map((url: string, i: number) => (
+                          <button
+                            key={`${url}-${i}`}
+                            type="button"
+                            onClick={() => setCoverImage(i)}
+                            disabled={savingCover || i === 0}
+                            title={i === 0 ? 'Current cover photo' : 'Set as cover photo'}
+                            className={`relative w-20 h-20 flex-shrink-0 rounded-lg overflow-hidden transition-all disabled:cursor-default ${
+                              i === 0 ? 'ring-2 ring-[#3ECF8E]' : 'opacity-60 hover:opacity-100 cursor-pointer'
+                            }`}
+                          >
+                            <img src={url} alt="" className="w-full h-full object-cover" />
+                            {i === 0 && (
+                              <span className="absolute inset-x-0 bottom-0 bg-[#3ECF8E] text-white text-[9px] font-semibold text-center py-0.5">
+                                Cover
+                              </span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
