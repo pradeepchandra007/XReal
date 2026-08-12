@@ -326,6 +326,9 @@ export default function Properties() {
     if (!form.title?.trim()) { alert('Title is required'); return }
     if (!form.property_condition) { alert('Please select New Property or Resale'); return }
     if (form.type !== 'land' && form.type !== 'commercial' && !form.bhk) { alert('Please select BHK'); return }
+    // Agents implicitly own their own listings; admins must pick one, since the
+    // public Call button has no number to dial without an assigned agent.
+    if (!agentId && !form.user_id) { alert('Please assign an agent'); return }
     if (!Number(form.latitude) || !Number(form.longitude)) { alert('Location is required. Please select on map.'); return }
     setSaving(true)
     const payload = {
@@ -980,10 +983,10 @@ export default function Properties() {
                   {!agentId && <Field label="Status" value={form.status} onChange={v => setForm((f:any)=>({...f,status:v}))} options={['active','pending','sold','leased'].map(v=>({value:v,label:v.charAt(0).toUpperCase()+v.slice(1)}))} />}
                   {!agentId && (
                     <Field
-                      label="Assigned agent"
+                      label="Assigned agent *"
                       value={form.user_id ?? ''}
                       onChange={v => setForm((f:any)=>({...f,user_id:v}))}
-                      options={[{ value: '', label: 'Unassigned' }, ...agentOptions.map(a => ({ value: a.id, label: a.name || a.email }))]}
+                      options={[{ value: '', label: 'Select an agent…' }, ...agentOptions.map(a => ({ value: a.id, label: a.name || a.email }))]}
                     />
                   )}
                   <Field label="Owner contact" value={form.owner_contact} onChange={v => setForm((f:any)=>({...f,owner_contact:v}))} />
