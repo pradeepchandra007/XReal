@@ -206,6 +206,25 @@ export default function Listings() {
                   ? `No exact matches — showing ${nearbyResults.length} nearby`
                   : 'No listings found'}
           </p>
+
+          {/* Surfaced here rather than only inside the filter panel — new vs
+              resale is the split people sort by first, so it shouldn't need
+              two clicks to reach. */}
+          <div className="flex items-center gap-1.5 mt-3">
+            {[{ value: '', label: 'All' }, { value: 'new', label: 'Brand New' }, { value: 'resale', label: 'Resale' }].map(c => (
+              <button
+                key={c.value || 'all'}
+                onClick={() => setCondition(c.value)}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                  condition === c.value
+                    ? 'bg-primary border-primary text-white'
+                    : 'bg-white border-border text-secondary hover:text-body hover:border-primary/40'
+                }`}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="flex gap-3 flex-1 max-w-lg">
           <div className="flex-1">
@@ -296,8 +315,10 @@ export default function Listings() {
           <div>
             <p className="text-xs font-semibold text-secondary uppercase tracking-wider mb-3">Property Condition</p>
             <div className="flex gap-2">
-              {[{ value: 'new', label: 'Brand New' }, { value: 'resale', label: 'Resale' }].map(c => (
-                <button key={c.value} onClick={() => setCondition(condition === c.value ? '' : c.value)}
+              {/* '' is the All state — an explicit option is clearer than
+                  expecting people to click the active chip to unset it */}
+              {[{ value: '', label: 'All' }, { value: 'new', label: 'Brand New' }, { value: 'resale', label: 'Resale' }].map(c => (
+                <button key={c.value || 'all'} onClick={() => setCondition(c.value)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border ${
                     condition === c.value ? 'bg-primary border-primary text-white' : 'border-border text-secondary hover:text-body bg-white'
                   }`}>
