@@ -14,7 +14,16 @@
  * the function itself only ever reads active listings.
  */
 
-const MODEL = 'claude-haiku-4-5-20251001'
+/**
+ * Overridable without a code change:
+ *   supabase secrets set AI_MODEL=claude-sonnet-5
+ *
+ * Haiku handles this workload well — the task is picking filters and writing
+ * two sentences, not reasoning. Move up if you see it mis-parsing budgets or
+ * ignoring part of a request. Roughly per message: Haiku ~$0.005,
+ * Sonnet ~$0.011, Opus ~$0.026.
+ */
+const MODEL = Deno.env.get('AI_MODEL') ?? 'claude-haiku-4-5-20251001'
 const MAX_TOOL_ROUNDS = 4          // guard against a tool-call loop running away
 const RATE_LIMIT = 20              // messages per IP...
 const RATE_WINDOW_MINUTES = 60     // ...per this window
