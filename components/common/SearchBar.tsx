@@ -17,11 +17,13 @@ interface SearchBarProps {
   /** Active search terms, rendered as removable tokens inside the field */
   chips?: string[];
   onRemoveChip?: (chip: string) => void;
+  /** When set, the × at the end of the field clears terms and filters too */
+  onClearAll?: () => void;
 }
 
 export function SearchBar({
   value, onChangeText, onSubmit, onFilterPress, placeholder,
-  chips = [], onRemoveChip,
+  chips = [], onRemoveChip, onClearAll,
 }: SearchBarProps) {
   const [focused, setFocused] = useState(false);
   const [suggestions, setSuggestions] = useState<SuggestionItem[]>([]);
@@ -87,9 +89,12 @@ export function SearchBar({
     onSubmit?.(suggestion);
   };
 
+  // One control: clears what's typed, the tokens, and any filters — whichever
+  // of those are actually set.
   const handleClear = () => {
     onChangeText('');
     setSuggestions([]);
+    onClearAll?.();
   };
 
   const highlight = (text: string) => {
@@ -147,8 +152,13 @@ export function SearchBar({
           />
         </View>
 
-        {value.length > 0 && (
-          <TouchableOpacity onPress={handleClear} style={styles.clearBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+        {(value.length > 0 || (!!onClearAll && chips.length > 0)) && (
+          <TouchableOpacity
+            onPress={handleClear}
+            style={styles.clearBtn}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel={onClearAll ? 'Clear search and filters' : 'Clear'}
+          >
             <Ionicons name="close-circle" size={18} color={Colors.textMuted} />
           </TouchableOpacity>
         )}

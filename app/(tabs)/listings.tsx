@@ -113,10 +113,21 @@ export default function ListingsScreen() {
 
   // Committed terms drive the search; typing alone doesn't.
   const firstRun = useRef(true);
+  // Set when a load has already been issued for the incoming `queries`, so the
+  // effect below doesn't immediately re-run with the filters it just cleared.
+  const skipNextQueryLoad = useRef(false);
   useEffect(() => {
     if (firstRun.current) { firstRun.current = false; return; }
+    if (skipNextQueryLoad.current) { skipNextQueryLoad.current = false; return; }
     loadProperties({ ...filters, queries });
   }, [queries]);
+
+  const clearAll = () => {
+    skipNextQueryLoad.current = true;
+    setSearchText('');
+    setQueries([]);
+    loadProperties({});
+  };
 
   // Radius is a refinement of one search, not a sticky preference — widening
   // to 25km for one area shouldn't silently still apply to the next search.
@@ -154,6 +165,7 @@ export default function ListingsScreen() {
           onFilterPress={() => setShowFilter(true)}
           chips={queries}
           onRemoveChip={removeQuery}
+          onClearAll={clearAll}
         />
       </View>
 
