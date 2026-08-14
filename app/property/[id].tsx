@@ -19,6 +19,7 @@ import { isValidPhone, PHONE_ERROR, readLocalPhones, fetchAccountPhones } from '
 import { usePropertyStore } from '@/store/propertyStore';
 import { useAuthStore } from '@/store/authStore';
 import type { Property } from '@/types';
+import { TILE_URL, TILE_ATTRIBUTION } from '@/lib/tiles';
 
 const { width } = Dimensions.get('window');
 
@@ -76,8 +77,8 @@ function buildStaticMapHtml(lat: number, lng: number): string {
 <div id="map"></div>
 <script>
   var map = L.map('map', { zoomControl: false, dragging: true }).setView([${flat}, ${flng}], 14);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '© OpenStreetMap contributors', maxZoom: 19
+  L.tileLayer('${TILE_URL}', {
+    attribution: '${TILE_ATTRIBUTION}', maxZoom: 19
   }).addTo(map);
   // Approximate area only — no exact pin, to protect the owner's privacy until contacted
   L.circle([${flat}, ${flng}], {

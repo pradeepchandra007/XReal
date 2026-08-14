@@ -14,6 +14,7 @@ import { WebView } from 'react-native-webview';
 import { Colors, Shadows } from '@/constants/Colors';
 import { useAuthStore } from '@/store/authStore';
 import { supabase } from '@/lib/supabase';
+import { TILE_URL, TILE_ATTRIBUTION } from '@/lib/tiles';
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 
@@ -66,8 +67,8 @@ function buildLeafletHtml(lat: number, lng: number, hasPin: boolean): string {
 <div id="map"></div>
 <script>
   var map = L.map('map').setView([${lat}, ${lng}], 15);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '© OpenStreetMap contributors', maxZoom: 19
+  L.tileLayer('${TILE_URL}', {
+    attribution: '${TILE_ATTRIBUTION}', maxZoom: 19
   }).addTo(map);
 
   var marker = null;

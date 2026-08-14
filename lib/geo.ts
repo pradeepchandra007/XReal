@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
+import { externalSearch, EXTERNAL_SOURCE } from './geocoder';
 
 /**
  * React Native counterpart of web/src/lib/geo.ts. Same layering and thresholds
@@ -51,7 +52,7 @@ function titleCase(s: string) {
   return s.replace(/\w\S*/g, w => w[0].toUpperCase() + w.slice(1).toLowerCase());
 }
 
-export type LookupSource = 'properties' | 'places' | 'photon' | 'none';
+export type LookupSource = 'properties' | 'places' | 'photon' | 'stadia' | 'none';
 
 /**
  * Record which layer answered a lookup, for the admin's Search Lookups page.
@@ -175,33 +176,19 @@ export async function suggestPlaces(term: string, near?: Coords | null): Promise
   }
 
   try {
-    // Photon, not Nominatim: Nominatim matches whole words only, so a partial
-    // "kompall" returns nothing. Photon is built for type-ahead.
-    const res = await fetch(
-      `https://photon.komoot.io/api/?limit=15&lang=en&lat=${centre.lat}&lon=${centre.lng}` +
-      `&q=${encodeURIComponent(term)}`
-    );
-    const json = await res.json();
-    const features = Array.isArray(json?.features) ? json.features : [];
-
-    const remote = features
-      .map((f: any) => {
-        const [lon, lat] = f.geometry?.coordinates ?? [];
-        const p = f.properties ?? {};
-        return {
-          name: String(p.name || p.district || p.city || '').trim(),
-          d: distanceKm(centre, { lat: Number(lat), lng: Number(lon) }),
-        };
-      })
-      .filter((x: any) =>
+    // Not Nominatim: it matches whole words only, so a partial "kompall"
+    // returns nothing. Both providers here are built for type-ahead.
+    const remote = (await externalSearch(term, centre, 15))
+      .map(f => ({ name: f.name, d: distanceKm(centre, f.coords) }))
+      .filter(x =>
         x.name &&
         Number.isFinite(x.d) &&
         x.d <= REGION_RADIUS_KM &&
         x.name.toLowerCase().includes(key) &&
         !ROADLIKE.test(x.name)
       )
-      .sort((a: any, b: any) => a.d - b.d)
-      .map((x: any) => x.name);
+      .sort((a, b) => a.d - b.d)
+      .map(x => x.name);
 
     const unique = takeUnique([...localExact, ...remote, ...localFuzzy]);
     // Only cache hits — caching a miss would make a transient failure stick.
@@ -266,29 +253,14 @@ export async function resolvePlace(term: string): Promise<Coords | null> {
   }
 
   if (!coords) {
-    // 3. Photon, bounded to the region so a same-named village elsewhere in
-    //    India can't win.
+    // 3. External geocoder, bounded to the region so a same-named village
+    //    elsewhere in India can't win.
     try {
-      const res = await fetch(
-        `https://photon.komoot.io/api/?limit=10&lang=en&lat=${REGION_CENTRE.lat}&lon=${REGION_CENTRE.lng}` +
-        `&q=${encodeURIComponent(term)}`
-      );
-      const json = await res.json();
-      const features = Array.isArray(json?.features) ? json.features : [];
-      const inRegion = features
-        .map((f: any) => {
-          const [lon, lat] = f.geometry?.coordinates ?? [];
-          const p = f.properties ?? {};
-          return {
-            c: { lat: Number(lat), lng: Number(lon) },
-            name: String(p.name || p.district || p.city || '').trim(),
-          };
-        })
-        .filter((x: any) => Number.isFinite(x.c.lat) && Number.isFinite(x.c.lng))
-        .map((x: any) => ({ ...x, d: distanceKm(REGION_CENTRE, x.c) }))
-        .filter((x: any) => x.d <= REGION_RADIUS_KM && x.name.toLowerCase().includes(key) && !ROADLIKE.test(x.name))
-        .sort((a: any, b: any) => a.d - b.d);
-      if (inRegion.length) { coords = inRegion[0].c; source = 'photon'; }
+      const inRegion = (await externalSearch(term, REGION_CENTRE, 10))
+        .map(f => ({ ...f, d: distanceKm(REGION_CENTRE, f.coords) }))
+        .filter(x => x.d <= REGION_RADIUS_KM && x.name.toLowerCase().includes(key) && !ROADLIKE.test(x.name))
+        .sort((a, b) => a.d - b.d);
+      if (inRegion.length) { coords = inRegion[0].coords; source = EXTERNAL_SOURCE; }
     } catch { /* offline or unavailable — fall through */ }
   }
 

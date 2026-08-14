@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { TILE_URL, TILE_OPTIONS } from '../lib/tiles'
 import { useNavigate } from 'react-router-dom'
 import { MapPin, X, Maximize2, ExternalLink } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -80,10 +81,7 @@ export default function MapView() {
       zoomControl: true,
     })
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© OpenStreetMap contributors',
-      maxZoom: 19,
-    }).addTo(map)
+    L.tileLayer(TILE_URL, TILE_OPTIONS).addTo(map)
 
     mapInstanceRef.current = map
     return () => { map.remove(); mapInstanceRef.current = null }

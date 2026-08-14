@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState, KeyboardEvent, useCallback } from 'react'
+import { TILE_URL, TILE_OPTIONS } from '../lib/tiles'
+import { externalSearch } from '../lib/geocoder'
 import { useSearchParams } from 'react-router-dom'
 import { supabase, supabaseAdmin } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
@@ -1175,17 +1177,9 @@ function PlaceSearchBox({ onPick }: { onPick: (lat: number, lng: number) => void
     debounce.current = setTimeout(async () => {
       setSearching(true)
       try {
-        const res = await fetch(
-          `https://photon.komoot.io/api/?limit=6&lang=en&lat=17.3850&lon=78.4867&q=${encodeURIComponent(q)}`
-        )
-        const json = await res.json()
-        const items = (json?.features ?? []).map((f: any) => {
-          const [lon, lat] = f.geometry?.coordinates ?? []
-          const p = f.properties ?? {}
-          // Build a readable label: "Kompally, Medchal, Telangana"
-          const parts = [p.name, p.district || p.city, p.state].filter(Boolean)
-          return { label: [...new Set(parts)].join(', '), lat: Number(lat), lng: Number(lon) }
-        }).filter((r: any) => r.label && Number.isFinite(r.lat) && Number.isFinite(r.lng))
+        const items = (await externalSearch(q, { lat: 17.3850, lng: 78.4867 }, 6))
+          .map(r => ({ label: r.name, lat: r.coords.lat, lng: r.coords.lng }))
+          .filter(r => r.label && Number.isFinite(r.lat) && Number.isFinite(r.lng))
         setResults(items)
         setOpen(items.length > 0)
       } catch {
@@ -1247,7 +1241,7 @@ function AdminMapView({ lat, lng }: { lat: number; lng: number }) {
         zoomControl: true,
         attributionControl: false,
       }).setView([lat, lng], 15)
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map)
+      L.tileLayer(TILE_URL, TILE_OPTIONS).addTo(map)
       L.marker([lat, lng]).addTo(map)
       mapRef.current = map
       // The panel animates in, so the container has no size on first paint
@@ -1302,7 +1296,7 @@ function AdminMapPicker({ lat, lng, onChange, onReverseGeocode, savedLocations }
     if (!containerRef.current || mapRef.current) return
     const defaultLat = 17.3850, defaultLng = 78.4867
     const map = L.map(containerRef.current, { scrollWheelZoom: true }).setView([defaultLat, defaultLng], 12)
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map)
+    L.tileLayer(TILE_URL, TILE_OPTIONS).addTo(map)
     const marker = L.marker([defaultLat, defaultLng], { draggable: true, opacity: 0.4 }).addTo(map)
 
     marker.on('dragend', () => {

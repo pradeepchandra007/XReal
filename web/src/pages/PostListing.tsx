@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react'
+import { TILE_URL, TILE_OPTIONS } from '../lib/tiles'
 import { useNavigate } from 'react-router-dom'
 import { Upload, X, ArrowLeft, Check, Plus, MapPin, Navigation } from 'lucide-react'
 import L from 'leaflet'
@@ -652,9 +653,7 @@ function MapPicker({ lat, lng, onChange, onReverseGeocode, savedLocations }: {
 
     const map = L.map(containerRef.current, { scrollWheelZoom: true })
       .setView([defaultLat, defaultLng], 12)
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© OpenStreetMap',
-    }).addTo(map)
+    L.tileLayer(TILE_URL, TILE_OPTIONS).addTo(map)
 
     const marker = L.marker([defaultLat, defaultLng], { draggable: true, opacity: 0.4 }).addTo(map)
 

@@ -1,20 +1,22 @@
 import { useEffect, useState } from 'react'
 import { supabaseAdmin } from '../lib/supabase'
+import { externalSearch } from '../lib/geocoder'
 import { Database, MapPin, Globe, HelpCircle } from 'lucide-react'
 
 /**
  * Where place lookups are being answered from. The point of this page is to
  * show how much search traffic stays on our own infrastructure versus going to
- * the external geocoder — if Photon's share climbs, it's a signal the local
- * gazetteer has gaps (or that we should move to a paid provider).
+ * the external geocoder — if the external share climbs, it's a signal the local
+ * gazetteer has gaps, and on a metered provider it's a direct cost.
  */
 
-type Source = 'properties' | 'places' | 'photon' | 'none'
+type Source = 'properties' | 'places' | 'photon' | 'stadia' | 'none'
 
 const SOURCES: { key: Source; label: string; hint: string; colour: string; icon: any }[] = [
   { key: 'properties', label: 'Properties table', hint: 'Areas we already list in', colour: '#3ECF8E', icon: Database },
   { key: 'places',     label: 'Places table',     hint: 'Local OSM gazetteer',      colour: '#3D9CF5', icon: MapPin },
-  { key: 'photon',     label: 'Photon (external)', hint: 'Third-party geocoder',    colour: '#F0B429', icon: Globe },
+  { key: 'photon',     label: 'Photon (external)', hint: 'Free community geocoder', colour: '#F0B429', icon: Globe },
+  { key: 'stadia',     label: 'Stadia (external)', hint: 'Paid geocoder',           colour: '#E8804A', icon: Globe },
   { key: 'none',       label: 'Unresolved',       hint: 'No match anywhere',        colour: '#C7CBD6', icon: HelpCircle },
 ]
 
@@ -80,7 +82,7 @@ export default function GeoUsage() {
       const { data, error } = await supabaseAdmin
         .from('geo_lookup_logs')
         .select('term, source')
-        .in('source', ['photon', 'none'])
+        .in('source', ['photon', 'stadia', 'none'])
         .gte('created_at', new Date(Date.now() - days * 864e5).toISOString())
         .limit(2000)
       if (cancelled || error) return
@@ -170,19 +172,9 @@ export default function GeoUsage() {
         return
       }
 
-      const res = await fetch(
-        `https://photon.komoot.io/api/?limit=3&lang=en&lat=${REGION_CENTRE.lat}&lon=${REGION_CENTRE.lng}` +
-        `&q=${encodeURIComponent(term)}`,
-        { signal: controller.signal }
-      )
-      const json = await res.json()
-      const best = (json?.features ?? [])
-        .map((f: any) => {
-          const [lon, lat] = f.geometry?.coordinates ?? []
-          const p = f.properties ?? {}
-          return { name: String(p.name || p.district || p.city || '').trim(), lat: Number(lat), lng: Number(lon) }
-        })
-        .find((x: any) => x.name && Number.isFinite(x.lat) && Number.isFinite(x.lng))
+      const best = (await externalSearch(term, REGION_CENTRE, 3))
+        .map(r => ({ name: r.name, lat: r.coords.lat, lng: r.coords.lng }))
+        .find(x => x.name && Number.isFinite(x.lat) && Number.isFinite(x.lng))
 
       if (!best) { alert(`Couldn't geocode "${term}" — nothing found.`); return }
 
@@ -231,14 +223,17 @@ export default function GeoUsage() {
   // One bar per day, stacked by source
   const byDay = new Map<string, Record<Source, number>>()
   for (const r of rows) {
-    const entry = byDay.get(r.day) ?? { properties: 0, places: 0, photon: 0, none: 0 }
+    const entry = byDay.get(r.day) ?? { properties: 0, places: 0, photon: 0, stadia: 0, none: 0 }
     entry[r.source] = (entry[r.source] ?? 0) + Number(r.count)
     byDay.set(r.day, entry)
   }
   const dayList = [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b))
-  const maxDay = Math.max(1, ...dayList.map(([, v]) => v.properties + v.places + v.photon + v.none))
+  const maxDay = Math.max(1, ...dayList.map(([, v]) => v.properties + v.places + v.photon + v.stadia + v.none))
 
-  const externalShare = grandTotal ? Math.round((totalsBySource.find(t => t.key === 'photon')!.count / grandTotal) * 100) : 0
+  const externalCount = totalsBySource
+    .filter(t => t.key === 'photon' || t.key === 'stadia')
+    .reduce((n, t) => n + t.count, 0)
+  const externalShare = grandTotal ? Math.round((externalCount / grandTotal) * 100) : 0
 
   return (
     <div className="p-6 max-w-6xl">
@@ -324,6 +319,7 @@ export default function GeoUsage() {
               // beat the gazetteer, which beats an external call.
               const best: Source = t.sources.has('properties') ? 'properties'
                 : t.sources.has('places') ? 'places'
+                : t.sources.has('stadia') ? 'stadia'
                 : t.sources.has('photon') ? 'photon' : 'none'
               const colour = SOURCES.find(s => s.key === best)!.colour
               return (

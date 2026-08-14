@@ -10,6 +10,7 @@ import { usePropertyStore } from '@/store/propertyStore';
 import { useAuthStore } from '@/store/authStore';
 import { router } from 'expo-router';
 import type { Property } from '@/types';
+import { TILE_URL, TILE_ATTRIBUTION } from '@/lib/tiles';
 
 // Derive a consistent ±~400m offset from the property ID so the pin
 // never reveals the exact address but always lands in the same spot.
@@ -60,8 +61,8 @@ function buildMapHtml(
 <div id="map"></div>
 <script>
   var map = L.map('map', { zoomControl: true }).setView([${center.lat}, ${center.lng}], ${zoom});
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '© OpenStreetMap contributors', maxZoom: 19
+  L.tileLayer('${TILE_URL}', {
+    attribution: '${TILE_ATTRIBUTION}', maxZoom: 19
   }).addTo(map);
 
   map.on('click', function() {

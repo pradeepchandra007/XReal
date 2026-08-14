@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { TILE_URL, TILE_OPTIONS } from '../lib/tiles'
 import { useParams, useNavigate } from 'react-router-dom'
 import { ArrowLeft, MapPin, Maximize2, Bookmark, BookmarkCheck, X, ChevronLeft, ChevronRight, Phone } from 'lucide-react'
 import L from 'leaflet'
@@ -37,9 +38,7 @@ function LocationMap({ lat, lng }: { lat: number; lng: number }) {
       scrollWheelZoom: false,
       zoomControl: true,
     }).setView([flat, flng], 14)
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© OpenStreetMap',
-    }).addTo(map)
+    L.tileLayer(TILE_URL, TILE_OPTIONS).addTo(map)
     // Approximate area only — no exact pin, to protect the owner's privacy until contacted
     L.circle([flat, flng], {
       radius: 400,

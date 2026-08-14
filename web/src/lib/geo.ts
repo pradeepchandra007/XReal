@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { externalSearch, EXTERNAL_SOURCE } from './geocoder'
 
 export interface Coords { lat: number; lng: number }
 
@@ -84,7 +85,7 @@ const placeCache = new Map<string, string[]>()
 export const REGION_CENTRE: Coords = { lat: 17.3850, lng: 78.4867 }   // Hyderabad
 const REGION_RADIUS_KM = 80
 
-export type LookupSource = 'properties' | 'places' | 'photon' | 'none'
+export type LookupSource = 'properties' | 'places' | 'photon' | 'stadia' | 'none'
 
 /**
  * Record which layer answered a lookup, so the admin panel can show how much
@@ -184,42 +185,29 @@ export async function suggestPlaces(term: string, near?: Coords | null): Promise
     return out
   }
 
-  // Otherwise still ask Photon. Fuzzy local hits ("Kompalle" for "Kompally")
-  // must not suppress the external lookup, or the place the user actually
-  // meant never appears — it just gets buried under near-spellings.
+  // Otherwise still ask the external geocoder. Fuzzy local hits ("Kompalle"
+  // for "Kompally") must not suppress it, or the place the user actually meant
+  // never appears — it just gets buried under near-spellings.
   try {
-    // Photon, not Nominatim: Nominatim matches whole words only, so a partial
-    // "kompall" returns nothing. Photon is built for type-ahead and takes a
+    // Not Nominatim: it matches whole words only, so a partial "kompall"
+    // returns nothing. Both providers here are built for type-ahead and take a
     // lat/lon bias so local results rank first.
-    const res = await fetch(
-      `https://photon.komoot.io/api/?limit=15&lang=en&lat=${centre.lat}&lon=${centre.lng}` +
-      `&q=${encodeURIComponent(term)}`
-    )
-    const json = await res.json()
-    const features = Array.isArray(json?.features) ? json.features : []
+    const features = await externalSearch(term, centre, 15)
 
     // Filtering by OSM class doesn't work: many Indian localities exist only as
     // a bus stop or similar node (Kompally is class "highway"/bus_stop), while
     // actual roads share the same class. Filter on the *name* instead.
-    const scored = features
-      .map((f: any) => {
-        const [lon, lat] = f.geometry?.coordinates ?? []
-        const p = f.properties ?? {}
-        return {
-          name: String(p.name || p.district || p.city || '').trim(),
-          d: distanceKm(centre, { lat: Number(lat), lng: Number(lon) }),
-        }
-      })
-      .filter((x: any) =>
+    const remote = features
+      .map(f => ({ name: f.name, d: distanceKm(centre, f.coords) }))
+      .filter(x =>
         x.name &&
         Number.isFinite(x.d) &&
         x.d <= REGION_RADIUS_KM &&              // in our region
         x.name.toLowerCase().includes(key) &&   // actually matches what was typed
         !ROADLIKE.test(x.name)                  // "Bolarum to Kompally Road" is not a place
       )
-      .sort((a: any, b: any) => a.d - b.d)
-
-    const remote = (scored as Array<{ name: string; d: number }>).map(x => x.name)
+      .sort((a, b) => a.d - b.d)
+      .map(x => x.name)
 
     // Literal matches first (local, then remote), fuzzy near-spellings last —
     // so "Kompally" outranks "Kompalle" rather than being hidden behind it.
@@ -296,31 +284,16 @@ export async function resolvePlace(term: string): Promise<Coords | null> {
   }
 
   if (!coords) {
-    // 3. Last resort: Photon (OSM-based, handles partial terms), biased to the
-    //    region so a same-named village elsewhere in India can't win.
+    // 3. Last resort: the external geocoder (OSM-based, handles partial terms),
+    //    biased to the region so a same-named village elsewhere can't win.
     try {
-      const res = await fetch(
-        `https://photon.komoot.io/api/?limit=10&lang=en&lat=${REGION_CENTRE.lat}&lon=${REGION_CENTRE.lng}` +
-        `&q=${encodeURIComponent(term)}`
-      )
-      const json = await res.json()
-      const features = Array.isArray(json?.features) ? json.features : []
-      const inRegion = features
-        .map((f: any) => {
-          const [lon, lat] = f.geometry?.coordinates ?? []
-          const p = f.properties ?? {}
-          return {
-            c: { lat: Number(lat), lng: Number(lon) },
-            name: String(p.name || p.district || p.city || '').trim(),
-          }
-        })
-        .filter((x: any) => Number.isFinite(x.c.lat) && Number.isFinite(x.c.lng))
-        .map((x: any) => ({ ...x, d: distanceKm(REGION_CENTRE, x.c) }))
+      const inRegion = (await externalSearch(term, REGION_CENTRE, 10))
+        .map(f => ({ ...f, d: distanceKm(REGION_CENTRE, f.coords) }))
         // Same name-based filter as suggestPlaces: a road named after the
         // place would otherwise centre the search on the wrong spot.
-        .filter((x: any) => x.d <= REGION_RADIUS_KM && x.name.toLowerCase().includes(key) && !ROADLIKE.test(x.name))
-        .sort((a: any, b: any) => a.d - b.d)
-      if (inRegion.length) { coords = inRegion[0].c; source = 'photon' }
+        .filter(x => x.d <= REGION_RADIUS_KM && x.name.toLowerCase().includes(key) && !ROADLIKE.test(x.name))
+        .sort((a, b) => a.d - b.d)
+      if (inRegion.length) { coords = inRegion[0].coords; source = EXTERNAL_SOURCE }
     } catch { /* offline or unavailable — fall through */ }
   }
 
