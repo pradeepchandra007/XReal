@@ -216,18 +216,32 @@ export default function ListingsScreen() {
         />
       )}
 
-      {/* Filter Modal (replaces BottomSheet — works in Expo Go) */}
-      <Modal visible={showFilter} animationType="slide" presentationStyle="pageSheet">
-        <View style={styles.modalHeader}>
-          <TouchableOpacity onPress={() => setShowFilter(false)} style={styles.closeBtn}>
-            <Ionicons name="close" size={24} color={Colors.textPrimary} />
-          </TouchableOpacity>
-        </View>
-        <FilterSheet
-          initialFilters={filters}
-          onApply={handleFilterApply}
-          onClose={() => setShowFilter(false)}
-        />
+      {/* Filter Modal (replaces BottomSheet — works in Expo Go).
+          presentationStyle="pageSheet" is iOS-only: on Android the modal fills
+          the screen from y=0, so without a top safe area the close button ends
+          up under the status bar and can't be tapped. */}
+      <Modal
+        visible={showFilter}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setShowFilter(false)}   // Android hardware back
+      >
+        <SafeAreaView style={styles.modalSafe} edges={['top']}>
+          <View style={styles.modalHeader}>
+            <TouchableOpacity
+              onPress={() => setShowFilter(false)}
+              style={styles.closeBtn}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
+              <Ionicons name="close" size={24} color={Colors.textPrimary} />
+            </TouchableOpacity>
+          </View>
+          <FilterSheet
+            initialFilters={filters}
+            onApply={handleFilterApply}
+            onClose={() => setShowFilter(false)}
+          />
+        </SafeAreaView>
       </Modal>
     </SafeAreaView>
   );
@@ -261,8 +275,9 @@ const styles = StyleSheet.create({
   emptyIcon: { fontSize: 48, marginBottom: 16 },
   emptyTitle: { fontSize: 18, fontWeight: '700', color: Colors.textPrimary, marginBottom: 8 },
   emptyText: { fontSize: 14, color: Colors.textSecondary },
-  modalHeader: { paddingHorizontal: 16, paddingTop: 16, alignItems: 'flex-end', backgroundColor: Colors.surface },
-  closeBtn: { padding: 4 },
+  modalSafe: { flex: 1, backgroundColor: Colors.surface },
+  modalHeader: { paddingHorizontal: 16, paddingTop: 8, alignItems: 'flex-end', backgroundColor: Colors.surface },
+  closeBtn: { padding: 8 },
   error: { paddingHorizontal: 16, paddingBottom: 8, fontSize: 12, color: Colors.error },
 
   nearbySection: { marginTop: 24, borderTopWidth: 1, borderTopColor: Colors.border, paddingTop: 20 },

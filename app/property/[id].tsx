@@ -2,8 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
   Dimensions, Alert, TextInput, Modal, KeyboardAvoidingView, Platform, Share, Linking,
-  FlatList, StatusBar, SafeAreaView,
+  FlatList, StatusBar,
 } from 'react-native';
+// react-native's own SafeAreaView is iOS-only and has no `edges` prop
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { WebView } from 'react-native-webview';
 import { useLocalSearchParams, router, Stack } from 'expo-router';
@@ -418,12 +420,24 @@ export default function PropertyDetailScreen() {
       </Modal>
 
       {/* Inquiry Modal */}
-      <Modal visible={showInquiry} animationType="slide" presentationStyle="pageSheet">
+      {/* pageSheet is iOS-only — on Android this fills the screen from y=0, so
+          the header needs a top safe area or the close button sits under the
+          status bar and can't be tapped. */}
+      <Modal
+        visible={showInquiry}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setShowInquiry(false)}   // Android hardware back
+      >
+        <SafeAreaView style={{ flex: 1, backgroundColor: Colors.background }} edges={['top']}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={styles.modal}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Send Inquiry</Text>
-              <TouchableOpacity onPress={() => setShowInquiry(false)}>
+              <TouchableOpacity
+                onPress={() => setShowInquiry(false)}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              >
                 <Ionicons name="close" size={24} color={Colors.textPrimary} />
               </TouchableOpacity>
             </View>
@@ -469,6 +483,7 @@ export default function PropertyDetailScreen() {
             />
           </View>
         </KeyboardAvoidingView>
+        </SafeAreaView>
       </Modal>
     </View>
   );
