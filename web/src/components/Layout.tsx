@@ -103,10 +103,10 @@ export default function Layout() {
               hamburger — it's the one entry point worth surfacing. */}
           <NavLink
             to="/assistant"
-            className="md:hidden ml-auto ai-nav flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-bold"
+            className="md:hidden ml-auto ai-nav flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-bold whitespace-nowrap"
           >
             <Sparkles size={15} />
-            AI
+            AI Search
           </NavLink>
 
           {/* Mobile hamburger */}
