@@ -99,9 +99,19 @@ export default function Layout() {
             )}
           </div>
 
+          {/* AI Search stays visible on mobile rather than hiding behind the
+              hamburger — it's the one entry point worth surfacing. */}
+          <NavLink
+            to="/assistant"
+            className="md:hidden ml-auto ai-nav flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-bold"
+          >
+            <Sparkles size={15} />
+            AI
+          </NavLink>
+
           {/* Mobile hamburger */}
           <button
-            className="md:hidden ml-auto p-2 text-secondary hover:text-body"
+            className="md:hidden ml-1 p-2 text-secondary hover:text-body"
             onClick={() => setMobileOpen(o => !o)}
           >
             {mobileOpen ? <X size={22} /> : <Menu size={22} />}
