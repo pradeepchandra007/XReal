@@ -272,6 +272,19 @@ export default function PropertyDetail() {
               <span className="flex items-center gap-1 bg-surface2 text-secondary text-xs px-3 py-1.5 rounded-lg">
                 <Maximize2 size={11} /> {Number(property.size).toLocaleString()} sqft
               </span>
+              {property.bhk && (
+                <span className="bg-surface2 text-secondary text-xs font-bold px-3 py-1.5 rounded-lg uppercase">{property.bhk}</span>
+              )}
+              {/* Same colours as the listing card so the two read as one system */}
+              {property.property_condition && (
+                <span className={`text-xs font-bold px-3 py-1.5 rounded-lg uppercase border ${
+                  property.property_condition === 'new'
+                    ? 'bg-primary/10 text-primaryDk border-primary/30'
+                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                }`}>
+                  {property.property_condition === 'new' ? 'Brand New' : 'Resale'}
+                </span>
+              )}
               {property.status !== 'active' && (
                 <span className={`text-xs font-bold px-3 py-1.5 rounded-lg uppercase ${property.status === 'sold' ? 'bg-red-50 text-red-500' : 'bg-purple-50 text-purple-600'}`}>
                   {property.status}

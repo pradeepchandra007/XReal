@@ -259,6 +259,30 @@ export default function PropertyDetailScreen() {
             <Text style={styles.location}>{property.address}, {property.city}, {property.state} {property.zip}</Text>
           </View>
 
+          {/* Brand new vs resale — same colours as the listing card */}
+          {property.propertyCondition && (
+            <View
+              style={[
+                styles.conditionBadge,
+                property.propertyCondition === 'new' ? styles.conditionNew : styles.conditionResale,
+              ]}
+            >
+              <Ionicons
+                name={property.propertyCondition === 'new' ? 'sparkles-outline' : 'time-outline'}
+                size={12}
+                color={property.propertyCondition === 'new' ? Colors.primary : '#A9761B'}
+              />
+              <Text
+                style={[
+                  styles.conditionText,
+                  property.propertyCondition === 'new' ? styles.conditionTextNew : styles.conditionTextResale,
+                ]}
+              >
+                {property.propertyCondition === 'new' ? 'BRAND NEW' : 'RESALE'}
+              </Text>
+            </View>
+          )}
+
           {/* Stats grid */}
           <View style={styles.statsGrid}>
             <StatItem icon="resize-outline" label="Size" value={`${Number(property.size).toLocaleString()} SF`} />
@@ -499,8 +523,18 @@ const styles = StyleSheet.create({
   leaseBadge: { backgroundColor: Colors.accent },
   listingText: { color: '#fff', fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
   title: { fontSize: 20, fontWeight: '700', color: Colors.textPrimary, marginBottom: 8 },
-  locationRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4, marginBottom: 20 },
+  locationRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4, marginBottom: 12 },
   location: { fontSize: 13, color: Colors.textSecondary, flex: 1 },
+  conditionBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start',
+    paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8,
+    borderWidth: 1, marginBottom: 20,
+  },
+  conditionNew: { backgroundColor: `${Colors.primary}14`, borderColor: `${Colors.primary}55` },
+  conditionResale: { backgroundColor: '#FFF8E7', borderColor: '#F0C97A' },
+  conditionText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
+  conditionTextNew: { color: Colors.primary },
+  conditionTextResale: { color: '#A9761B' },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 24 },
   statItem: { flex: 1, minWidth: '42%', backgroundColor: Colors.surface, borderRadius: 14, padding: 14, gap: 4, ...Shadows.sm, alignItems: 'center' },
   statLabel: { fontSize: 11, color: Colors.textMuted, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
