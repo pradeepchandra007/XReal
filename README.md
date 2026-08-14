@@ -1,171 +1,173 @@
-# XReal — Commercial Real Estate App
+# Sonthillu
 
-Cross-platform iOS & Android app built with **Expo (React Native)** + **Supabase**.
+Hyderabad real estate platform. One repo, three front-ends, one Supabase backend.
+
+| Codebase | What it is | Stack |
+|---|---|---|
+| `/` (root) | iOS & Android app | Expo · React Native · Expo Router · Zustand |
+| `web/` | Public website | React · Vite · Tailwind · React Router |
+| `admin/` | Internal admin panel | React · Vite · Tailwind |
+
+Backend is Supabase throughout: Postgres + RLS, Auth, Storage, and Edge Functions.
 
 ## Features
 
-- Browse commercial property listings (office, retail, industrial, land, mixed-use)
-- Full-text + filter search (type, listing type, price range, size)
-- Interactive map view with custom price pins
-- Property detail with image carousel, stats, and agent info
-- Save/bookmark properties
-- Contact agent via in-app inquiry form
-- Auth (sign in / sign up) via Supabase Auth
+- Browse listings — apartment, house, villa, land, commercial — for sale or lease
+- Brand new vs resale filter, surfaced on cards, detail pages, and listing headers
+- Multi-area search: terms become removable tokens, OR'd together ("Kompally or Gandipet")
+- **Geo proximity search** — resolves an area to coordinates and finds listings within 5/10/25 km
+- **AI Search** — a chat assistant that queries live listings and can capture leads
+- Saved properties, inquiries, view/save counters
+- Agent assignment per listing; the Call button dials only the assigned agent
+- Admin: dashboards, users, inquiries, contact messages, search-lookup analytics
 
-## Tech Stack
+## How search works
 
-| Layer      | Technology                          |
-|------------|-------------------------------------|
-| Mobile     | Expo SDK 51 · React Native · TypeScript |
-| Navigation | Expo Router (file-based)            |
-| State      | Zustand                             |
-| Backend    | Supabase (PostgreSQL + Auth + Storage) |
-| Maps       | react-native-maps (Google Maps)     |
-| UI         | Custom components + @expo/vector-icons |
+Place lookup is deliberately local-first — each tier only runs if the one above it
+comes up empty:
 
-## Project Structure
+1. **`properties` table** — do we already list in this area?
+2. **`places` gazetteer** — ~8,700 Telangana localities imported from OpenStreetMap,
+   matched with pg_trgm so "Kompally" finds OSM's "Kompalli"
+3. **External geocoder** — Photon by default, Stadia optional (see below)
+4. **Fuzzy local match** — a near-spelling from our own table beats giving up
 
-```
-xreal/
-├── app/
-│   ├── _layout.tsx          # Root layout — auth listener
-│   ├── (tabs)/              # Bottom tab navigator
-│   │   ├── index.tsx        # Home screen
-│   │   ├── listings.tsx     # Search & browse
-│   │   ├── map.tsx          # Map view
-│   │   ├── saved.tsx        # Saved properties
-│   │   └── profile.tsx      # User profile
-│   ├── (auth)/
-│   │   ├── sign-in.tsx
-│   │   └── sign-up.tsx
-│   └── property/[id].tsx    # Property detail
-├── components/
-│   ├── common/              # Button, SearchBar
-│   ├── property/            # PropertyCard, FilterSheet
-│   └── map/                 # PropertyMapPin
-├── constants/Colors.ts      # Design tokens
-├── hooks/                   # Custom React hooks
-├── lib/
-│   ├── supabase.ts          # Supabase client
-│   ├── api.ts               # Data access layer
-│   └── schema.sql           # Full database schema
-├── store/
-│   ├── authStore.ts         # Zustand auth state
-│   └── propertyStore.ts     # Zustand property state
-└── types/index.ts           # TypeScript types
-```
+Every lookup is logged with its source. **Admin → Search Lookups** charts the split,
+lists terms that had to go external, and offers one-click "Add to places" so the
+gazetteer fills its own gaps over time.
 
-## Quick Start
+Repopulate the gazetteer with `node scripts/import-places.mjs` (Overpass API).
 
-### 1. Prerequisites
+## Maps & geocoding
 
-- Node.js 18+
-- [Expo CLI](https://docs.expo.dev/get-started/installation/): `npm install -g expo-cli`
-- iOS Simulator (macOS) or Android Emulator, or the **Expo Go** app on your phone
+`tile.openstreetmap.org` is donation-funded community infrastructure whose usage
+policy warns commercial services that access can be withdrawn without notice. Set a
+Stadia Maps key and tiles come from there instead; without one it falls back to OSM
+so development still works.
 
-### 2. Install dependencies
+Tiles and geocoding switch **independently** — tiles are hit by every visitor on
+every map view, while lookups are rare and Photon's ODbL results may be stored in
+our `places` table (Stadia only permits that on its Standard tier and above).
+
+- `lib/tiles.ts` — one module per codebase, exports `TILE_URL` / `TILE_ATTRIBUTION`
+- `lib/geocoder.ts` — `externalSearch()`, provider chosen by env
+
+Attribution for OpenStreetMap, Stadia and OpenMapTiles is a licence condition — the
+credit line on the map is required, not decorative.
+
+## AI Search
+
+`supabase/functions/ai-assistant` runs Claude server-side so the API key never
+reaches a browser or app bundle. The catalogue is **not** dumped into the prompt —
+the model calls tools:
+
+- `search_properties` — queries live rows, so nothing is invented or stale.
+  `show_cards: false` lets it gather facts without rendering a wall of cards.
+- `create_inquiry` — records a lead against a listing once someone has asked for a
+  callback and given a mobile number. Everything the model supplies is re-validated
+  server-side: the property must be a real active listing, the phone must match
+  `^[6-9]\d{9}$`. The assigned agent is implicit via `properties.user_id`.
+
+Guardrails: 20 messages per IP per hour (counted atomically in Postgres, fails
+open), max 4 tool rounds per turn, max 6 cards per reply, and only the last 12
+conversation turns are sent.
 
 ```bash
+supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
+supabase secrets set AI_MODEL=claude-sonnet-5     # optional; defaults to Haiku
+supabase functions deploy ai-assistant --no-verify-jwt
+```
+
+`--no-verify-jwt` is required — signed-out visitors use it too.
+
+## Quick start
+
+```bash
+# Mobile app
 npm install
+npm start                # then i / a, or scan with Expo Go
+npm run android          # native build
+
+# Website
+cd web && npm install && npm run dev
+
+# Admin
+cd admin && npm install && npm run dev
 ```
 
-### 3. Set up Supabase
+### Database
 
-1. Create a free project at [supabase.com](https://supabase.com)
-2. Go to **SQL Editor** and run `lib/schema.sql` to create all tables and RLS policies
-3. Copy your project URL and anon key from **Project Settings → API**
+Run everything in `supabase/migrations/` in the SQL editor, oldest first. They're
+plain SQL and idempotent where possible.
 
-### 4. Configure environment
+A recurring gotcha worth knowing: **RLS policies do not imply base-table GRANTs.**
+A missing grant fails with `42501`, which looks like a policy problem but isn't —
+`fix_saved_properties_grants.sql` exists because of exactly that.
 
-```bash
-cp .env.example .env.local
-# Edit .env.local and add your Supabase URL and anon key
-```
+### Environment
 
-### 5. Configure Google Maps (required for map screen)
+Copy the example files and fill in. All are gitignored.
 
-**Android:** Add your Google Maps API key to `app.json`:
-```json
-"android": {
-  "config": {
-    "googleMaps": { "apiKey": "YOUR_ANDROID_MAPS_KEY" }
-  }
-}
-```
+**Root (`.env.local`)** — the app:
 
-**iOS:** Add to `app.json`:
-```json
-"ios": {
-  "config": {
-    "googleMapsApiKey": "YOUR_IOS_MAPS_KEY"
-  }
-}
-```
+| Variable | Notes |
+|---|---|
+| `EXPO_PUBLIC_SUPABASE_URL` | |
+| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | |
+| `EXPO_PUBLIC_STADIA_API_KEY` | Optional. Empty = OSM tiles |
+| `EXPO_PUBLIC_GEOCODER` | `photon` (default) or `stadia` |
 
-Get a key at [Google Cloud Console](https://console.cloud.google.com/) — enable the Maps SDK for Android and Maps SDK for iOS.
+**`web/.env.local` and `admin/.env.local`** — same keys with `VITE_` prefixes.
+Admin additionally needs `VITE_SUPABASE_SERVICE_ROLE_KEY` to read other users' rows.
+Vite inlines these at build time, so a running server needs a rebuild to pick up
+changes — not just a restart.
 
-### 6. Run the app
+## Deep links
 
-```bash
-# Start dev server
-npm start
-
-# Or target a specific platform
-npm run ios      # iOS Simulator
-npm run android  # Android Emulator
-```
-
-## Adding Seed Data
-
-After running the schema, add a sample agent and properties via the Supabase Table Editor or SQL:
-
-```sql
--- 1. Create an auth user via Supabase Auth (Dashboard > Auth > Users)
--- 2. Insert an agent linked to that user
-INSERT INTO agents (name, email, phone, company, license_number)
-VALUES ('Jane Smith', 'jane@example.com', '555-0100', 'XReal Brokerage', 'CA-DRE-12345');
-
--- 3. Insert a property
-INSERT INTO properties (
-  title, description, type, listing_type, price, price_unit,
-  size, address, city, state, zip, latitude, longitude,
-  images, features, featured, agent_id
-) VALUES (
-  'Downtown Office Tower — Floor 12',
-  'Prime Class A office space in the heart of downtown.',
-  'office', 'lease', 45, 'sqft',
-  8500, '123 Market St', 'San Francisco', 'CA', '94105',
-  37.7946, -122.3999,
-  ARRAY['https://images.unsplash.com/photo-1497366216548-37526070297c?w=800'],
-  ARRAY['24/7 Access', 'Fiber Internet', 'Conference Rooms', 'Rooftop Terrace'],
-  true,
-  (SELECT id FROM agents LIMIT 1)
-);
-```
+`https://sonthillu.com/property/abc` opens the app when installed, the site when
+not. Expo Router already maps the paths; what's needed is domain verification.
+See [DEEP_LINKS.md](DEEP_LINKS.md) for the Team ID / SHA-256 placeholders, the
+nginx config for serving the extensionless AASA file, and the test commands.
 
 ## Deployment
 
-### iOS (App Store)
+**Web + admin** — built with Vite, served by pm2 on EC2:
+
 ```bash
-npx expo build:ios
-# Or with EAS Build (recommended):
+cd web && git pull && npm run build && pm2 restart all
+```
+
+A `git pull` alone changes nothing: pm2 serves the built `dist`.
+
+**App** — EAS:
+
+```bash
+npx eas build --platform android
 npx eas build --platform ios
 ```
 
-### Android (Play Store)
-```bash
-npx eas build --platform android
+`npx expo prebuild --clean` regenerates `android/` and deletes the untracked
+`android/local.properties`, which breaks the next build with "SDK location not
+found". Set `ANDROID_HOME` in your shell so it stops mattering.
+
+## Project layout
+
+```
+├── app/                  # Expo Router screens (mobile)
+│   ├── (tabs)/           # index, listings, assistant, saved, profile
+│   └── property/[id].tsx
+├── components/           # RN components
+├── lib/                  # supabase, api, geo, geocoder, tiles (mobile)
+├── store/                # Zustand stores
+├── web/src/              # website — pages, components, lib
+├── admin/src/            # admin panel
+├── supabase/
+│   ├── functions/        # Edge Functions (payments, OTP, ai-assistant)
+│   └── migrations/       # run these in order
+├── scripts/              # import-places.mjs (Overpass gazetteer import)
+└── assets/brand/         # logo & icon source SVGs
 ```
 
-Set up EAS: `npm install -g eas-cli && eas login && eas build:configure`
-
-## Environment Variables
-
-| Variable | Description |
-|----------|-------------|
-| `EXPO_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
-| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Your Supabase anon (public) key |
-
-## License
+## Licence
 
 MIT
