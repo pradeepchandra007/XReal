@@ -132,7 +132,7 @@ export async function getCurrentLocation(): Promise<Coords | null> {
 
 // ─── Place name → coordinates ─────────────────────────────────────────────────
 
-const GEO_CACHE_KEY = 'xreal_geocode_cache';
+const GEO_CACHE_KEY = 'sonthillu_geocode_cache';
 const memoryCache = new Map<string, Coords | null>();
 const placeCache = new Map<string, string[]>();
 

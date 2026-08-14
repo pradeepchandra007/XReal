@@ -40,10 +40,10 @@ export default function Layout() {
         <div className="px-4 py-4 border-b border-gray-200">
           <div className="flex items-center gap-2.5">
             <div className="w-7 h-7 rounded-md bg-[#3ECF8E] flex items-center justify-center flex-shrink-0">
-              <span className="text-white font-black text-[10px]">XR</span>
+              <span className="text-white font-black text-[10px]">SN</span>
             </div>
             <div>
-              <p className="text-gray-900 font-semibold text-sm leading-none">XReal</p>
+              <p className="text-gray-900 font-semibold text-sm leading-none">Sonthillu</p>
               <p className="text-gray-400 text-[10px] mt-0.5">Admin Portal</p>
             </div>
           </div>
@@ -102,7 +102,7 @@ export default function Layout() {
 
         {/* Breadcrumb bar */}
         <header className="h-12 bg-white border-b border-gray-200 flex items-center px-6 gap-1.5 flex-shrink-0">
-          <span className="text-gray-400 text-xs">XReal</span>
+          <span className="text-gray-400 text-xs">Sonthillu</span>
           <ChevronRight size={11} className="text-gray-300" />
           <span className="text-gray-700 text-xs font-medium">{current?.label ?? 'Dashboard'}</span>
         </header>

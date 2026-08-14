@@ -22,22 +22,22 @@ export default function Login() {
       <div className="w-[360px] flex-shrink-0 bg-gray-50 border-r border-gray-200 flex flex-col p-8">
         <div className="flex items-center gap-2 mb-auto">
           <div className="w-7 h-7 rounded-md bg-[#3ECF8E] flex items-center justify-center">
-            <span className="text-white font-black text-[10px]">XR</span>
+            <span className="text-white font-black text-[10px]">SN</span>
           </div>
-          <span className="text-gray-900 text-sm font-semibold">XReal</span>
+          <span className="text-gray-900 text-sm font-semibold">Sonthillu</span>
         </div>
         <div className="py-12">
           <p className="text-gray-400 text-xs uppercase tracking-widest font-semibold mb-4">Admin Portal</p>
           <p className="text-gray-900 text-2xl font-semibold leading-snug mb-3">Manage your<br />real estate platform</p>
           <p className="text-gray-500 text-sm leading-relaxed">Properties, agents, users and inquiries — all in one place.</p>
         </div>
-        <p className="text-gray-400 text-xs">© {new Date().getFullYear()} XReal</p>
+        <p className="text-gray-400 text-xs">© {new Date().getFullYear()} Sonthillu</p>
       </div>
 
       {/* Right panel */}
       <div className="flex-1 flex items-center justify-center p-8">
         <div className="w-full max-w-[360px]">
-          <h1 className="text-xl font-semibold text-gray-900 mb-1">Sign in to XReal</h1>
+          <h1 className="text-xl font-semibold text-gray-900 mb-1">Sign in to Sonthillu</h1>
           <p className="text-sm text-gray-500 mb-7">Enter your admin credentials to continue</p>
 
           <form onSubmit={handleLogin} className="space-y-4">

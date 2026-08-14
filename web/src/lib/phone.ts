@@ -23,7 +23,7 @@ export const PHONE_ERROR = 'Please enter a valid 10-digit mobile number.'
 // to retype. Deliberately NOT shown to signed-in users, and never written while
 // signed in — on a shared device that would leak one person's number to another.
 // Signed-in users get fetchAccountPhones() instead.
-const PHONES_KEY = 'xreal_recent_phones'
+const PHONES_KEY = 'sonthillu_recent_phones'
 
 export function readLocalPhones(): string[] {
   try {

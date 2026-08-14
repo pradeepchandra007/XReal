@@ -38,7 +38,7 @@ export function boundingBox(centre: Coords, radiusKm: number) {
 
 // ─── Place name → coordinates ─────────────────────────────────────────────────
 
-const CACHE_KEY = 'xreal_geocode_cache'
+const CACHE_KEY = 'sonthillu_geocode_cache'
 const memoryCache = new Map<string, Coords | null>()
 
 function readCache(): Record<string, Coords | null> {

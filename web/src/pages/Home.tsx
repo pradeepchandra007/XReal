@@ -172,7 +172,7 @@ export default function Home() {
             <div className="shrink-0">
               <h2 className="text-2xl font-bold text-body">Featured Listings</h2>
               <p className="text-secondary text-sm mt-1">
-                {personalized ? 'Handpicked properties just for you' : 'Newest listings on XReal'}
+                {personalized ? 'Handpicked properties just for you' : 'Newest listings on Sonthillu'}
               </p>
             </div>
 
@@ -242,7 +242,7 @@ export default function Home() {
         <section className="mb-16 bg-gradient-to-r from-primary/10 to-accent/5 border border-primary/20 rounded-3xl p-10 flex flex-col md:flex-row items-center justify-between gap-6">
           <div>
             <h3 className="text-2xl font-bold text-body mb-2">Have a property to sell or lease?</h3>
-            <p className="text-secondary">List it on XReal and reach thousands of serious buyers.</p>
+            <p className="text-secondary">List it on Sonthillu and reach thousands of serious buyers.</p>
           </div>
           <button
             onClick={() => navigate('/post-listing')}

@@ -20,7 +20,7 @@ export default function RootLayout() {
 
     // Handle property deep links (auth callbacks are handled by auth/callback.tsx)
     const isPropertyLink = (url: string) =>
-      url.includes('xreal.app/property/') || url.includes('xreal://property/');
+      url.includes('sonthillu.com/property/') || url.includes('sonthillu://property/');
 
     function handleIncomingUrl(url: string) {
       if (isPropertyLink(url)) {

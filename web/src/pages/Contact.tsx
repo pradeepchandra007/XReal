@@ -69,7 +69,7 @@ export default function Contact() {
                 </div>
                 <div>
                   <div className="text-sm font-medium text-body">Email</div>
-                  <a href="mailto:support@xreal.in" className="text-sm text-primary hover:underline">support@xreal.in</a>
+                  <a href="mailto:support@sonthillu.com" className="text-sm text-primary hover:underline">support@sonthillu.com</a>
                 </div>
               </div>
               <div className="flex items-start gap-3">

@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "XReal",
-    "slug": "xreal",
+    "name": "Sonthillu",
+    "slug": "sonthillu",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "xreal",
+    "scheme": "sonthillu",
     "userInterfaceStyle": "automatic",
     "splash": {
       "image": "./assets/images/splash.png",
@@ -14,10 +14,10 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.xreal.app",
-      "associatedDomains": ["applinks:xreal.app"],
+      "bundleIdentifier": "com.sonthillu.app",
+      "associatedDomains": ["applinks:sonthillu.com"],
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "XReal uses your location to show nearby commercial properties."
+        "NSLocationWhenInUseUsageDescription": "Sonthillu uses your location to show nearby commercial properties."
       }
     },
     "android": {
@@ -25,7 +25,7 @@
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#1A2B4A"
       },
-      "package": "com.xreal.app",
+      "package": "com.sonthillu.app",
       "permissions": [
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
@@ -39,7 +39,7 @@
           "data": [
             {
               "scheme": "https",
-              "host": "xreal.app",
+              "host": "sonthillu.com",
               "pathPrefix": "/property"
             }
           ],
@@ -56,14 +56,14 @@
       "expo-router",
       [
         "expo-image-picker", {
-        "photosPermission": "Allow XReal to access your photos to upload property images."
+        "photosPermission": "Allow Sonthillu to access your photos to upload property images."
       }
     ],
       "expo-font",
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "XReal uses your location to show nearby commercial properties."
+          "locationWhenInUsePermission": "Sonthillu uses your location to show nearby commercial properties."
         }
       ],
       "expo-web-browser"

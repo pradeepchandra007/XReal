@@ -8,7 +8,7 @@ export default function RefundPolicy() {
 
         <section>
           <h2 className="text-lg font-bold mb-2">Overview</h2>
-          <p className="text-secondary leading-relaxed">At XReal, we want you to be satisfied with your purchase. This Refund Policy outlines the conditions under which refunds are issued for listing fees paid on the Platform.</p>
+          <p className="text-secondary leading-relaxed">At Sonthillu, we want you to be satisfied with your purchase. This Refund Policy outlines the conditions under which refunds are issued for listing fees paid on the Platform.</p>
         </section>
 
         <section>
@@ -42,7 +42,7 @@ export default function RefundPolicy() {
 
         <section>
           <h2 className="text-lg font-bold mb-2">How to Request a Refund</h2>
-          <p className="text-secondary leading-relaxed">To request a refund, email us at <a href="mailto:support@xreal.in" className="text-primary hover:underline">support@xreal.in</a> within 7 days of payment with:</p>
+          <p className="text-secondary leading-relaxed">To request a refund, email us at <a href="mailto:support@sonthillu.com" className="text-primary hover:underline">support@sonthillu.com</a> within 7 days of payment with:</p>
           <ul className="list-disc pl-5 space-y-1 text-secondary mt-2">
             <li>Your registered email address</li>
             <li>Razorpay payment ID (found in your payment confirmation email)</li>
@@ -53,12 +53,12 @@ export default function RefundPolicy() {
 
         <section>
           <h2 className="text-lg font-bold mb-2">Refund Processing</h2>
-          <p className="text-secondary leading-relaxed">Approved refunds will be processed to the original payment method within 5–7 business days. The exact timing depends on your bank or payment provider. XReal is not responsible for delays caused by third-party payment processors.</p>
+          <p className="text-secondary leading-relaxed">Approved refunds will be processed to the original payment method within 5–7 business days. The exact timing depends on your bank or payment provider. Sonthillu is not responsible for delays caused by third-party payment processors.</p>
         </section>
 
         <section>
           <h2 className="text-lg font-bold mb-2">Contact Us</h2>
-          <p className="text-secondary leading-relaxed">For refund requests or queries, reach us at <a href="mailto:support@xreal.in" className="text-primary hover:underline">support@xreal.in</a>.</p>
+          <p className="text-secondary leading-relaxed">For refund requests or queries, reach us at <a href="mailto:support@sonthillu.com" className="text-primary hover:underline">support@sonthillu.com</a>.</p>
         </section>
 
       </div>

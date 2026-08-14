@@ -79,7 +79,7 @@ export default function ContactScreen() {
 
           {/* Get in touch */}
           <View style={styles.card}>
-            <InfoRow icon="mail-outline" label="Email" value="support@xreal.in" onPress={() => Linking.openURL('mailto:support@xreal.in')} />
+            <InfoRow icon="mail-outline" label="Email" value="support@sonthillu.com" onPress={() => Linking.openURL('mailto:support@sonthillu.com')} />
             <InfoRow icon="call-outline" label="Phone" value="+91 96427 98955" sub="Mon–Sat, 9am–6pm IST" onPress={() => Linking.openURL('tel:+919642798955')} />
             <InfoRow icon="location-outline" label="Office" value="Hyderabad, Telangana, India" />
           </View>

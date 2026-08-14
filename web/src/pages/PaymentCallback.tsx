@@ -19,7 +19,7 @@ export default function PaymentCallback() {
   const verify = async () => {
     try {
       // Get saved payment data from sessionStorage
-      const raw = sessionStorage.getItem('xreal_pending_payment')
+      const raw = sessionStorage.getItem('sonthillu_pending_payment')
       if (!raw) {
         // App flow or direct navigation — just show neutral message
         if (isApp) {
@@ -99,7 +99,7 @@ export default function PaymentCallback() {
         supabase.from('profiles').update({ phone }).eq('id', user.id),
       ])
 
-      sessionStorage.removeItem('xreal_pending_payment')
+      sessionStorage.removeItem('sonthillu_pending_payment')
 
       if (insertError) {
         setStatus('error')

@@ -156,7 +156,7 @@ export default function PostListing() {
   if (!user) return (
     <div className="max-w-lg mx-auto px-4 py-24 text-center">
       <h2 className="text-xl font-bold text-body mb-2">Sign in to post a listing</h2>
-      <p className="text-secondary mb-6">Create an account to list your property on XReal.</p>
+      <p className="text-secondary mb-6">Create an account to list your property on Sonthillu.</p>
       <button onClick={() => navigate('/auth')} className="bg-primary hover:bg-primaryDk text-white px-6 py-2.5 rounded-xl font-semibold transition-colors">Sign In</button>
     </div>
   )
@@ -288,7 +288,7 @@ export default function PostListing() {
 
     // Save form data so PaymentCallback can insert the listing after redirect
     const selectedPlan = plans.find(p => p.id === plan)
-    sessionStorage.setItem('xreal_pending_payment', JSON.stringify({
+    sessionStorage.setItem('sonthillu_pending_payment', JSON.stringify({
       form,
       images,
       amenities,

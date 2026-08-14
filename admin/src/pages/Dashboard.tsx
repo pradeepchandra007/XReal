@@ -169,7 +169,7 @@ export default function Dashboard() {
       {/* Page heading */}
       <div className="mb-6">
         <h2 className="text-base font-semibold text-gray-900">Platform Overview</h2>
-        <p className="text-sm text-gray-500 mt-0.5">Monitor your XReal commercial property platform</p>
+        <p className="text-sm text-gray-500 mt-0.5">Monitor your Sonthillu commercial property platform</p>
       </div>
 
       {/* Stat cards */}

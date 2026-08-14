@@ -147,7 +147,7 @@ export default function PropertyDetailScreen() {
   const handleShare = async () => {
     if (!property) return;
     const price = formatPrice(property.price, property.priceUnit, property.listingType);
-    const url = `https://xreal.app/property/${property.id}`;
+    const url = `https://sonthillu.com/property/${property.id}`;
     await Share.share(
       {
         title: property.title,

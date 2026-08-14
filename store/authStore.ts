@@ -57,7 +57,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       // No `scheme` here — makeRedirectUri auto-detects the environment.
       // In Expo Go it returns an exp:// URL that Expo Go handles.
-      // In a standalone/dev build it reads the scheme from app.json (xreal://).
+      // In a standalone/dev build it reads the scheme from app.json (sonthillu://).
       const redirectTo = AuthSession.makeRedirectUri({ path: 'auth/callback' });
 
       const { data, error } = await supabase.auth.signInWithOAuth({

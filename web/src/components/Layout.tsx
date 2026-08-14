@@ -24,9 +24,9 @@ export default function Layout() {
           {/* Logo */}
           <NavLink to="/" className="flex items-center gap-2 mr-4">
             <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-              <span className="text-white font-black text-sm">X</span>
+              <span className="text-white font-black text-sm">S</span>
             </div>
-            <span className="font-bold text-body text-lg tracking-tight">XReal</span>
+            <span className="font-bold text-body text-lg tracking-tight">Sonthillu</span>
           </NavLink>
 
           {/* Desktop nav */}
@@ -165,16 +165,16 @@ export default function Layout() {
         <div className="max-w-7xl mx-auto px-4 py-8 flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-secondary">
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded bg-primary flex items-center justify-center">
-              <span className="text-white font-black text-xs">X</span>
+              <span className="text-white font-black text-xs">S</span>
             </div>
-            <span className="font-semibold text-body">XReal</span>
+            <span className="font-semibold text-body">Sonthillu</span>
             <span className="hidden md:inline">— Find Your Place</span>
           </div>
           <div className="flex items-center gap-5 flex-wrap justify-center">
             <NavLink to="/contact" className="hover:text-primary transition-colors">Contact</NavLink>
             <NavLink to="/terms" className="hover:text-primary transition-colors">Terms & Conditions</NavLink>
           </div>
-          <span>© {new Date().getFullYear()} XReal. All rights reserved.</span>
+          <span>© {new Date().getFullYear()} Sonthillu. All rights reserved.</span>
         </div>
       </footer>
     </div>

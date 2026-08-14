@@ -67,7 +67,7 @@ export default function ProfileScreen() {
           <View style={styles.guestIcon}>
             <Ionicons name="person-outline" size={36} color={Colors.primary} />
           </View>
-          <Text style={styles.guestTitle}>Welcome to XReal</Text>
+          <Text style={styles.guestTitle}>Welcome to Sonthillu</Text>
           <Text style={styles.guestText}>
             Sign in to save properties, track inquiries, and get personalised recommendations.
           </Text>
@@ -164,7 +164,7 @@ export default function ProfileScreen() {
           <Text style={styles.signOutText}>Sign Out</Text>
         </TouchableOpacity>
 
-        <Text style={styles.version}>XReal v1.0.0</Text>
+        <Text style={styles.version}>Sonthillu v1.0.0</Text>
       </ScrollView>
     </SafeAreaView>
   );

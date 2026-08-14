@@ -89,29 +89,7 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Shared search bar — gives the same place suggestions as Listings,
-            and hands the typed text through instead of opening an empty tab */}
-        <View style={styles.searchWrap}>
-          <SearchBar
-            value={searchText}
-            onChangeText={setSearchText}
-            onSubmit={submitSearch}
-            onFilterPress={() => router.push('/(tabs)/listings')}
-            placeholder="Search properties, city…"
-          />
-        </View>
-
-        {/* Sell CTA */}
-        <TouchableOpacity
-          style={styles.sellCta}
-          onPress={() => router.push('/contact')}
-          activeOpacity={0.8}
-        >
-          <Ionicons name="call-outline" size={15} color={Colors.primary} />
-          <Text style={styles.sellCtaText}>Have a property to sell? Contact us</Text>
-        </TouchableOpacity>
-
-        {/* Hero banner */}
+        {/* Hero banner — sits above the search bar */}
         <View style={styles.heroBanner}>
           <View style={styles.heroContent}>
             <Text style={styles.heroTag}>✦  PREMIUM LISTINGS</Text>
@@ -141,6 +119,28 @@ export default function HomeScreen() {
           <View style={styles.heroCircle1} />
           <View style={styles.heroCircle2} />
         </View>
+
+        {/* Shared search bar — gives the same place suggestions as Listings,
+            and hands the typed text through instead of opening an empty tab */}
+        <View style={styles.searchWrap}>
+          <SearchBar
+            value={searchText}
+            onChangeText={setSearchText}
+            onSubmit={submitSearch}
+            onFilterPress={() => router.push('/(tabs)/listings')}
+            placeholder="Search properties, city…"
+          />
+        </View>
+
+        {/* Sell CTA */}
+        <TouchableOpacity
+          style={styles.sellCta}
+          onPress={() => router.push('/contact')}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="call-outline" size={15} color={Colors.primary} />
+          <Text style={styles.sellCtaText}>Have a property to sell? Contact us</Text>
+        </TouchableOpacity>
 
         {/* Property Types */}
         <SectionHeader title="Browse by Type" onSeeAll={() => router.push('/(tabs)/listings')} />
