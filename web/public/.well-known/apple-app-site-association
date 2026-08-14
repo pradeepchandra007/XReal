@@ -1,0 +1,18 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "REPLACE_WITH_TEAM_ID.com.sonthillu.app",
+        "paths": [
+          "/property/*",
+          "/listings",
+          "/listings?*",
+          "NOT /auth/*",
+          "NOT /payment-callback",
+          "NOT /app"
+        ]
+      }
+    ]
+  }
+}

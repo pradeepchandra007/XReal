@@ -15,7 +15,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.sonthillu.app",
-      "associatedDomains": ["applinks:sonthillu.com"],
+      "associatedDomains": ["applinks:sonthillu.com", "applinks:www.sonthillu.com"],
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Sonthillu uses your location to show nearby commercial properties."
       }
@@ -41,6 +41,21 @@
               "scheme": "https",
               "host": "sonthillu.com",
               "pathPrefix": "/property"
+            },
+            {
+              "scheme": "https",
+              "host": "www.sonthillu.com",
+              "pathPrefix": "/property"
+            },
+            {
+              "scheme": "https",
+              "host": "sonthillu.com",
+              "pathPrefix": "/listings"
+            },
+            {
+              "scheme": "https",
+              "host": "www.sonthillu.com",
+              "pathPrefix": "/listings"
             }
           ],
           "category": ["BROWSABLE", "DEFAULT"]
