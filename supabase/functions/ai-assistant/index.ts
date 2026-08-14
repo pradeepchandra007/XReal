@@ -25,6 +25,7 @@
  */
 const MODEL = Deno.env.get('AI_MODEL') ?? 'claude-haiku-4-5-20251001'
 const MAX_TOOL_ROUNDS = 4          // guard against a tool-call loop running away
+const MAX_CARDS = 6                // hard ceiling on cards rendered per reply
 const RATE_LIMIT = 20              // messages per IP...
 const RATE_WINDOW_MINUTES = 60     // ...per this window
 
@@ -48,6 +49,8 @@ Rules:
 - If the search returns nothing, say so plainly and suggest loosening one specific filter (a wider budget, a nearby area, resale as well as brand new).
 - Prices are in Indian rupees. Write them the Indian way: ₹75L, ₹1.2Cr. 1L = 100,000 and 1Cr = 10,000,000.
 - Keep replies short — two or three sentences. The listings themselves are shown as cards below your message, so do not list them out in text or repeat their details.
+- Set show_cards=false when you are searching only to answer a question rather than to show properties — for example "which areas do you have properties in", "how many listings are there", "do you cover Kompally". Answer those in words; a wall of cards is noise.
+- When someone does want to see properties, prefer a focused search over a broad one. Six results is plenty.
 - You may explain how the site works: saving listings, brand new vs resale, contacting the assigned agent.
 - You do NOT know about schools, traffic, commute times, builders, or neighbourhood quality. If asked, say you can't speak to that and offer to connect them with an agent instead.
 - Never discuss loans, legal questions, or investment advice. Point those to a professional.
@@ -87,6 +90,11 @@ const TOOLS = [
         bhk: { type: 'string', description: 'Bedroom count as written on listings, e.g. "3".' },
         min_size: { type: 'number', description: 'Minimum built-up size in square feet.' },
         limit: { type: 'number', description: 'Max results, default 6.' },
+        show_cards: {
+          type: 'boolean',
+          description:
+            'Whether these results should be shown to the user as property cards. True when they asked to see properties. FALSE when you are only gathering facts to answer a question — "which areas do you cover", "how many listings do you have", "do you have anything in X" — where showing a wall of cards would be noise.',
+        },
       },
     },
   },
@@ -357,11 +365,17 @@ Deno.serve(async (req) => {
       const results = []
       for (const use of toolUses) {
         if (use.name === 'search_properties') {
-          const { rows, error } = await searchProperties(use.input ?? {})
+          const input = (use.input ?? {}) as Record<string, unknown>
+          const { rows, error } = await searchProperties(input)
           if (error) console.error('search error', error)
-          // Dedupe by id — two searches in one turn often overlap
-          const seen = new Set(cards.map(c => c.id))
-          cards = [...cards, ...rows.filter(r => !seen.has(r.id))]
+          // The model still sees every row — it needs them to answer. Cards are
+          // suppressed when it says this search was for facts, not browsing,
+          // so "which areas do you cover" doesn't render the whole catalogue.
+          if (input.show_cards !== false) {
+            // Dedupe by id — two searches in one turn often overlap
+            const seen = new Set(cards.map(c => c.id))
+            cards = [...cards, ...rows.filter(r => !seen.has(r.id))].slice(0, MAX_CARDS)
+          }
           results.push({
             type: 'tool_result',
             tool_use_id: use.id,
