@@ -39,9 +39,13 @@ export default function TabLayout() {
           ),
         }}
       />
+      {/* TODO: restore map — temporarily disabled.
+          `href: null` keeps the route registered (so any existing deep link
+          still resolves) while hiding it from the tab bar. */}
       <Tabs.Screen
         name="map"
         options={{
+          href: null,
           title: 'Map',
           tabBarIcon: ({ color, focused }) => (
             <Ionicons name={focused ? 'map' : 'map-outline'} size={22} color={color} />

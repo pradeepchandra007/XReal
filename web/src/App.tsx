@@ -2,7 +2,8 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import Layout from './components/Layout'
 import Home from './pages/Home'
-import MapView from './pages/MapView'
+// TODO: restore map — temporarily disabled
+// import MapView from './pages/MapView'
 import Listings from './pages/Listings'
 import PropertyDetail from './pages/PropertyDetail'
 import Auth from './pages/Auth'
@@ -30,7 +31,11 @@ export default function App() {
           <Route element={<Layout />}>
             <Route path="/" element={<Home />} />
             <Route path="/listings" element={<Listings />} />
+            {/* TODO: restore map — temporarily disabled
             <Route path="/map" element={<MapView />} />
+            */}
+            {/* Old bookmarks and deep links land here while the map is off */}
+            <Route path="/map" element={<Navigate to="/listings" replace />} />
             <Route path="/property/:id" element={<PropertyDetail />} />
             <Route path="/saved" element={<Saved />} />
             <Route path="/inquiries" element={<Inquiries />} />

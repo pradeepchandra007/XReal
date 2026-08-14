@@ -8,7 +8,8 @@ import AppInstallBanner from './AppInstallBanner'
 const NAV = [
   { to: '/',          label: 'Home',      icon: Home },
   { to: '/listings',  label: 'Listings',  icon: Search },
-  { to: '/map',       label: 'Map',       icon: Map },
+  // TODO: restore map — temporarily disabled
+  // { to: '/map',       label: 'Map',       icon: Map },
   { to: '/saved',     label: 'Saved',     icon: Bookmark },
   { to: '/inquiries', label: 'Inquiries', icon: MessageSquare },
 ]
