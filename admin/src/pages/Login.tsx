@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
+import Logo from '../components/Logo'
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -20,11 +21,8 @@ export default function Login() {
     <div className="min-h-screen bg-white flex" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
       {/* Left panel */}
       <div className="w-[360px] flex-shrink-0 bg-gray-50 border-r border-gray-200 flex flex-col p-8">
-        <div className="flex items-center gap-2 mb-auto">
-          <div className="w-7 h-7 rounded-md bg-[#3ECF8E] flex items-center justify-center">
-            <span className="text-white font-black text-[10px]">SN</span>
-          </div>
-          <span className="text-gray-900 text-sm font-semibold">Sonthillu</span>
+        <div className="mb-auto">
+          <Logo size={28} />
         </div>
         <div className="py-12">
           <p className="text-gray-400 text-xs uppercase tracking-widest font-semibold mb-4">Admin Portal</p>

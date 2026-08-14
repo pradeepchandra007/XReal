@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { LogoMark } from '../components/Logo'
 
 export default function Auth() {
   const { user, signInWithGoogle, loading } = useAuth()
@@ -11,8 +12,8 @@ export default function Auth() {
   return (
     <div className="min-h-screen bg-bg flex items-center justify-center px-4">
       <div className="bg-white border border-border rounded-3xl p-10 w-full max-w-sm text-center shadow-sm">
-        <div className="w-14 h-14 rounded-2xl bg-primary flex items-center justify-center mx-auto mb-6">
-          <span className="text-white font-black text-2xl">S</span>
+        <div className="flex justify-center mb-6">
+          <LogoMark size={56} />
         </div>
         <h1 className="text-2xl font-bold text-body mb-2">Welcome to Sonthillu</h1>
         <p className="text-secondary text-sm mb-8">Sign in to save properties, send inquiries, and list your own.</p>

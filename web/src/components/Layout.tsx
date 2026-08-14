@@ -2,6 +2,7 @@ import { Outlet, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { Home, Search, Bookmark, MessageSquare, User, Plus, LogOut, Menu, X, Map } from 'lucide-react'
 import { useState } from 'react'
+import Logo from './Logo'
 
 const NAV = [
   { to: '/',          label: 'Home',      icon: Home },
@@ -22,11 +23,8 @@ export default function Layout() {
       <header className="sticky top-0 z-40 bg-white border-b border-border shadow-sm">
         <div className="max-w-7xl mx-auto px-4 h-16 flex items-center gap-6">
           {/* Logo */}
-          <NavLink to="/" className="flex items-center gap-2 mr-4">
-            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-              <span className="text-white font-black text-sm">S</span>
-            </div>
-            <span className="font-bold text-body text-lg tracking-tight">Sonthillu</span>
+          <NavLink to="/" className="mr-4">
+            <Logo size={32} />
           </NavLink>
 
           {/* Desktop nav */}
@@ -164,10 +162,7 @@ export default function Layout() {
       <footer className="border-t border-border bg-white mt-16">
         <div className="max-w-7xl mx-auto px-4 py-8 flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-secondary">
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded bg-primary flex items-center justify-center">
-              <span className="text-white font-black text-xs">S</span>
-            </div>
-            <span className="font-semibold text-body">Sonthillu</span>
+            <Logo size={24} />
             <span className="hidden md:inline">— Find Your Place</span>
           </div>
           <div className="flex items-center gap-5 flex-wrap justify-center">

@@ -3,6 +3,7 @@ import { LayoutDashboard, Building2, UserCheck, Users, MessageSquare, LogOut, Ch
 import { supabase } from '../lib/supabase'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { LogoMark } from './Logo'
 
 // Roles allowed to see each nav item. Admin always sees everything.
 const NAV = [
@@ -39,9 +40,7 @@ export default function Layout() {
         {/* Logo */}
         <div className="px-4 py-4 border-b border-gray-200">
           <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-md bg-[#3ECF8E] flex items-center justify-center flex-shrink-0">
-              <span className="text-white font-black text-[10px]">SN</span>
-            </div>
+            <LogoMark size={28} />
             <div>
               <p className="text-gray-900 font-semibold text-sm leading-none">Sonthillu</p>
               <p className="text-gray-400 text-[10px] mt-0.5">Admin Portal</p>
