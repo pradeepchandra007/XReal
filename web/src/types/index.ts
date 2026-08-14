@@ -1,6 +1,7 @@
 export type PropertyType = 'apartment' | 'house' | 'villa' | 'land' | 'commercial'
 export type ListingType = 'sale' | 'lease'
 export type PropertyStatus = 'active' | 'pending' | 'sold' | 'leased'
+export type PropertyCondition = 'new' | 'resale'
 
 export interface Property {
   id: string
@@ -23,6 +24,9 @@ export interface Property {
   parking_spaces?: number
   year_built?: number
   contact_phone?: string
+  agent_phone?: string
+  property_condition?: PropertyCondition
+  bhk?: string
   user_id: string
   created_at: string
   updated_at: string

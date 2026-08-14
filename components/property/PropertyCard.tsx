@@ -110,6 +110,26 @@ export function PropertyCard({ property, isSaved, onToggleSave, onClose, compact
           {property.parkingSpaces != null && (
             <StatPill icon="car-outline" value={`${property.parkingSpaces}P`} />
           )}
+
+          {/* Brand new vs resale, pushed right. Distinct colours so it's
+              scannable down a list rather than needing to be read. */}
+          {property.propertyCondition && (
+            <View
+              style={[
+                styles.conditionBadge,
+                property.propertyCondition === 'new' ? styles.conditionNew : styles.conditionResale,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.conditionText,
+                  property.propertyCondition === 'new' ? styles.conditionTextNew : styles.conditionTextResale,
+                ]}
+              >
+                {property.propertyCondition === 'new' ? 'BRAND NEW' : 'RESALE'}
+              </Text>
+            </View>
+          )}
         </View>
       </View>
     </TouchableOpacity>
@@ -181,13 +201,23 @@ const styles = StyleSheet.create({
   title: { fontSize: 13, fontWeight: '500', color: Colors.textPrimary, marginBottom: 2 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginBottom: 6 },
   meta: { fontSize: 11, color: Colors.textMuted, flex: 1 },
-  statsRow: { flexDirection: 'row', gap: 6 },
+  statsRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   statPill: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
     backgroundColor: Colors.surface2,
     paddingHorizontal: 8, paddingVertical: 4, borderRadius: 20,
   },
   statText: { fontSize: 11, color: Colors.textSecondary, fontWeight: '500' },
+  // marginLeft:auto pushes the badge to the right edge of the row
+  conditionBadge: {
+    marginLeft: 'auto', paddingHorizontal: 8, paddingVertical: 3,
+    borderRadius: 6, borderWidth: 1,
+  },
+  conditionNew: { backgroundColor: `${Colors.primary}14`, borderColor: `${Colors.primary}55` },
+  conditionResale: { backgroundColor: '#FFF8E7', borderColor: '#F0C97A' },
+  conditionText: { fontSize: 9, fontWeight: '800', letterSpacing: 0.4 },
+  conditionTextNew: { color: Colors.primary },
+  conditionTextResale: { color: '#A9761B' },
   soldOverlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.45)',

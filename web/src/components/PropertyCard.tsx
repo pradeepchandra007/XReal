@@ -102,11 +102,25 @@ export default function PropertyCard({ property, isSaved, onToggleSave }: Props)
           <MapPin size={11} />
           <span className="truncate">{property.city}, {property.state}</span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-1 bg-surface2 rounded-full px-3 py-1 text-xs text-secondary">
             <Maximize2 size={10} />
             {Number(property.size).toLocaleString()} sqft
           </span>
+
+          {/* Brand new vs resale — distinct colours so it's scannable down a
+              column of cards rather than needing to be read */}
+          {property.property_condition && (
+            <span
+              className={`text-[10px] font-bold uppercase tracking-wide px-2.5 py-1 rounded-md border ${
+                property.property_condition === 'new'
+                  ? 'bg-primary/10 text-primaryDk border-primary/30'
+                  : 'bg-amber-50 text-amber-700 border-amber-200'
+              }`}
+            >
+              {property.property_condition === 'new' ? 'Brand New' : 'Resale'}
+            </span>
+          )}
         </div>
       </div>
     </div>
