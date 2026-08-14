@@ -163,7 +163,7 @@ export default function Layout() {
       {/* Mobile-only promo for the native app; renders nothing on desktop */}
       <AppInstallBanner />
 
-      <footer className="border-t border-border bg-white mt-16 pb-20 md:pb-0">
+      <footer className="border-t border-border bg-white mt-16 pb-28 md:pb-0">
         <div className="max-w-7xl mx-auto px-4 py-8 flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-secondary">
           <div className="flex items-center gap-2">
             <Logo size={24} />

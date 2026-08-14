@@ -59,27 +59,27 @@ export default function AppInstallBanner() {
       role="complementary"
       aria-label="Get the Sonthillu app"
     >
-      <div className="bg-white border-t border-border shadow-[0_-4px_16px_rgba(136,150,192,0.15)] px-3 py-2.5 flex items-center gap-3 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+      <div className="bg-white border-t border-border shadow-[0_-4px_20px_rgba(136,150,192,0.18)] px-4 py-4 flex items-center gap-3.5 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <button
           onClick={dismiss}
-          className="p-1 -ml-1 text-muted hover:text-body shrink-0"
+          className="p-1 -ml-1.5 text-muted hover:text-body shrink-0"
           aria-label="Dismiss"
         >
-          <X size={16} />
+          <X size={18} />
         </button>
 
-        <LogoMark size={38} />
+        <LogoMark size={52} />
 
         <div className="min-w-0 flex-1">
-          <p className="text-body text-sm font-bold leading-tight">Sonthillu App</p>
-          <p className="text-muted text-xs truncate">
+          <p className="text-body text-base font-bold leading-tight">Sonthillu App</p>
+          <p className="text-secondary text-[13px] leading-snug mt-0.5">
             {live ? 'Faster search, saved homes, instant alerts' : 'Coming soon to your phone'}
           </p>
         </div>
 
         <button
           onClick={() => openAppOrStore(platform, window.location.pathname)}
-          className="shrink-0 bg-primary hover:bg-primaryDk text-white text-sm font-bold px-4 py-2 rounded-lg transition-colors"
+          className="shrink-0 bg-primary hover:bg-primaryDk text-white text-sm font-bold px-5 py-2.5 rounded-xl transition-colors shadow-sm"
         >
           {live ? 'Open' : 'Notify me'}
         </button>
