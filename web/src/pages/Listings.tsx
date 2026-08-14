@@ -42,10 +42,11 @@ export default function Listings() {
   const [radiusKm, setRadiusKm] = useState(DEFAULT_RADIUS_KM)
   const [nearby, setNearby] = useState<Array<Property & { _distanceKm: number }>>([])
   const [nearbyLoading, setNearbyLoading] = useState(false)
-  // Kept so the Nearby section (and its radius chips) can stay on screen even
-  // when the current radius returns nothing — otherwise the control that would
-  // widen the search disappears exactly when it's needed.
-  const [nearbyCentre, setNearbyCentre] = useState<{ lat: number; lng: number } | null>(null)
+  // One centre per resolved search term. Kept so the Nearby section (and its
+  // radius chips) stay on screen even when the current radius returns nothing —
+  // otherwise the control that would widen the search disappears exactly when
+  // it's needed.
+  const [nearbyCentres, setNearbyCentres] = useState<Array<{ term: string; coords: { lat: number; lng: number } }>>([])
 
   // Sync from URL params on navigation
   useEffect(() => {
@@ -108,37 +109,52 @@ export default function Listings() {
   useEffect(() => {
     let cancelled = false
 
-    if (!queries.length) { setNearby([]); setNearbyCentre(null); return }
+    if (!queries.length) { setNearby([]); setNearbyCentres([]); return }
 
     const run = async () => {
       setNearbyLoading(true)
-      // Use the most recently added search term as the centre
-      const centre = await resolvePlace(queries[queries.length - 1])
-      if (cancelled) return
-      setNearbyCentre(centre)
-      if (!centre) { setNearby([]); setNearbyLoading(false); return }
 
-      const box = boundingBox(centre, radiusKm)
-      let q = supabase.from('properties').select('*').eq('status', 'active')
-        .gte('latitude', box.minLat).lte('latitude', box.maxLat)
-        .gte('longitude', box.minLng).lte('longitude', box.maxLng)
-      // Respect the other active filters so "nearby" isn't a loophole around them
-      if (selectedTypes.length) q = q.in('type', selectedTypes)
-      if (listingType) q = q.eq('listing_type', listingType)
-      if (condition) q = q.eq('property_condition', condition)
-      if (priceRange) q = q.gte('price', priceRange.min).lte('price', priceRange.max)
-
-      const { data } = await q.limit(100)
+      // Every search term gets its own centre — the text search already ORs
+      // across terms, so nearby should too. Using only the newest term meant
+      // adding a second area silently dropped the first.
+      const resolved = await Promise.all(
+        queries.map(async term => ({ term, coords: await resolvePlace(term) }))
+      )
       if (cancelled) return
+      const centres = resolved.filter((r): r is { term: string; coords: { lat: number; lng: number } } => !!r.coords)
+      setNearbyCentres(centres)
+      if (!centres.length) { setNearby([]); setNearbyLoading(false); return }
+
+      const batches = await Promise.all(centres.map(async ({ coords }) => {
+        const box = boundingBox(coords, radiusKm)
+        let q = supabase.from('properties').select('*').eq('status', 'active')
+          .gte('latitude', box.minLat).lte('latitude', box.maxLat)
+          .gte('longitude', box.minLng).lte('longitude', box.maxLng)
+        // Respect the other active filters so "nearby" isn't a loophole around them
+        if (selectedTypes.length) q = q.in('type', selectedTypes)
+        if (listingType) q = q.eq('listing_type', listingType)
+        if (condition) q = q.eq('property_condition', condition)
+        if (priceRange) q = q.gte('price', priceRange.min).lte('price', priceRange.max)
+        const { data } = await q.limit(100)
+        return (data ?? []) as Property[]
+      }))
+      if (cancelled) return
+
+      // Union of all areas. A property near two of the searched places should
+      // appear once, labelled with whichever is closest.
+      const byId = new Map<string, Property & { _distanceKm: number }>()
+      for (const p of batches.flat()) {
+        const d = Math.min(
+          ...centres.map(c => distanceKm(c.coords, { lat: Number(p.latitude), lng: Number(p.longitude) }))
+        )
+        if (!Number.isFinite(d) || d > radiusKm) continue
+        const existing = byId.get(p.id)
+        if (!existing || d < existing._distanceKm) byId.set(p.id, { ...p, _distanceKm: d })
+      }
 
       // Exact matches are removed at render time, not here — otherwise this
       // would depend on `properties` and refetch on every infinite-scroll page.
-      const withDistance = ((data ?? []) as Property[])
-        .map(p => ({ ...p, _distanceKm: distanceKm(centre, { lat: Number(p.latitude), lng: Number(p.longitude) }) }))
-        .filter(p => Number.isFinite(p._distanceKm) && p._distanceKm <= radiusKm)
-        .sort((a, b) => a._distanceKm - b._distanceKm)
-
-      setNearby(withDistance)
+      setNearby([...byId.values()].sort((a, b) => a._distanceKm - b._distanceKm))
       setNearbyLoading(false)
     }
 
@@ -199,8 +215,12 @@ export default function Listings() {
   // Drop anything already shown as an exact text match
   const loadedIds = new Set(properties.map(p => p.id))
   const nearbyResults = nearby.filter(p => !loadedIds.has(p.id))
-  // Show the section whenever we resolved a place, results or not
-  const showNearby = queries.length > 0 && !!nearbyCentre
+  // Show the section whenever we resolved at least one place, results or not
+  const showNearby = queries.length > 0 && nearbyCentres.length > 0
+  // "Kompally", or "Kompally or Gandipet" for multiple areas
+  const nearbyLabel = nearbyCentres.length > 1
+    ? nearbyCentres.slice(0, -1).map(c => c.term).join(', ') + ' or ' + nearbyCentres[nearbyCentres.length - 1].term
+    : nearbyCentres[0]?.term ?? ''
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-10">
@@ -240,7 +260,12 @@ export default function Listings() {
         </div>
         <div className="flex gap-3 flex-1 max-w-lg">
           <div className="flex-1">
-            <SearchBar value={searchInput} onSearch={addQuery} />
+            <SearchBar
+              value={searchInput}
+              onSearch={addQuery}
+              chips={queries}
+              onRemoveChip={removeQuery}
+            />
           </div>
           <button
             onClick={() => setShowFilters(f => !f)}
@@ -256,15 +281,10 @@ export default function Listings() {
         </div>
       </div>
 
-      {/* Active search/filter pills */}
+      {/* Active filter pills. Search terms aren't here — they live inside the
+          search field itself as tokens. */}
       {hasFilters && (
         <div className="flex flex-wrap items-center gap-2 mb-6 -mt-2">
-          {queries.map(q => (
-            <span key={q} className="flex items-center gap-1.5 bg-primary/10 text-primaryDk border border-primary/20 rounded-full px-3 py-1 text-sm font-medium">
-              📍 {q}
-              <button onClick={() => removeQuery(q)} className="hover:text-primary"><X size={13} /></button>
-            </span>
-          ))}
           {selectedTypes.map(t => (
             <span key={t} className="flex items-center gap-1.5 bg-primary/10 text-primaryDk border border-primary/20 rounded-full px-3 py-1 text-sm font-medium capitalize">
               {t}
@@ -378,8 +398,8 @@ export default function Listings() {
       )}
 
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[...Array(6)].map((_, i) => <div key={i} className="bg-white rounded-2xl h-72 animate-pulse border border-border" />)}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          {[...Array(6)].map((_, i) => <div key={i} className="bg-white rounded-2xl h-60 animate-pulse border border-border" />)}
         </div>
       ) : properties.length === 0 && nearbyResults.length === 0 && !showNearby ? (
         <div className="text-center py-24 text-secondary">
@@ -389,7 +409,7 @@ export default function Listings() {
       ) : (
         <>
           {properties.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
               {properties.map(p => (
                 <PropertyCard key={p.id} property={p} isSaved={savedIds.has(p.id)} onToggleSave={user ? () => toggleSaved(p.id) : undefined} />
               ))}
@@ -430,10 +450,10 @@ export default function Listings() {
                 </div>
               </div>
               <p className="text-secondary text-sm mb-6">
-                Within {radiusKm} km of {queries[queries.length - 1]}
+                Within {radiusKm} km of {nearbyLabel}
               </p>
               {nearbyResults.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
                   {nearbyResults.map(p => (
                     <div key={p.id} className="relative">
                       <span className="absolute top-3 right-3 z-10 bg-white/95 backdrop-blur text-body text-[11px] font-semibold px-2 py-1 rounded-full shadow-sm">
@@ -448,7 +468,7 @@ export default function Listings() {
                   <p className="text-sm">
                     {nearbyLoading
                       ? 'Looking for nearby properties…'
-                      : `Nothing within ${radiusKm} km of ${queries[queries.length - 1]}.`}
+                      : `Nothing within ${radiusKm} km of ${nearbyLabel}.`}
                   </p>
                   {!nearbyLoading && radiusKm < RADIUS_OPTIONS[RADIUS_OPTIONS.length - 1] && (
                     <button

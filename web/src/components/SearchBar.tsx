@@ -18,9 +18,12 @@ interface Props {
   onSearch?: (q: string) => void
   /** Controlled value — when using onSearch mode */
   value?: string
+  /** Active search terms, rendered as removable tokens inside the field */
+  chips?: string[]
+  onRemoveChip?: (chip: string) => void
 }
 
-export default function SearchBar({ large, onSearch, value: controlledValue }: Props) {
+export default function SearchBar({ large, onSearch, value: controlledValue, chips = [], onRemoveChip }: Props) {
   const navigate = useNavigate()
   const [query, setQuery] = useState(controlledValue ?? '')
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
@@ -159,22 +162,52 @@ export default function SearchBar({ large, onSearch, value: controlledValue }: P
   return (
     <div ref={wrapRef} className="relative w-full">
       <form onSubmit={handleSubmit} className="flex gap-3">
-        <div className="flex-1 relative">
-          <Search size={large ? 20 : 16} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+        {/* The wrapper carries the border so chips can sit inside the field
+            alongside the input; the input itself is stripped of its own. */}
+        <div
+          className={`flex-1 flex items-center gap-1.5 flex-wrap bg-white border-[1.5px] border-border rounded-lg px-3 focus-within:border-primary transition-colors ${
+            large ? 'min-h-12 py-1.5' : 'min-h-10 py-1'
+          }`}
+        >
+          <Search size={large ? 18 : 15} className="text-muted shrink-0" />
+
+          {chips.map(chip => (
+            <span
+              key={chip}
+              className="flex items-center gap-1 bg-primary/10 text-primaryDk border border-primary/20 rounded-full pl-2.5 pr-1.5 py-0.5 text-xs font-medium shrink-0"
+            >
+              {chip}
+              <button
+                type="button"
+                onClick={() => onRemoveChip?.(chip)}
+                className="hover:text-primary"
+                aria-label={`Remove ${chip}`}
+              >
+                <X size={12} />
+              </button>
+            </span>
+          ))}
+
           <input
             value={query}
             onChange={e => { setQuery(e.target.value); setOpen(true) }}
-            onKeyDown={handleKey}
+            onKeyDown={e => {
+              // Backspace on an empty input removes the last chip — standard
+              // token-field behaviour
+              if (e.key === 'Backspace' && !query && chips.length) onRemoveChip?.(chips[chips.length - 1])
+              handleKey(e)
+            }}
             onFocus={() => suggestions.length > 0 && setOpen(true)}
-            placeholder="Search by city, area or property name..."
-            className={`pl-11 ${query ? 'pr-8' : ''} ${large ? 'h-12 text-base' : 'h-10 text-sm'}`}
+            placeholder={chips.length ? 'Add another area…' : 'Search by city, area or property name...'}
+            className={`flex-1 min-w-[8rem] !border-0 !bg-transparent !px-0 !py-0 focus:!border-0 ${large ? 'text-base' : 'text-sm'}`}
             autoComplete="off"
           />
+
           {query && (
             <button
               type="button"
               onClick={() => { setQuery(''); setSuggestions([]); setOpen(false) }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-body"
+              className="text-muted hover:text-body shrink-0"
             >
               <X size={15} />
             </button>
