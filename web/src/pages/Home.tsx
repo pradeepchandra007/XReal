@@ -74,9 +74,12 @@ export default function Home() {
       const manualType = activeType !== 'all' ? activeType : null
       const inferredType = manualType ? null : typeFilter
 
-      const fetchWith = async (city: string | null, type: string | null, exclude: string[], limit: number) => {
+      const fetchWith = async (
+        city: string | null, type: string | null, exclude: string[], limit: number, featuredOnly = false,
+      ) => {
         if (limit <= 0) return [] as Property[]
         let q = supabase.from('properties').select('*').eq('status', 'active')
+        if (featuredOnly) q = q.eq('featured', true)
         if (type) q = q.eq('type', type)
         if (city) q = q.eq('city', city)
         if (exclude.length) q = q.not('id', 'in', `(${exclude.join(',')})`)
@@ -84,30 +87,36 @@ export default function Home() {
         return (data ?? []) as Property[]
       }
 
-      // Narrowest first, then progressively relax. Previously the fill step kept
-      // the inferred type, so a niche preference (one commercial view) could
-      // leave the grid with a single card.
-      const attempts: Array<[string | null, string | null]> = [
-        [cityFilter, manualType ?? inferredType],
-        [cityFilter, manualType],
-        [null, manualType ?? inferredType],
-        [null, manualType],
-      ]
-
       const results: Property[] = []
       const seen = new Set<string>()
-      let firstAttemptHits = 0
-
-      for (const [city, type] of attempts) {
-        if (results.length >= 6) break
-        const batch = await fetchWith(city, type, [...seen], 6 - results.length)
-        if (!results.length) firstAttemptHits = batch.length
+      const add = (batch: Property[]) => {
         for (const p of batch) {
-          if (seen.has(p.id)) continue
+          if (seen.has(p.id) || results.length >= 6) continue
           seen.add(p.id)
           results.push(p)
         }
       }
+
+      // A blend rather than a waterfall: a couple matched to this user's
+      // history, a couple from the curated `featured` pool, a couple of the
+      // newest. Any bucket that under-delivers is made up by the backfill
+      // below, so the grid always reaches six.
+      const personalizedBatch = await fetchWith(cityFilter, manualType ?? inferredType, [], 2)
+      add(personalizedBatch)
+      add(await fetchWith(null, manualType, [...seen], 2, true))   // curated
+      add(await fetchWith(null, manualType, [...seen], 2))         // newest
+
+      // Backfill, narrowest to broadest, if any bucket came up short
+      for (const [city, type] of [
+        [cityFilter, manualType ?? inferredType],
+        [cityFilter, manualType],
+        [null, manualType],
+      ] as Array<[string | null, string | null]>) {
+        if (results.length >= 6) break
+        add(await fetchWith(city, type, [...seen], 6 - results.length))
+      }
+
+      const firstAttemptHits = personalizedBatch.length
 
       if (!cancelled) {
         setFeatured(results)

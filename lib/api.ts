@@ -119,31 +119,36 @@ export async function fetchFeaturedProperties(userId?: string): Promise<{ items:
     return data ?? [];
   };
 
-  // Narrowest first, then progressively relax. The last tier drops
-  // `featured = true` entirely — otherwise a site with few flagged listings
-  // shows an almost-empty grid no matter how many active properties exist.
-  const attempts = [
-    { city: cityFilter, type: typeFilter, featuredOnly: true },
-    { city: cityFilter, type: null, featuredOnly: true },
-    { city: null, type: null, featuredOnly: true },
-    { city: cityFilter, type: typeFilter, featuredOnly: false },
-    { city: null, type: null, featuredOnly: false },
-  ];
-
   const results: any[] = [];
   const seen = new Set<string>();
-  let firstAttemptHits = 0;
-
-  for (const opts of attempts) {
-    if (results.length >= 6) break;
-    const batch = await fetchWith(opts, [...seen], 6 - results.length);
-    if (!results.length) firstAttemptHits = batch.length;
+  const add = (batch: any[]) => {
     for (const p of batch) {
-      if (seen.has(p.id)) continue;
+      if (seen.has(p.id) || results.length >= 6) continue;
       seen.add(p.id);
       results.push(p);
     }
+  };
+
+  // A blend rather than a waterfall: a couple matched to this user's history,
+  // a couple from the curated `featured` pool, a couple of the newest. Any
+  // bucket that under-delivers is made up by the backfill below.
+  const personalizedBatch = await fetchWith({ city: cityFilter, type: typeFilter }, [], 2);
+  add(personalizedBatch);
+  add(await fetchWith({ featuredOnly: true }, [...seen], 2));
+  add(await fetchWith({}, [...seen], 2));
+
+  // Backfill, narrowest to broadest, if any bucket came up short
+  for (const opts of [
+    { city: cityFilter, type: typeFilter },
+    { city: cityFilter },
+    { featuredOnly: true },
+    {},
+  ]) {
+    if (results.length >= 6) break;
+    add(await fetchWith(opts, [...seen], 6 - results.length));
   }
+
+  const firstAttemptHits = personalizedBatch.length;
 
   return {
     items: results.map(mapProperty),
