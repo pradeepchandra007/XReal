@@ -19,6 +19,7 @@ import Pricing from './pages/Pricing'
 import Terms from './pages/Terms'
 import RefundPolicy from './pages/RefundPolicy'
 import Contact from './pages/Contact'
+import Assistant from './pages/Assistant'
 import GetApp from './pages/GetApp'
 
 export default function App() {
@@ -52,6 +53,7 @@ export default function App() {
             <Route path="/refund-policy" element={<RefundPolicy />} />
             <Route path="/contact" element={<Contact />} />
             <Route path="/app" element={<GetApp />} />
+            <Route path="/assistant" element={<Assistant />} />
           </Route>
         </Routes>
       </BrowserRouter>

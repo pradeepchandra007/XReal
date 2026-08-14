@@ -1,6 +1,6 @@
 import { Outlet, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { Home, Search, Bookmark, MessageSquare, User, Plus, LogOut, Menu, X, Map } from 'lucide-react'
+import { Home, Search, Bookmark, MessageSquare, User, Plus, LogOut, Menu, X, Map, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import Logo from './Logo'
 import AppInstallBanner from './AppInstallBanner'
@@ -12,6 +12,8 @@ const NAV = [
   // { to: '/map',       label: 'Map',       icon: Map },
   { to: '/saved',     label: 'Saved',     icon: Bookmark },
   { to: '/inquiries', label: 'Inquiries', icon: MessageSquare },
+  // `ai` styles this one as the highlighted pill — see .ai-nav in index.css
+  { to: '/assistant', label: 'AI Search',  icon: Sparkles, ai: true },
 ]
 
 export default function Layout() {
@@ -31,16 +33,18 @@ export default function Layout() {
 
           {/* Desktop nav */}
           <nav className="hidden md:flex items-center gap-1 flex-1">
-            {NAV.map(({ to, label, icon: Icon }) => (
+            {NAV.map(({ to, label, icon: Icon, ai }) => (
               <NavLink
                 key={to}
                 to={to}
                 end={to === '/'}
                 className={({ isActive }) =>
                   `flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-primary/10 text-primaryDk'
-                      : 'text-secondary hover:text-body hover:bg-gray-50'
+                    ai
+                      ? `ai-nav ${isActive ? 'ai-nav-active' : ''}`
+                      : isActive
+                        ? 'bg-primary/10 text-primaryDk'
+                        : 'text-secondary hover:text-body hover:bg-gray-50'
                   }`
                 }
               >
@@ -107,7 +111,7 @@ export default function Layout() {
         {/* Mobile menu */}
         {mobileOpen && (
           <div className="md:hidden border-t border-border bg-white px-4 py-3 flex flex-col gap-1">
-            {NAV.map(({ to, label, icon: Icon }) => (
+            {NAV.map(({ to, label, icon: Icon, ai }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -115,7 +119,9 @@ export default function Layout() {
                 onClick={() => setMobileOpen(false)}
                 className={({ isActive }) =>
                   `flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium transition-colors ${
-                    isActive ? 'bg-primary/10 text-primaryDk' : 'text-secondary hover:text-body'
+                    ai
+                      ? 'ai-nav'
+                      : isActive ? 'bg-primary/10 text-primaryDk' : 'text-secondary hover:text-body'
                   }`
                 }
               >
