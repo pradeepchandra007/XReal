@@ -1,40 +1,38 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <!--
-    Sonthillu app mark. A house whose roofline doubles as the shoulder of an
-    "S" — reads as a home at 1024px and still holds shape at 48px, where fine
-    detail (windows, chimneys, outlines) would turn to mud.
+    App icon — deliberately NOT the same as the logo mark.
+    The logo is a white house on green; this inverts to a green house on deep
+    navy and crops in tighter, so the two read as siblings rather than
+    duplicates. Navy also stops the icon disappearing into the pale-green
+    wallpapers and light home screens where a green tile gets lost.
   -->
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%"  stop-color="#4ADE9B"/>
-      <stop offset="55%" stop-color="#3ECF8E"/>
-      <stop offset="100%" stop-color="#2AA574"/>
+    <linearGradient id="iconBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%"  stop-color="#24405F"/>
+      <stop offset="55%" stop-color="#1A2B4A"/>
+      <stop offset="100%" stop-color="#101D35"/>
     </linearGradient>
-    <linearGradient id="roofShade" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#FFFFFF"/>
-      <stop offset="100%" stop-color="#EAF7F1"/>
+    <linearGradient id="houseFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%"  stop-color="#4ADE9B"/>
+      <stop offset="100%" stop-color="#2AA574"/>
     </linearGradient>
   </defs>
 
-  <!-- Full-bleed background: iOS masks its own corners, so no rounding here.
-       Depth comes from the gradient alone — a translucent highlight circle
-       rendered here as a solid white blob, since not every SVG rasteriser
-       honours the `opacity` attribute. -->
-  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <!-- Full bleed; iOS applies its own corner mask -->
+  <rect width="1024" height="1024" fill="url(#iconBg)"/>
 
-  <!-- Roof -->
-  <path d="M512 232 L836 500 L764 500 L512 292 L260 500 L188 500 Z"
-        fill="url(#roofShade)"/>
+  <!-- House scaled up ~15% vs the logo so it fills the tile more confidently -->
+  <g transform="translate(512 528) scale(1.15) translate(-512 -512)">
+    <!-- Roof, kept lighter than the body so the silhouette still separates -->
+    <path d="M512 232 L836 500 L764 500 L512 292 L260 500 L188 500 Z" fill="#7BE8B8"/>
 
-  <!-- Body: deliberately squat so the silhouette stays wide and readable -->
-  <path d="M276 500 L512 306 L748 500 L748 792 Q748 812 728 812 L296 812 Q276 812 276 792 Z"
-        fill="#FFFFFF"/>
+    <path d="M276 500 L512 306 L748 500 L748 792 Q748 812 728 812 L296 812 Q276 812 276 792 Z"
+          fill="url(#houseFill)"/>
 
-  <!-- Doorway cut as an arch — the negative space reads as an 'S' curve
-       against the roof line above it -->
-  <path d="M512 566 Q596 566 596 656 L596 812 L428 812 L428 656 Q428 566 512 566 Z"
-        fill="#2AA574"/>
+    <!-- Doorway punched back to the background navy -->
+    <path d="M512 566 Q596 566 596 656 L596 812 L428 812 L428 656 Q428 566 512 566 Z"
+          fill="#1A2B4A"/>
 
-  <!-- Keystone dot: gives the eye a centre and survives downscaling -->
-  <circle cx="512" cy="668" r="34" fill="#FFFFFF"/>
+    <circle cx="512" cy="668" r="34" fill="#7BE8B8"/>
+  </g>
 </svg>
