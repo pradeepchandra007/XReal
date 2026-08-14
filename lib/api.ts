@@ -104,23 +104,52 @@ export async function fetchFeaturedProperties(userId?: string): Promise<{ items:
     }
   }
 
-  // Tier A: personalized attempt within the curated "featured" pool
-  let q = supabase.from('properties').select('*').eq('status', 'active').eq('featured', true);
-  if (typeFilter) q = q.eq('type', typeFilter);
-  if (cityFilter) q = q.eq('city', cityFilter);
-  const { data, error } = await q.order('created_at', { ascending: false }).limit(6);
-  if (error) throw error;
-  let results = data ?? [];
+  const fetchWith = async (
+    opts: { city?: string | null; type?: string | null; featuredOnly?: boolean },
+    exclude: string[],
+    limit: number,
+  ) => {
+    if (limit <= 0) return [] as any[];
+    let q = supabase.from('properties').select('*').eq('status', 'active');
+    if (opts.featuredOnly) q = q.eq('featured', true);
+    if (opts.type) q = q.eq('type', opts.type);
+    if (opts.city) q = q.eq('city', opts.city);
+    if (exclude.length) q = q.not('id', 'in', `(${exclude.join(',')})`);
+    const { data } = await q.order('created_at', { ascending: false }).limit(limit);
+    return data ?? [];
+  };
 
-  // Tier B: fill remaining slots from the same featured pool without the personalized filters
-  if (results.length < 6 && (cityFilter || typeFilter)) {
-    let fillQ = supabase.from('properties').select('*').eq('status', 'active').eq('featured', true);
-    if (results.length) fillQ = fillQ.not('id', 'in', `(${results.map((p: any) => p.id).join(',')})`);
-    const { data: fillData } = await fillQ.order('created_at', { ascending: false }).limit(6 - results.length);
-    results = [...results, ...(fillData ?? [])];
+  // Narrowest first, then progressively relax. The last tier drops
+  // `featured = true` entirely — otherwise a site with few flagged listings
+  // shows an almost-empty grid no matter how many active properties exist.
+  const attempts = [
+    { city: cityFilter, type: typeFilter, featuredOnly: true },
+    { city: cityFilter, type: null, featuredOnly: true },
+    { city: null, type: null, featuredOnly: true },
+    { city: cityFilter, type: typeFilter, featuredOnly: false },
+    { city: null, type: null, featuredOnly: false },
+  ];
+
+  const results: any[] = [];
+  const seen = new Set<string>();
+  let firstAttemptHits = 0;
+
+  for (const opts of attempts) {
+    if (results.length >= 6) break;
+    const batch = await fetchWith(opts, [...seen], 6 - results.length);
+    if (!results.length) firstAttemptHits = batch.length;
+    for (const p of batch) {
+      if (seen.has(p.id)) continue;
+      seen.add(p.id);
+      results.push(p);
+    }
   }
 
-  return { items: results.map(mapProperty), personalized: !!(cityFilter || typeFilter) };
+  return {
+    items: results.map(mapProperty),
+    // Only claim personalization when the narrowest query actually matched
+    personalized: !!(cityFilter || typeFilter) && firstAttemptHits > 0,
+  };
 }
 
 // ─── Search Suggestions ────────────────────────────────────────────────────────

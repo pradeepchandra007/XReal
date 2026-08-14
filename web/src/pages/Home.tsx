@@ -69,28 +69,51 @@ export default function Home() {
         }
       }
 
-      // Manually selected type tab always wins over the inferred type
-      const typeToUse = activeType !== 'all' ? activeType : typeFilter
+      // A manually chosen type tab is a hard filter — never relaxed. Only the
+      // *inferred* preferences get loosened to fill the grid.
+      const manualType = activeType !== 'all' ? activeType : null
+      const inferredType = manualType ? null : typeFilter
 
-      let q = supabase.from('properties').select('*').eq('status', 'active')
-      if (typeToUse) q = q.eq('type', typeToUse)
-      if (cityFilter) q = q.eq('city', cityFilter)
+      const fetchWith = async (city: string | null, type: string | null, exclude: string[], limit: number) => {
+        if (limit <= 0) return [] as Property[]
+        let q = supabase.from('properties').select('*').eq('status', 'active')
+        if (type) q = q.eq('type', type)
+        if (city) q = q.eq('city', city)
+        if (exclude.length) q = q.not('id', 'in', `(${exclude.join(',')})`)
+        const { data } = await q.order('created_at', { ascending: false }).limit(limit)
+        return (data ?? []) as Property[]
+      }
 
-      const { data } = await q.order('created_at', { ascending: false }).limit(6)
-      let results = (data ?? []) as Property[]
+      // Narrowest first, then progressively relax. Previously the fill step kept
+      // the inferred type, so a niche preference (one commercial view) could
+      // leave the grid with a single card.
+      const attempts: Array<[string | null, string | null]> = [
+        [cityFilter, manualType ?? inferredType],
+        [cityFilter, manualType],
+        [null, manualType ?? inferredType],
+        [null, manualType],
+      ]
 
-      // Tier 3: if the personalized filter didn't return enough, fill the rest with newest listings
-      if (results.length < 6 && cityFilter) {
-        let fillQ = supabase.from('properties').select('*').eq('status', 'active')
-        if (typeToUse) fillQ = fillQ.eq('type', typeToUse)
-        if (results.length) fillQ = fillQ.not('id', 'in', `(${results.map(p => p.id).join(',')})`)
-        const { data: fillData } = await fillQ.order('created_at', { ascending: false }).limit(6 - results.length)
-        results = [...results, ...((fillData ?? []) as Property[])]
+      const results: Property[] = []
+      const seen = new Set<string>()
+      let firstAttemptHits = 0
+
+      for (const [city, type] of attempts) {
+        if (results.length >= 6) break
+        const batch = await fetchWith(city, type, [...seen], 6 - results.length)
+        if (!results.length) firstAttemptHits = batch.length
+        for (const p of batch) {
+          if (seen.has(p.id)) continue
+          seen.add(p.id)
+          results.push(p)
+        }
       }
 
       if (!cancelled) {
         setFeatured(results)
-        setPersonalized(!!(cityFilter || typeFilter))
+        // Only claim it's personalized if the narrowest query actually matched —
+        // otherwise this is just the newest listings wearing a nicer label.
+        setPersonalized(!!(cityFilter || inferredType) && firstAttemptHits > 0)
         setLoading(false)
       }
     }
