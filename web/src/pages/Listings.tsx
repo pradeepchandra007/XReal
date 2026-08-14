@@ -223,11 +223,11 @@ export default function Listings() {
     : nearbyCentres[0]?.term ?? ''
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-10">
-      <div className="flex items-center justify-between mb-8 gap-4 flex-wrap">
+    <div className="max-w-7xl mx-auto px-4 pt-5 pb-10">
+      <div className="flex items-center justify-between mb-3 gap-4 flex-wrap">
         <div>
-          <h1 className="text-3xl font-bold text-body">Properties</h1>
-          <p className="text-secondary text-sm mt-1">
+          <h1 className="text-2xl font-bold text-body">Properties</h1>
+          <p className="text-secondary text-xs mt-0.5">
             {loading
               ? '…'
               : total > 0
@@ -242,7 +242,7 @@ export default function Listings() {
           {/* Surfaced here rather than only inside the filter panel — new vs
               resale is the split people sort by first, so it shouldn't need
               two clicks to reach. */}
-          <div className="flex items-center gap-1.5 mt-3">
+          <div className="flex items-center gap-1.5 mt-2">
             {[{ value: '', label: 'All' }, { value: 'new', label: 'Brand New' }, { value: 'resale', label: 'Resale' }].map(c => (
               <button
                 key={c.value || 'all'}
@@ -258,7 +258,7 @@ export default function Listings() {
             ))}
           </div>
         </div>
-        <div className="flex gap-3 flex-1 max-w-lg">
+        <div className="flex gap-3 flex-1 min-w-[20rem] max-w-3xl">
           <div className="flex-1">
             <SearchBar
               value={searchInput}
@@ -413,8 +413,12 @@ export default function Listings() {
             </div>
           )}
 
-          {/* Infinite scroll sentinel */}
-          <div ref={sentinelRef} className="h-16 flex items-center justify-center mt-6">
+          {/* Infinite scroll sentinel — only takes up space while there's
+              another page to pull in, so Nearby isn't pushed off screen. */}
+          <div
+            ref={sentinelRef}
+            className={`flex items-center justify-center ${hasMore ? 'h-16 mt-6' : 'h-0'}`}
+          >
             {loadingMore && (
               <div className="flex gap-1.5">
                 {[0,1,2].map(i => (
@@ -422,14 +426,11 @@ export default function Listings() {
                 ))}
               </div>
             )}
-            {!hasMore && properties.length > 0 && (
-              <p className="text-xs text-secondary">All {total} listings loaded</p>
-            )}
           </div>
 
           {/* Nearby — listings that didn't match the text but are close by */}
           {!hasMore && showNearby && (
-            <section className="mt-6 pt-8 border-t border-border">
+            <section className="mt-8">
               <div className="flex items-center justify-between gap-4 mb-1 flex-wrap">
                 <h2 className="text-xl font-bold text-body flex items-center gap-2">
                   <MapPin size={18} className="text-primary" />
