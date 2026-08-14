@@ -86,6 +86,9 @@ export default function AssistantScreen() {
           messages: next
             .filter(m => m.text && !m.error)
             .map(m => ({ role: m.role, content: m.text })),
+          // Attribution only — lets a lead created here show up under the
+          // signed-in user's inquiries.
+          user_id: user?.id ?? null,
         },
       });
 

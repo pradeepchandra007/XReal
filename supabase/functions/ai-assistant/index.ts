@@ -51,7 +51,12 @@ Rules:
 - You may explain how the site works: saving listings, brand new vs resale, contacting the assigned agent.
 - You do NOT know about schools, traffic, commute times, builders, or neighbourhood quality. If asked, say you can't speak to that and offer to connect them with an agent instead.
 - Never discuss loans, legal questions, or investment advice. Point those to a professional.
-- If someone wants to visit a property or speak to someone, tell them to open the listing and use Send an Inquiry — an agent will call them back.`
+
+Passing someone to an agent:
+- When someone wants a site visit, a callback, more details, or asks about price negotiation on a SPECIFIC property, offer to have an agent call them and ask for their 10-digit mobile number.
+- Only call create_inquiry once you have BOTH a specific property from a search result AND a mobile number they have actually given you. Never invent or guess a number.
+- Ask for the number once. If they'd rather not share it, tell them they can open the listing and use Send an Inquiry instead, and drop it — do not ask again.
+- After create_inquiry succeeds, confirm briefly that an agent will call them back, and stop.`
 
 const TOOLS = [
   {
@@ -83,6 +88,29 @@ const TOOLS = [
         min_size: { type: 'number', description: 'Minimum built-up size in square feet.' },
         limit: { type: 'number', description: 'Max results, default 6.' },
       },
+    },
+  },
+  {
+    name: 'create_inquiry',
+    description:
+      'Record that this person wants an agent to contact them about a specific property. Only call this when they have asked for a callback, visit, or more details AND have given you their mobile number. The agent assigned to the listing handles it.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        property_id: {
+          type: 'string',
+          description: 'The id of a property returned by search_properties. Never make one up.',
+        },
+        phone: {
+          type: 'string',
+          description: "The person's 10-digit Indian mobile number, exactly as they gave it.",
+        },
+        message: {
+          type: 'string',
+          description: 'One line on what they asked for, e.g. "Wants a site visit this weekend."',
+        },
+      },
+      required: ['property_id', 'phone'],
     },
   },
 ]
@@ -133,6 +161,70 @@ async function searchProperties(input: Record<string, unknown>) {
   })
   if (!res.ok) return { rows: [], error: await res.text() }
   return { rows: (await res.json()) as Array<Record<string, unknown>> }
+}
+
+/**
+ * Record a lead against a listing.
+ *
+ * The agent association is implicit: the admin panel joins inquiries to
+ * `properties.user_id`, so an inquiry on a property is already the assigned
+ * agent's to handle — nothing extra to set here.
+ *
+ * Everything the model supplies is re-validated. It can hallucinate a property
+ * id or mangle a phone number, and neither should reach the agent's queue.
+ */
+async function createInquiry(
+  input: Record<string, unknown>,
+  userId: string | null,
+): Promise<{ ok: boolean; detail: string }> {
+  const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
+  const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+  const headers = {
+    Authorization: `Bearer ${SERVICE_ROLE_KEY}`,
+    apikey: SERVICE_ROLE_KEY,
+    'Content-Type': 'application/json',
+  }
+
+  const propertyId = String(input.property_id ?? '').trim()
+  const phone = String(input.phone ?? '').replace(/\D/g, '').slice(-10)
+
+  if (!/^[0-9a-f-]{36}$/i.test(propertyId)) {
+    return { ok: false, detail: 'Invalid property id — search for the property again first.' }
+  }
+  if (!/^[6-9]\d{9}$/.test(phone)) {
+    return { ok: false, detail: 'That is not a valid 10-digit Indian mobile number. Ask them to repeat it.' }
+  }
+
+  // The property must exist and be active — guards against a hallucinated id
+  // and against leads on listings that are already sold.
+  const check = await fetch(
+    `${SUPABASE_URL}/rest/v1/properties?id=eq.${propertyId}&status=eq.active&select=id,title`,
+    { headers },
+  )
+  const rows = check.ok ? await check.json() : []
+  if (!rows?.length) {
+    return { ok: false, detail: 'That property is no longer available. Do not create the inquiry.' }
+  }
+
+  const note = String(input.message ?? '').slice(0, 500).trim()
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/inquiries`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      property_id: propertyId,
+      user_id: userId,
+      phone,
+      // Marked so agents can tell at a glance where the lead came from
+      message: `[AI Search] ${note || 'Asked to be contacted about this property.'}`,
+      type: 'message',
+    }),
+  })
+
+  if (!res.ok) {
+    console.error('inquiry insert failed', res.status, await res.text())
+    return { ok: false, detail: 'Could not save the request. Suggest they use Send an Inquiry on the listing.' }
+  }
+  return { ok: true, detail: `Inquiry recorded for "${rows[0].title}". An agent will call ${phone}.` }
 }
 
 /**
@@ -199,8 +291,12 @@ Deno.serve(async (req) => {
     const API_KEY = Deno.env.get('ANTHROPIC_API_KEY')
     if (!API_KEY) return json({ error: 'Assistant is not configured yet.' }, 503)
 
-    const { messages } = await req.json()
+    const { messages, user_id } = await req.json()
     if (!Array.isArray(messages) || !messages.length) return json({ error: 'messages required' }, 400)
+
+    // Attribution only, and no more trusted than a direct client insert would
+    // be — the inquiries table already accepts anonymous rows.
+    const userId = typeof user_id === 'string' && /^[0-9a-f-]{36}$/i.test(user_id) ? user_id : null
 
     // Checked after parsing but before any paid call — a malformed request
     // shouldn't consume someone's quota, and a valid one shouldn't reach
@@ -222,6 +318,8 @@ Deno.serve(async (req) => {
     // Cards accumulate across tool calls so the client can render whatever the
     // model actually looked at during this turn.
     let cards: Array<Record<string, unknown>> = []
+    // Surfaced to the client so it can refresh the user's inquiries list
+    let inquiryCreated = false
 
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
       const res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -251,32 +349,43 @@ Deno.serve(async (req) => {
       if (!toolUses.length) {
         const text = (reply.content ?? [])
           .filter((c: any) => c.type === 'text').map((c: any) => c.text).join('\n').trim()
-        return json({ text, properties: cards })
+        return json({ text, properties: cards, inquiry_created: inquiryCreated })
       }
 
       convo.push({ role: 'assistant', content: reply.content })
 
       const results = []
       for (const use of toolUses) {
-        if (use.name !== 'search_properties') {
+        if (use.name === 'search_properties') {
+          const { rows, error } = await searchProperties(use.input ?? {})
+          if (error) console.error('search error', error)
+          // Dedupe by id — two searches in one turn often overlap
+          const seen = new Set(cards.map(c => c.id))
+          cards = [...cards, ...rows.filter(r => !seen.has(r.id))]
+          results.push({
+            type: 'tool_result',
+            tool_use_id: use.id,
+            content: JSON.stringify({ count: rows.length, results: forModel(rows) }),
+          })
+        } else if (use.name === 'create_inquiry') {
+          const { ok, detail } = await createInquiry(use.input ?? {}, userId)
+          // Failures come back as tool errors rather than exceptions so the
+          // model can recover in conversation — re-ask for the number, or
+          // point them at the listing form.
+          results.push({ type: 'tool_result', tool_use_id: use.id, content: detail, is_error: !ok })
+          if (ok) inquiryCreated = true
+        } else {
           results.push({ type: 'tool_result', tool_use_id: use.id, content: 'Unknown tool', is_error: true })
-          continue
         }
-        const { rows, error } = await searchProperties(use.input ?? {})
-        if (error) console.error('search error', error)
-        // Dedupe by id — two searches in one turn often overlap
-        const seen = new Set(cards.map(c => c.id))
-        cards = [...cards, ...rows.filter(r => !seen.has(r.id))]
-        results.push({
-          type: 'tool_result',
-          tool_use_id: use.id,
-          content: JSON.stringify({ count: rows.length, results: forModel(rows) }),
-        })
       }
       convo.push({ role: 'user', content: results })
     }
 
-    return json({ text: "I couldn't narrow that down — could you tell me the area and your budget?", properties: cards })
+    return json({
+      text: "I couldn't narrow that down — could you tell me the area and your budget?",
+      properties: cards,
+      inquiry_created: inquiryCreated,
+    })
   } catch (e) {
     console.error(e)
     return json({ error: 'Something went wrong.' }, 500)

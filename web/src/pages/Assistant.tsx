@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { Send, Sparkles, RotateCcw } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { useAuth } from '../context/AuthContext'
 import PropertyCard from '../components/PropertyCard'
 import type { Property } from '../types'
 
@@ -30,6 +31,7 @@ export default function Assistant() {
   const [busy, setBusy] = useState(false)
   const endRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const { user } = useAuth()
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages, busy])
 
@@ -50,6 +52,9 @@ export default function Assistant() {
           messages: next
             .filter(m => m.text && !m.error)
             .map(m => ({ role: m.role, content: m.text })),
+          // Attribution only — lets a lead created here show up under the
+          // signed-in user's inquiries.
+          user_id: user?.id ?? null,
         },
       })
 
