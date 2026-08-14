@@ -51,6 +51,7 @@ Rules:
 - Keep replies short — two or three sentences. The listings themselves are shown as cards below your message, so do not list them out in text or repeat their details.
 - Set show_cards=false when you are searching only to answer a question rather than to show properties — for example "which areas do you have properties in", "how many listings are there", "do you cover Kompally". Answer those in words; a wall of cards is noise.
 - When someone does want to see properties, prefer a focused search over a broad one. Six results is plenty.
+- The tool result tells you how many matched and how many are actually shown as cards. If fewer are shown than matched, say so — "here are 6 of our 10 listings" — and offer to narrow it down. Never imply they can see more than they can.
 - You may explain how the site works: saving listings, brand new vs resale, contacting the assigned agent.
 - You do NOT know about schools, traffic, commute times, builders, or neighbourhood quality. If asked, say you can't speak to that and offer to connect them with an agent instead.
 - Never discuss loans, legal questions, or investment advice. Point those to a professional.
@@ -328,6 +329,9 @@ Deno.serve(async (req) => {
     let cards: Array<Record<string, unknown>> = []
     // Surfaced to the client so it can refresh the user's inquiries list
     let inquiryCreated = false
+    // How many cards actually reached the user this turn — the model needs
+    // this to describe the result honestly when the ceiling truncates.
+    let shownThisTurn = 0
 
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
       const res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -374,12 +378,21 @@ Deno.serve(async (req) => {
           if (input.show_cards !== false) {
             // Dedupe by id — two searches in one turn often overlap
             const seen = new Set(cards.map(c => c.id))
+            const before = cards.length
             cards = [...cards, ...rows.filter(r => !seen.has(r.id))].slice(0, MAX_CARDS)
+            shownThisTurn += cards.length - before
           }
           results.push({
             type: 'tool_result',
             tool_use_id: use.id,
-            content: JSON.stringify({ count: rows.length, results: forModel(rows) }),
+            content: JSON.stringify({
+              matched: rows.length,
+              // Cards are capped, so "matched" and "showing" can differ — the
+              // model must not claim the user is seeing all of them.
+              showing_as_cards: input.show_cards === false ? 0 : shownThisTurn,
+              card_limit: MAX_CARDS,
+              results: forModel(rows),
+            }),
           })
         } else if (use.name === 'create_inquiry') {
           const { ok, detail } = await createInquiry(use.input ?? {}, userId)
