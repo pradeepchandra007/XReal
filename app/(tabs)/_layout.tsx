@@ -52,6 +52,22 @@ export default function TabLayout() {
           ),
         }}
       />
+      {/* Takes the slot the map tab occupied while that's disabled */}
+      <Tabs.Screen
+        name="assistant"
+        options={{
+          title: 'AI Search',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? 'sparkles' : 'sparkles-outline'}
+              size={22}
+              // Always tinted, active or not — this is the one tab we want
+              // people to notice.
+              color={focused ? color : Colors.primary}
+            />
+          ),
+        }}
+      />
       <Tabs.Screen
         name="saved"
         options={{
