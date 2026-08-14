@@ -40,7 +40,7 @@ export default function PropertyCard({ property, isSaved, onToggleSave }: Props)
       style={{ boxShadow: '0 2px 12px rgba(136,150,192,0.08)' }}
     >
       {/* Image grid */}
-      <div className="h-52 relative overflow-hidden">
+      <div className="h-28 relative overflow-hidden">
         {images.length === 1 ? (
           <img src={images[0]} alt={property.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
         ) : (
@@ -95,15 +95,15 @@ export default function PropertyCard({ property, isSaved, onToggleSave }: Props)
       </div>
 
       {/* Info */}
-      <div className="p-4">
-        <p className="text-primary font-black text-xl mb-1">{formatPrice(property.price, property.price_unit)}</p>
-        <p className="text-body font-semibold text-sm mb-2 truncate">{property.title}</p>
-        <div className="flex items-center gap-1 text-muted text-xs mb-3">
+      <div className="px-3 pt-2 pb-2.5">
+        <p className="text-primary font-black text-base mb-0.5">{formatPrice(property.price, property.price_unit)}</p>
+        <p className="text-body font-semibold text-sm mb-1 truncate">{property.title}</p>
+        <div className="flex items-center gap-1 text-muted text-xs mb-1.5">
           <MapPin size={11} />
           <span className="truncate">{property.city}, {property.state}</span>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1 bg-surface2 rounded-full px-3 py-1 text-xs text-secondary">
+          <span className="flex items-center gap-1 bg-surface2 rounded-full px-2.5 py-0.5 text-xs text-secondary">
             <Maximize2 size={10} />
             {Number(property.size).toLocaleString()} sqft
           </span>
