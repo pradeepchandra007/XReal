@@ -21,7 +21,13 @@ const RATE_WINDOW_MINUTES = 60     // ...per this window
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, content-type, apikey',
+  // x-client-info and x-supabase-api-version are sent by supabase-js on every
+  // invoke. Omitting them fails the browser preflight even though the function
+  // itself is fine — curl never preflights, so it hides the problem.
+  'Access-Control-Allow-Headers':
+    'authorization, content-type, apikey, x-client-info, x-supabase-api-version',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Max-Age': '86400',
 }
 
 const SYSTEM = `You are the Sonthillu property assistant. Sonthillu is a real estate platform for Hyderabad, India.
