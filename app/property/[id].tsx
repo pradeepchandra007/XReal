@@ -362,7 +362,7 @@ export default function PropertyDetailScreen() {
           </TouchableOpacity>
         )}
         <Button
-          title="Contact Owner"
+          title="Send an Inquiry"
           onPress={() => setShowInquiry(true)}
           style={styles.ctaBtn}
           size="lg"
