@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!--
+    Transparent glyph matching the app icon (green house), for Android's
+    adaptive icon and the splash screen — both supply the navy background
+    themselves. Inset to Android's ~66% safe zone, since adaptive icons get
+    cropped to a different shape on every launcher.
+  -->
+  <defs>
+    <linearGradient id="houseFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%"  stop-color="#4ADE9B"/>
+      <stop offset="100%" stop-color="#2AA574"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(512 512) scale(0.62) translate(-512 -512)">
+    <path d="M512 232 L836 500 L764 500 L512 292 L260 500 L188 500 Z" fill="#7BE8B8"/>
+    <path d="M276 500 L512 306 L748 500 L748 792 Q748 812 728 812 L296 812 Q276 812 276 792 Z"
+          fill="url(#houseFill)"/>
+    <path d="M512 566 Q596 566 596 656 L596 812 L428 812 L428 656 Q428 566 512 566 Z"
+          fill="#1A2B4A"/>
+    <circle cx="512" cy="668" r="34" fill="#7BE8B8"/>
+  </g>
+</svg>
