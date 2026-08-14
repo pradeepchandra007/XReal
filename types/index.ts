@@ -24,6 +24,7 @@ export interface Property {
   yearBuilt?: number;
   contactPhone?: string;
   agentPhone?: string;
+  propertyCondition?: PropertyCondition;
   userId: string;
   createdAt: string;
   updatedAt: string;
@@ -50,10 +51,14 @@ export interface Inquiry {
   createdAt: string;
 }
 
+export type PropertyCondition = 'new' | 'resale';
+
 export interface SearchFilters {
   query?: string;
   type?: PropertyType[];
   listingType?: ListingType;
+  /** Brand new vs resale — maps to properties.property_condition */
+  condition?: PropertyCondition;
   minPrice?: number;
   maxPrice?: number;
   minSize?: number;

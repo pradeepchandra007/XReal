@@ -36,6 +36,7 @@ export default function Listings() {
   const [searchInput, setSearchInput] = useState('')
   const [selectedTypes, setSelectedTypes] = useState<string[]>(params.get('type') ? [params.get('type')!] : [])
   const [listingType, setListingType] = useState('')
+  const [condition, setCondition] = useState('')   // '' | 'new' | 'resale'
   const [priceRange, setPriceRange] = useState<null | typeof PRICE_RANGES[0]>(null)
   const [radiusKm, setRadiusKm] = useState(10)
   const [nearby, setNearby] = useState<Array<Property & { _distanceKm: number }>>([])
@@ -60,6 +61,7 @@ export default function Listings() {
     let q = supabase.from('properties').select('*', { count: 'exact' }).eq('status', 'active')
     if (selectedTypes.length) q = q.in('type', selectedTypes)
     if (listingType)  q = q.eq('listing_type', listingType)
+    if (condition)    q = q.eq('property_condition', condition)
     if (priceRange)   q = q.gte('price', priceRange.min).lte('price', priceRange.max)
     if (queries.length) {
       const orClauses = queries.map(term =>
@@ -68,7 +70,7 @@ export default function Listings() {
       q = q.or(orClauses)
     }
     return q.order('created_at', { ascending: false }).range(from, to)
-  }, [selectedTypes, listingType, priceRange, queries])
+  }, [selectedTypes, listingType, condition, priceRange, queries])
 
   // Reset + initial load when filters change
   useEffect(() => {
@@ -89,7 +91,7 @@ export default function Listings() {
     }
     load()
     return () => { cancelled = true }
-  }, [selectedTypes, listingType, priceRange, queries])
+  }, [selectedTypes, listingType, condition, priceRange, queries])
 
   // Nearby results: resolve the searched place to coordinates, then pull active
   // listings inside a bounding box around it. The box is a cheap indexed
@@ -113,6 +115,7 @@ export default function Listings() {
       // Respect the other active filters so "nearby" isn't a loophole around them
       if (selectedTypes.length) q = q.in('type', selectedTypes)
       if (listingType) q = q.eq('listing_type', listingType)
+      if (condition) q = q.eq('property_condition', condition)
       if (priceRange) q = q.gte('price', priceRange.min).lte('price', priceRange.max)
 
       const { data } = await q.limit(100)
@@ -131,7 +134,7 @@ export default function Listings() {
 
     run()
     return () => { cancelled = true }
-  }, [queries, radiusKm, selectedTypes, listingType, priceRange])
+  }, [queries, radiusKm, selectedTypes, listingType, condition, priceRange])
 
   // Load more on scroll
   const loadMore = useCallback(async () => {
@@ -180,8 +183,8 @@ export default function Listings() {
   const toggleType = (t: string) =>
     setSelectedTypes(prev => prev.includes(t) ? prev.filter(x => x !== t) : [...prev, t])
 
-  const clearFilters = () => { setSelectedTypes([]); setListingType(''); setPriceRange(null); setQueries([]); setSearchInput('') }
-  const hasFilters = !!(selectedTypes.length || listingType || priceRange || queries.length)
+  const clearFilters = () => { setSelectedTypes([]); setListingType(''); setCondition(''); setPriceRange(null); setQueries([]); setSearchInput('') }
+  const hasFilters = !!(selectedTypes.length || listingType || condition || priceRange || queries.length)
 
   // Drop anything already shown as an exact text match
   const loadedIds = new Set(properties.map(p => p.id))
@@ -211,13 +214,13 @@ export default function Listings() {
           <button
             onClick={() => setShowFilters(f => !f)}
             className={`flex items-center gap-2 px-4 h-10 rounded-lg border text-sm font-medium transition-colors shrink-0 ${
-              showFilters || selectedTypes.length || listingType || priceRange
+              showFilters || selectedTypes.length || listingType || condition || priceRange
                 ? 'bg-primary border-primary text-white'
                 : 'border-border text-secondary hover:text-body bg-white'
             }`}
           >
             <SlidersHorizontal size={15} />
-            Filters{selectedTypes.length || listingType || priceRange ? ' •' : ''}
+            Filters{selectedTypes.length || listingType || condition || priceRange ? ' •' : ''}
           </button>
         </div>
       </div>
@@ -241,6 +244,12 @@ export default function Listings() {
             <span className="flex items-center gap-1.5 bg-primary/10 text-primaryDk border border-primary/20 rounded-full px-3 py-1 text-sm font-medium capitalize">
               For {listingType}
               <button onClick={() => setListingType('')} className="hover:text-primary"><X size={13} /></button>
+            </span>
+          )}
+          {condition && (
+            <span className="flex items-center gap-1.5 bg-primary/10 text-primaryDk border border-primary/20 rounded-full px-3 py-1 text-sm font-medium">
+              {condition === 'new' ? 'Brand New' : 'Resale'}
+              <button onClick={() => setCondition('')} className="hover:text-primary"><X size={13} /></button>
             </span>
           )}
           {priceRange && (
@@ -280,6 +289,19 @@ export default function Listings() {
                     listingType === lt ? 'bg-primary border-primary text-white' : 'border-border text-secondary hover:text-body bg-white'
                   }`}>
                   For {lt}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-secondary uppercase tracking-wider mb-3">Property Condition</p>
+            <div className="flex gap-2">
+              {[{ value: 'new', label: 'Brand New' }, { value: 'resale', label: 'Resale' }].map(c => (
+                <button key={c.value} onClick={() => setCondition(condition === c.value ? '' : c.value)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border ${
+                    condition === c.value ? 'bg-primary border-primary text-white' : 'border-border text-secondary hover:text-body bg-white'
+                  }`}>
+                  {c.label}
                 </button>
               ))}
             </div>

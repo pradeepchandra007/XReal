@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { Button } from '@/components/common/Button';
-import type { SearchFilters, PropertyType, ListingType } from '@/types';
+import type { SearchFilters, PropertyType, ListingType, PropertyCondition } from '@/types';
 
 const PROPERTY_TYPES: { label: string; value: PropertyType }[] = [
   { label: 'Apartment', value: 'apartment' },
@@ -37,6 +37,7 @@ interface FilterSheetProps {
 export function FilterSheet({ initialFilters, onApply, onClose }: FilterSheetProps) {
   const [types, setTypes] = useState<PropertyType[]>(initialFilters.type ?? []);
   const [listingType, setListingType] = useState<ListingType | undefined>(initialFilters.listingType);
+  const [condition, setCondition] = useState<PropertyCondition | undefined>(initialFilters.condition);
   const [priceRange, setPriceRange] = useState<number>(
     PRICE_RANGES.findIndex((r) => r.min === initialFilters.minPrice)
   );
@@ -55,6 +56,7 @@ export function FilterSheet({ initialFilters, onApply, onClose }: FilterSheetPro
       ...initialFilters,
       type: types.length ? types : undefined,
       listingType,
+      condition,
       minPrice: pr?.min,
       maxPrice: pr?.max,
       minSize: sr?.min,
@@ -73,6 +75,22 @@ export function FilterSheet({ initialFilters, onApply, onClose }: FilterSheetPro
           <Row>
             <Chip label="For Sale"   active={listingType === 'sale'}  onPress={() => setListingType(listingType === 'sale' ? undefined : 'sale')} />
             <Chip label="For Lease"  active={listingType === 'lease'} onPress={() => setListingType(listingType === 'lease' ? undefined : 'lease')} />
+          </Row>
+        </Section>
+
+        {/* Brand new vs resale */}
+        <Section label="Property Condition">
+          <Row>
+            <Chip
+              label="Brand New"
+              active={condition === 'new'}
+              onPress={() => setCondition(condition === 'new' ? undefined : 'new')}
+            />
+            <Chip
+              label="Resale"
+              active={condition === 'resale'}
+              onPress={() => setCondition(condition === 'resale' ? undefined : 'resale')}
+            />
           </Row>
         </Section>
 
@@ -101,7 +119,7 @@ export function FilterSheet({ initialFilters, onApply, onClose }: FilterSheetPro
       </ScrollView>
 
       <View style={styles.footer}>
-        <Button title="Clear All" variant="outline" onPress={() => { setTypes([]); setListingType(undefined); setPriceRange(-1); setSizeRange(-1); }} style={styles.clearBtn} />
+        <Button title="Clear All" variant="outline" onPress={() => { setTypes([]); setListingType(undefined); setCondition(undefined); setPriceRange(-1); setSizeRange(-1); }} style={styles.clearBtn} />
         <Button title="Apply Filters" onPress={handleApply} style={styles.applyBtn} />
       </View>
     </View>

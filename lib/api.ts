@@ -11,6 +11,7 @@ function mapProperty(row: any): Property {
     yearBuilt: row.year_built ?? row.yearBuilt,
     contactPhone: row.contact_phone ?? row.contactPhone,
     agentPhone: row.agent_phone ?? row.agentPhone,
+    propertyCondition: row.property_condition ?? row.propertyCondition,
     userId: row.user_id ?? row.userId,
     createdAt: row.created_at ?? row.createdAt,
     updatedAt: row.updated_at ?? row.updatedAt,
@@ -41,6 +42,7 @@ export async function fetchProperties(
     );
   }
   if (filters.listingType) query = query.eq('listing_type', filters.listingType);
+  if (filters.condition) query = query.eq('property_condition', filters.condition);
   if (filters.type?.length) query = query.in('type', filters.type);
   if (filters.minPrice != null) query = query.gte('price', filters.minPrice);
   if (filters.maxPrice != null) query = query.lte('price', filters.maxPrice);
