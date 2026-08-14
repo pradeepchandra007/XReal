@@ -54,17 +54,27 @@ export default function Assistant() {
       })
 
       if (error || data?.error) {
-        // supabase-js surfaces a non-2xx as `error` with the body unparsed, so
-        // the 429 message has to be read off the response itself.
+        // supabase-js reports any non-2xx as `error` with the body unread, so
+        // the real message (429 limit, 503 not configured) is on the response.
         let text = data?.error as string | undefined
+        let status: number | undefined
+
         if (!text && error) {
-          try { text = JSON.parse(await (error as any).context?.text?.() ?? '{}').error } catch { /* not JSON */ }
+          const ctx = (error as any).context
+          status = ctx?.status
+          try { text = JSON.parse(await ctx?.text?.() ?? '{}').error } catch { /* not JSON */ }
+          // Surfaced in the console so a misconfigured deploy is diagnosable
+          // without guessing — the visitor still sees friendly copy.
+          console.error('[ai-assistant]', status ?? '', error)
         }
-        setMessages([...next, {
-          role: 'assistant',
-          text: text ?? "I couldn't reach the assistant. Please try again in a moment.",
-          error: true,
-        }])
+
+        if (!text) {
+          text = status === 404
+            ? 'The assistant isn\'t switched on yet. Please try again later.'
+            : "I couldn't reach the assistant. Please try again in a moment."
+        }
+
+        setMessages([...next, { role: 'assistant', text, error: true }])
       } else {
         setMessages([...next, {
           role: 'assistant',
