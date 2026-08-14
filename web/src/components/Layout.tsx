@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext'
 import { Home, Search, Bookmark, MessageSquare, User, Plus, LogOut, Menu, X, Map } from 'lucide-react'
 import { useState } from 'react'
 import Logo from './Logo'
+import AppInstallBanner from './AppInstallBanner'
 
 const NAV = [
   { to: '/',          label: 'Home',      icon: Home },
@@ -159,13 +160,17 @@ export default function Layout() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-border bg-white mt-16">
+      {/* Mobile-only promo for the native app; renders nothing on desktop */}
+      <AppInstallBanner />
+
+      <footer className="border-t border-border bg-white mt-16 pb-20 md:pb-0">
         <div className="max-w-7xl mx-auto px-4 py-8 flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-secondary">
           <div className="flex items-center gap-2">
             <Logo size={24} />
             <span className="hidden md:inline">— Find Your Place</span>
           </div>
           <div className="flex items-center gap-5 flex-wrap justify-center">
+            <NavLink to="/app" className="hover:text-primary transition-colors">Get the app</NavLink>
             <NavLink to="/contact" className="hover:text-primary transition-colors">Contact</NavLink>
             <NavLink to="/terms" className="hover:text-primary transition-colors">Terms & Conditions</NavLink>
           </div>
