@@ -26,6 +26,7 @@
         "backgroundColor": "#1A2B4A"
       },
       "package": "com.sonthillu.app",
+      "softwareKeyboardLayoutMode": "pan",
       "permissions": [
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",

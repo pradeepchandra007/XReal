@@ -3,7 +3,7 @@ import {
   View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView,
   KeyboardAvoidingView, Platform, ActivityIndicator, Keyboard,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Colors, Shadows } from '@/constants/Colors';
@@ -55,6 +55,7 @@ export default function AssistantScreen() {
   const scrollRef = useRef<ScrollView>(null);
   const { savedIds, toggleSaved } = usePropertyStore();
   const { user } = useAuthStore();
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     // Delayed so the new bubble has laid out before we scroll to it
@@ -132,16 +133,20 @@ export default function AssistantScreen() {
         )}
       </View>
 
+      {/* iOS pads for the keyboard; Android pans the whole window instead
+          (softwareKeyboardLayoutMode in app.json), so padding there would
+          shift the composer twice. */}
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? insets.bottom + 56 : 0}
       >
         <ScrollView
           ref={scrollRef}
           style={styles.flex}
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
         >
           {messages.map((m, i) => (
             <View key={i} style={styles.turn}>
