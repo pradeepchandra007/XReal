@@ -23,87 +23,111 @@ export default function ListingsScreen() {
   const params = useLocalSearchParams<{ type?: string; q?: string }>();
   const { properties, loading, loadingMore, hasMore, total, error, filters, loadProperties, loadMore, savedIds, toggleSaved } = usePropertyStore();
   const { user } = useAuthStore();
+  // What's currently being typed — committed terms live in `queries` instead,
+  // rendered as tokens inside the field.
+  const [searchText, setSearchText] = useState('');
   // Seeded from ?q= so a search started on the Home tab carries over
-  const [searchText, setSearchText] = useState(params.q ?? '');
+  const [queries, setQueries] = useState<string[]>(params.q ? [params.q] : []);
   const [showFilter, setShowFilter] = useState(false);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [radiusKm, setRadiusKm] = useState(DEFAULT_RADIUS_KM);
   const [nearby, setNearby] = useState<Array<Property & { _distanceKm: number }>>([]);
   // Kept so the Nearby section (and its radius chips) stay on screen even when
   // the current radius returns nothing — otherwise the control that would
   // widen the search disappears exactly when it's needed.
-  const [nearbyCentre, setNearbyCentre] = useState<{ lat: number; lng: number } | null>(null);
+  const [nearbyCentres, setNearbyCentres] = useState<Array<{ term: string; coords: { lat: number; lng: number } }>>([]);
+
+  const addQuery = (q: string) => {
+    const trimmed = q.trim();
+    if (trimmed && !queries.includes(trimmed)) setQueries(prev => [...prev, trimmed]);
+    setSearchText('');
+  };
+  const removeQuery = (q: string) => setQueries(prev => prev.filter(x => x !== q));
 
   // Nearby results: resolve the search term to coordinates, then pull active
   // listings inside a bounding box around it. The box is a cheap indexed
   // pre-filter — the exact circular radius is applied below.
   useEffect(() => {
     let cancelled = false;
-    const term = searchText.trim();
-    if (term.length < 3) { setNearby([]); setNearbyCentre(null); return; }
+    const terms = queries.filter(t => t.trim().length >= 3);
+    if (!terms.length) { setNearby([]); setNearbyCentres([]); return; }
 
     const run = async () => {
-      // Debounced: without this every keystroke resolves a partial term
-      // ("kompall", "kompally -"), which wastes geocoder calls and fills the
-      // lookup log with fragments that were never real searches.
-      await new Promise(r => setTimeout(r, 500));
+      // Debounced: without this every added term resolves immediately, which
+      // wastes geocoder calls while someone is still building their search.
+      await new Promise(r => setTimeout(r, 400));
       if (cancelled) return;
 
-      const centre = await resolvePlace(term);
-      if (cancelled) return;
-      setNearbyCentre(centre);
-      if (!centre) { setNearby([]); return; }
-
-      const box = boundingBox(centre, radiusKm);
-      let q = supabase.from('properties').select('*').eq('status', 'active')
-        .gte('latitude', box.minLat).lte('latitude', box.maxLat)
-        .gte('longitude', box.minLng).lte('longitude', box.maxLng);
-      // Respect the active type filter so "nearby" isn't a way around it
-      if (filters.type?.length) q = q.in('type', filters.type);
-
-      const { data } = await q.limit(100);
+      const resolved = await Promise.all(
+        terms.map(async term => ({ term, coords: await resolvePlace(term) }))
+      );
       if (cancelled) return;
 
-      const withDistance = ((data ?? []) as any[])
-        .map(p => ({
+      const centres = resolved.filter(
+        (r): r is { term: string; coords: { lat: number; lng: number } } => !!r.coords
+      );
+      setNearbyCentres(centres);
+      if (!centres.length) { setNearby([]); return; }
+
+      // One bounding-box query per centre, then union — "near kompally OR
+      // gandipet", with each property kept at its closest centre.
+      const batches = await Promise.all(centres.map(async ({ coords }) => {
+        const box = boundingBox(coords, radiusKm);
+        let q = supabase.from('properties').select('*').eq('status', 'active')
+          .gte('latitude', box.minLat).lte('latitude', box.maxLat)
+          .gte('longitude', box.minLng).lte('longitude', box.maxLng);
+        // Respect the active filters so "nearby" isn't a way around them
+        if (filters.type?.length) q = q.in('type', filters.type);
+        if (filters.condition) q = q.eq('property_condition', filters.condition);
+        const { data } = await q.limit(100);
+        return (data ?? []) as any[];
+      }));
+      if (cancelled) return;
+
+      const byId = new Map<string, any>();
+      for (const p of batches.flat()) {
+        const point = { lat: Number(p.latitude), lng: Number(p.longitude) };
+        const d = Math.min(...centres.map(c => distanceKm(c.coords, point)));
+        if (!Number.isFinite(d) || d > radiusKm) continue;
+        const existing = byId.get(p.id);
+        if (existing && existing._distanceKm <= d) continue;
+        byId.set(p.id, {
           ...p,
           priceUnit: p.price_unit, listingType: p.listing_type,
           contactPhone: p.contact_phone, agentPhone: p.agent_phone,
-          _distanceKm: distanceKm(centre, { lat: Number(p.latitude), lng: Number(p.longitude) }),
-        }))
-        .filter(p => Number.isFinite(p._distanceKm) && p._distanceKm <= radiusKm)
-        .sort((a, b) => a._distanceKm - b._distanceKm);
+          _distanceKm: d,
+        });
+      }
 
-      setNearby(withDistance as any);
+      setNearby([...byId.values()].sort((a, b) => a._distanceKm - b._distanceKm));
     };
 
     run();
     return () => { cancelled = true; };
-  }, [searchText, radiusKm, filters.type]);
+  }, [queries, radiusKm, filters.type, filters.condition]);
 
   useEffect(() => {
     const initial: any = params.type ? { type: [params.type as PropertyType] } : {};
-    if (params.q) { initial.query = params.q; setSearchText(params.q); }
+    if (params.q) { initial.queries = [params.q]; setQueries([params.q]); }
     loadProperties(initial);
   }, [params.type, params.q]);
 
+  // Committed terms drive the search; typing alone doesn't.
+  const firstRun = useRef(true);
+  useEffect(() => {
+    if (firstRun.current) { firstRun.current = false; return; }
+    loadProperties({ ...filters, queries });
+  }, [queries]);
+
   // Radius is a refinement of one search, not a sticky preference — widening
   // to 25km for one area shouldn't silently still apply to the next search.
-  useEffect(() => { setRadiusKm(DEFAULT_RADIUS_KM); }, [searchText]);
+  useEffect(() => { setRadiusKm(DEFAULT_RADIUS_KM); }, [queries]);
 
-  const handleSearch = (text?: string) => loadProperties({ ...filters, query: text ?? searchText });
-
-  const handleSearchChange = (text: string) => {
-    setSearchText(text);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      loadProperties({ ...filters, query: text });
-    }, 400);
-  };
+  // Submitting commits whatever is typed as another term
+  const handleSearch = (text?: string) => addQuery(text ?? searchText);
 
   const handleFilterApply = (newFilters: typeof filters) => {
     setShowFilter(false);
-    loadProperties({ ...newFilters, query: searchText });
+    loadProperties({ ...newFilters, queries });
   };
 
   const handleToggleSave = (propertyId: string) => {
@@ -115,16 +139,21 @@ export default function ListingsScreen() {
   const loadedIds = new Set(properties.map(p => p.id));
   const nearbyResults = nearby.filter(p => !loadedIds.has(p.id));
   // Show the section whenever we resolved a place, results or not
-  const showNearby = searchText.trim().length >= 3 && !!nearbyCentre;
+  const showNearby = queries.length > 0 && nearbyCentres.length > 0;
+  const nearbyLabel = nearbyCentres.length > 1
+    ? nearbyCentres.slice(0, -1).map(c => c.term).join(', ') + ' or ' + nearbyCentres[nearbyCentres.length - 1].term
+    : nearbyCentres[0]?.term ?? '';
 
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.searchWrap}>
         <SearchBar
           value={searchText}
-          onChangeText={handleSearchChange}
+          onChangeText={setSearchText}
           onSubmit={handleSearch}
           onFilterPress={() => setShowFilter(true)}
+          chips={queries}
+          onRemoveChip={removeQuery}
         />
       </View>
 
@@ -136,7 +165,7 @@ export default function ListingsScreen() {
           return (
             <TouchableOpacity
               key={c.label}
-              onPress={() => loadProperties({ ...filters, condition: c.value, query: searchText })}
+              onPress={() => loadProperties({ ...filters, condition: c.value, queries })}
               style={[styles.conditionChip, active && styles.conditionChipActive]}
               activeOpacity={0.8}
             >
@@ -195,7 +224,7 @@ export default function ListingsScreen() {
                       ))}
                     </View>
                   </View>
-                  <Text style={styles.nearbySub}>Within {radiusKm} km of {searchText.trim()}</Text>
+                  <Text style={styles.nearbySub}>Within {radiusKm} km of {nearbyLabel}</Text>
 
                   {nearbyResults.length > 0 ? (
                     nearbyResults.map(p => (
@@ -218,7 +247,7 @@ export default function ListingsScreen() {
                   ) : (
                     <View style={styles.nearbyEmpty}>
                       <Text style={styles.nearbyEmptyText}>
-                        Nothing within {radiusKm} km of {searchText.trim()}.
+                        Nothing within {radiusKm} km of {nearbyLabel}.
                       </Text>
                       {radiusKm < RADIUS_OPTIONS[RADIUS_OPTIONS.length - 1] && (
                         <TouchableOpacity onPress={() => setRadiusKm(RADIUS_OPTIONS[RADIUS_OPTIONS.length - 1])}>

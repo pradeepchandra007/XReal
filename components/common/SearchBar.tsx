@@ -14,9 +14,15 @@ interface SearchBarProps {
   onSubmit?: (text?: string) => void;
   onFilterPress?: () => void;
   placeholder?: string;
+  /** Active search terms, rendered as removable tokens inside the field */
+  chips?: string[];
+  onRemoveChip?: (chip: string) => void;
 }
 
-export function SearchBar({ value, onChangeText, onSubmit, onFilterPress, placeholder }: SearchBarProps) {
+export function SearchBar({
+  value, onChangeText, onSubmit, onFilterPress, placeholder,
+  chips = [], onRemoveChip,
+}: SearchBarProps) {
   const [focused, setFocused] = useState(false);
   const [suggestions, setSuggestions] = useState<SuggestionItem[]>([]);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -104,18 +110,43 @@ export function SearchBar({ value, onChangeText, onSubmit, onFilterPress, placeh
       {/* Search input */}
       <View style={[styles.container, focused && styles.focused]}>
         <Ionicons name="search-outline" size={20} color={focused ? Colors.primary : Colors.textSecondary} style={styles.icon} />
-        <TextInput
-          value={value}
-          onChangeText={onChangeText}
-          onSubmitEditing={() => { setSuggestions([]); onSubmit?.(); }}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setTimeout(() => { setFocused(false); setSuggestions([]); }, 150)}
-          placeholder={placeholder ?? 'City, address, or property type…'}
-          placeholderTextColor={Colors.textMuted}
-          returnKeyType="search"
-          style={styles.input}
-          autoCorrect={false}
-        />
+
+        {/* Chips share the field with the input and wrap onto new lines, so the
+            bar grows rather than squeezing what's being typed. */}
+        <View style={styles.fieldBody}>
+          {chips.map(chip => (
+            <View key={chip} style={styles.chip}>
+              <Text style={styles.chipText} numberOfLines={1}>{chip}</Text>
+              <TouchableOpacity
+                onPress={() => onRemoveChip?.(chip)}
+                hitSlop={{ top: 10, bottom: 10, left: 6, right: 10 }}
+              >
+                <Ionicons name="close" size={13} color={Colors.primary} />
+              </TouchableOpacity>
+            </View>
+          ))}
+          <TextInput
+            value={value}
+            onChangeText={onChangeText}
+            onSubmitEditing={() => { setSuggestions([]); onSubmit?.(); }}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setTimeout(() => { setFocused(false); setSuggestions([]); }, 150)}
+            onKeyPress={e => {
+              // Backspace on an empty input removes the last chip — standard
+              // token-field behaviour. Android soft keyboards don't always
+              // report this, so the × on each chip stays the reliable path.
+              if (e.nativeEvent.key === 'Backspace' && !value && chips.length) {
+                onRemoveChip?.(chips[chips.length - 1]);
+              }
+            }}
+            placeholder={placeholder ?? (chips.length ? 'Add another area…' : 'City, address, or property type…')}
+            placeholderTextColor={Colors.textMuted}
+            returnKeyType="search"
+            style={styles.input}
+            autoCorrect={false}
+          />
+        </View>
+
         {value.length > 0 && (
           <TouchableOpacity onPress={handleClear} style={styles.clearBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
             <Ionicons name="close-circle" size={18} color={Colors.textMuted} />
@@ -190,6 +221,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
     borderRadius: 14,
     paddingHorizontal: 14,
+    minHeight: 48,
     borderWidth: 1.5,
     borderColor: Colors.border,
     ...Shadows.sm,
@@ -199,10 +231,39 @@ const styles = StyleSheet.create({
     ...Shadows.md,
   },
   icon: { marginRight: 8 },
+  fieldBody: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: `${Colors.primary}18`,
+    borderWidth: 1,
+    borderColor: `${Colors.primary}33`,
+    borderRadius: 14,
+    paddingLeft: 10,
+    paddingRight: 6,
+    paddingVertical: 3,
+    maxWidth: '100%',
+  },
+  chipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.primary,
+    flexShrink: 1,
+  },
   input: {
     flex: 1,
-    height: 48,
+    minWidth: 110,
+    height: 34,
     fontSize: 15,
+    padding: 0,
     color: Colors.textPrimary,
   },
   clearBtn: { marginLeft: 4 },
@@ -221,7 +282,10 @@ const styles = StyleSheet.create({
   // Dropdown
   dropdown: {
     position: 'absolute',
-    top: 58,
+    // Anchored to the field's own height, not a fixed offset — the bar grows
+    // as chips wrap onto extra lines.
+    top: '100%',
+    marginTop: 8,
     left: 0,
     right: 0,
     backgroundColor: Colors.surface,

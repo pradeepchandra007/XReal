@@ -55,6 +55,11 @@ export type PropertyCondition = 'new' | 'resale';
 
 export interface SearchFilters {
   query?: string;
+  /**
+   * Multiple search terms, OR'd together ("kompally or gandipet").
+   * Takes precedence over `query` when non-empty.
+   */
+  queries?: string[];
   type?: PropertyType[];
   listingType?: ListingType;
   /** Brand new vs resale — maps to properties.property_condition */

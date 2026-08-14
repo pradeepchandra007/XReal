@@ -309,9 +309,6 @@ export default function Listings() {
               <button onClick={() => setPriceRange(null)} className="hover:text-primary"><X size={13} /></button>
             </span>
           )}
-          <button onClick={clearFilters} className="text-xs text-secondary hover:text-body underline ml-1">
-            Clear all
-          </button>
         </div>
       )}
 

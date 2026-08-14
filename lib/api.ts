@@ -36,9 +36,15 @@ export async function fetchProperties(
     .order('created_at', { ascending: false })
     .range(from, to);
 
-  if (filters.query) {
+  // Terms are OR'd — searching "kompally" and "gandipet" means either, not both.
+  const terms = filters.queries?.length
+    ? filters.queries
+    : filters.query ? [filters.query] : [];
+  if (terms.length) {
     query = query.or(
-      `title.ilike.%${filters.query}%,address.ilike.%${filters.query}%,city.ilike.%${filters.query}%`
+      terms
+        .map(t => `title.ilike.%${t}%,address.ilike.%${t}%,city.ilike.%${t}%,state.ilike.%${t}%`)
+        .join(',')
     );
   }
   if (filters.listingType) query = query.eq('listing_type', filters.listingType);
