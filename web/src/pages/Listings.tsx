@@ -265,6 +265,7 @@ export default function Listings() {
               onSearch={addQuery}
               chips={queries}
               onRemoveChip={removeQuery}
+              onClearAll={clearFilters}
             />
           </div>
           <button

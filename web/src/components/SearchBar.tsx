@@ -21,9 +21,11 @@ interface Props {
   /** Active search terms, rendered as removable tokens inside the field */
   chips?: string[]
   onRemoveChip?: (chip: string) => void
+  /** When set, a × at the end of the field clears search terms and filters */
+  onClearAll?: () => void
 }
 
-export default function SearchBar({ large, onSearch, value: controlledValue, chips = [], onRemoveChip }: Props) {
+export default function SearchBar({ large, onSearch, value: controlledValue, chips = [], onRemoveChip, onClearAll }: Props) {
   const navigate = useNavigate()
   const [query, setQuery] = useState(controlledValue ?? '')
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
@@ -203,10 +205,19 @@ export default function SearchBar({ large, onSearch, value: controlledValue, chi
             autoComplete="off"
           />
 
-          {query && (
+          {/* One control: clears what's typed, the tokens, and any filters —
+              whichever of those are actually set. */}
+          {(query || (onClearAll && chips.length > 0)) && (
             <button
               type="button"
-              onClick={() => { setQuery(''); setSuggestions([]); setOpen(false) }}
+              title={onClearAll ? 'Clear search and filters' : 'Clear'}
+              aria-label={onClearAll ? 'Clear search and filters' : 'Clear'}
+              onClick={() => {
+                setQuery('')
+                setSuggestions([])
+                setOpen(false)
+                onClearAll?.()
+              }}
               className="text-muted hover:text-body shrink-0"
             >
               <X size={15} />
