@@ -209,9 +209,9 @@ export default function Home() {
           </div>
 
           {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
               {[...Array(6)].map((_, i) => (
-                <div key={i} className="bg-white rounded-2xl h-72 animate-pulse border border-border" />
+                <div key={i} className="bg-white rounded-2xl h-60 animate-pulse border border-border" />
               ))}
             </div>
           ) : featured.length === 0 ? (
@@ -221,7 +221,7 @@ export default function Home() {
                 : `No ${TYPES.find(t => t.value === activeType)?.label.toLowerCase()} listed yet.`}
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
               {featured.map(p => <PropertyCard key={p.id} property={p} />)}
             </div>
           )}
