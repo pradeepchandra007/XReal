@@ -10,6 +10,7 @@ import type { Property } from '../types'
 
 const PAGE_SIZE = 12
 const RADIUS_OPTIONS = [5, 10, 25]
+const DEFAULT_RADIUS_KM = 10
 const TYPES = ['apartment', 'house', 'villa', 'land', 'commercial']
 const PRICE_RANGES = [
   { label: 'Under ₹25L',   min: 0,          max: 2500000 },
@@ -38,15 +39,23 @@ export default function Listings() {
   const [listingType, setListingType] = useState('')
   const [condition, setCondition] = useState('')   // '' | 'new' | 'resale'
   const [priceRange, setPriceRange] = useState<null | typeof PRICE_RANGES[0]>(null)
-  const [radiusKm, setRadiusKm] = useState(10)
+  const [radiusKm, setRadiusKm] = useState(DEFAULT_RADIUS_KM)
   const [nearby, setNearby] = useState<Array<Property & { _distanceKm: number }>>([])
   const [nearbyLoading, setNearbyLoading] = useState(false)
+  // Kept so the Nearby section (and its radius chips) can stay on screen even
+  // when the current radius returns nothing — otherwise the control that would
+  // widen the search disappears exactly when it's needed.
+  const [nearbyCentre, setNearbyCentre] = useState<{ lat: number; lng: number } | null>(null)
 
   // Sync from URL params on navigation
   useEffect(() => {
     if (params.get('q')) setQueries([params.get('q')!])
     if (params.get('type')) setSelectedTypes([params.get('type')!])
   }, [params.get('q'), params.get('type')])
+
+  // Radius is a refinement of one search, not a sticky preference — widening
+  // to 25km for one area shouldn't silently still apply to the next search.
+  useEffect(() => { setRadiusKm(DEFAULT_RADIUS_KM) }, [queries])
 
   const addQuery = (q: string) => {
     const trimmed = q.trim()
@@ -99,13 +108,14 @@ export default function Listings() {
   useEffect(() => {
     let cancelled = false
 
-    if (!queries.length) { setNearby([]); return }
+    if (!queries.length) { setNearby([]); setNearbyCentre(null); return }
 
     const run = async () => {
       setNearbyLoading(true)
       // Use the most recently added search term as the centre
       const centre = await resolvePlace(queries[queries.length - 1])
       if (cancelled) return
+      setNearbyCentre(centre)
       if (!centre) { setNearby([]); setNearbyLoading(false); return }
 
       const box = boundingBox(centre, radiusKm)
@@ -189,6 +199,8 @@ export default function Listings() {
   // Drop anything already shown as an exact text match
   const loadedIds = new Set(properties.map(p => p.id))
   const nearbyResults = nearby.filter(p => !loadedIds.has(p.id))
+  // Show the section whenever we resolved a place, results or not
+  const showNearby = queries.length > 0 && !!nearbyCentre
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-10">
@@ -369,7 +381,7 @@ export default function Listings() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {[...Array(6)].map((_, i) => <div key={i} className="bg-white rounded-2xl h-72 animate-pulse border border-border" />)}
         </div>
-      ) : properties.length === 0 && nearbyResults.length === 0 ? (
+      ) : properties.length === 0 && nearbyResults.length === 0 && !showNearby ? (
         <div className="text-center py-24 text-secondary">
           <p className="text-lg mb-2">No properties found</p>
           {hasFilters && <button onClick={clearFilters} className="text-primary text-sm font-medium">Clear filters</button>}
@@ -399,7 +411,7 @@ export default function Listings() {
           </div>
 
           {/* Nearby — listings that didn't match the text but are close by */}
-          {!hasMore && nearbyResults.length > 0 && (
+          {!hasMore && showNearby && (
             <section className="mt-6 pt-8 border-t border-border">
               <div className="flex items-center justify-between gap-4 mb-1 flex-wrap">
                 <h2 className="text-xl font-bold text-body flex items-center gap-2">
@@ -420,16 +432,34 @@ export default function Listings() {
               <p className="text-secondary text-sm mb-6">
                 Within {radiusKm} km of {queries[queries.length - 1]}
               </p>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {nearbyResults.map(p => (
-                  <div key={p.id} className="relative">
-                    <span className="absolute top-3 right-3 z-10 bg-white/95 backdrop-blur text-body text-[11px] font-semibold px-2 py-1 rounded-full shadow-sm">
-                      {p._distanceKm < 1 ? `${Math.round(p._distanceKm * 1000)} m` : `${p._distanceKm.toFixed(1)} km`} away
-                    </span>
-                    <PropertyCard property={p} isSaved={savedIds.has(p.id)} onToggleSave={user ? () => toggleSaved(p.id) : undefined} />
-                  </div>
-                ))}
-              </div>
+              {nearbyResults.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {nearbyResults.map(p => (
+                    <div key={p.id} className="relative">
+                      <span className="absolute top-3 right-3 z-10 bg-white/95 backdrop-blur text-body text-[11px] font-semibold px-2 py-1 rounded-full shadow-sm">
+                        {p._distanceKm < 1 ? `${Math.round(p._distanceKm * 1000)} m` : `${p._distanceKm.toFixed(1)} km`} away
+                      </span>
+                      <PropertyCard property={p} isSaved={savedIds.has(p.id)} onToggleSave={user ? () => toggleSaved(p.id) : undefined} />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-12 text-secondary bg-white border border-border rounded-2xl">
+                  <p className="text-sm">
+                    {nearbyLoading
+                      ? 'Looking for nearby properties…'
+                      : `Nothing within ${radiusKm} km of ${queries[queries.length - 1]}.`}
+                  </p>
+                  {!nearbyLoading && radiusKm < RADIUS_OPTIONS[RADIUS_OPTIONS.length - 1] && (
+                    <button
+                      onClick={() => setRadiusKm(RADIUS_OPTIONS[RADIUS_OPTIONS.length - 1])}
+                      className="text-primary text-sm font-medium mt-2 hover:underline"
+                    >
+                      Try {RADIUS_OPTIONS[RADIUS_OPTIONS.length - 1]} km instead
+                    </button>
+                  )}
+                </div>
+              )}
             </section>
           )}
 

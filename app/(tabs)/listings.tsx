@@ -17,6 +17,7 @@ import { resolvePlace, boundingBox, distanceKm } from '@/lib/geo';
 import type { Property, PropertyType } from '@/types';
 
 const RADIUS_OPTIONS = [5, 10, 25];
+const DEFAULT_RADIUS_KM = 10;
 
 export default function ListingsScreen() {
   const params = useLocalSearchParams<{ type?: string; q?: string }>();
@@ -26,8 +27,12 @@ export default function ListingsScreen() {
   const [searchText, setSearchText] = useState(params.q ?? '');
   const [showFilter, setShowFilter] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [radiusKm, setRadiusKm] = useState(10);
+  const [radiusKm, setRadiusKm] = useState(DEFAULT_RADIUS_KM);
   const [nearby, setNearby] = useState<Array<Property & { _distanceKm: number }>>([]);
+  // Kept so the Nearby section (and its radius chips) stay on screen even when
+  // the current radius returns nothing — otherwise the control that would
+  // widen the search disappears exactly when it's needed.
+  const [nearbyCentre, setNearbyCentre] = useState<{ lat: number; lng: number } | null>(null);
 
   // Nearby results: resolve the search term to coordinates, then pull active
   // listings inside a bounding box around it. The box is a cheap indexed
@@ -35,7 +40,7 @@ export default function ListingsScreen() {
   useEffect(() => {
     let cancelled = false;
     const term = searchText.trim();
-    if (term.length < 3) { setNearby([]); return; }
+    if (term.length < 3) { setNearby([]); setNearbyCentre(null); return; }
 
     const run = async () => {
       // Debounced: without this every keystroke resolves a partial term
@@ -45,7 +50,9 @@ export default function ListingsScreen() {
       if (cancelled) return;
 
       const centre = await resolvePlace(term);
-      if (cancelled || !centre) { if (!cancelled) setNearby([]); return; }
+      if (cancelled) return;
+      setNearbyCentre(centre);
+      if (!centre) { setNearby([]); return; }
 
       const box = boundingBox(centre, radiusKm);
       let q = supabase.from('properties').select('*').eq('status', 'active')
@@ -80,6 +87,10 @@ export default function ListingsScreen() {
     loadProperties(initial);
   }, [params.type, params.q]);
 
+  // Radius is a refinement of one search, not a sticky preference — widening
+  // to 25km for one area shouldn't silently still apply to the next search.
+  useEffect(() => { setRadiusKm(DEFAULT_RADIUS_KM); }, [searchText]);
+
   const handleSearch = (text?: string) => loadProperties({ ...filters, query: text ?? searchText });
 
   const handleSearchChange = (text: string) => {
@@ -103,6 +114,8 @@ export default function ListingsScreen() {
   // Drop anything already shown as an exact text match
   const loadedIds = new Set(properties.map(p => p.id));
   const nearbyResults = nearby.filter(p => !loadedIds.has(p.id));
+  // Show the section whenever we resolved a place, results or not
+  const showNearby = searchText.trim().length >= 3 && !!nearbyCentre;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -155,13 +168,13 @@ export default function ListingsScreen() {
           keyExtractor={(p) => p.id}
           contentContainerStyle={styles.list}
           ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
-          ListEmptyComponent={nearbyResults.length > 0 ? null : <EmptyState />}
+          ListEmptyComponent={showNearby || nearbyResults.length > 0 ? null : <EmptyState />}
           onEndReached={() => loadMore()}
           onEndReachedThreshold={0.3}
           ListFooterComponent={
             <>
               {loadingMore && <ActivityIndicator style={{ paddingVertical: 20 }} color={Colors.primary} />}
-              {!loadingMore && !hasMore && nearbyResults.length > 0 && (
+              {!loadingMore && !hasMore && showNearby && (
                 <View style={styles.nearbySection}>
                   <View style={styles.nearbyHeader}>
                     <View style={styles.nearbyTitleRow}>
@@ -184,23 +197,38 @@ export default function ListingsScreen() {
                   </View>
                   <Text style={styles.nearbySub}>Within {radiusKm} km of {searchText.trim()}</Text>
 
-                  {nearbyResults.map(p => (
-                    <View key={p.id} style={styles.nearbyItem}>
-                      <PropertyCard
-                        property={p}
-                        compact
-                        isSaved={savedIds.has(p.id)}
-                        onToggleSave={() => handleToggleSave(p.id)}
-                      />
-                      <View style={styles.distanceBadge}>
-                        <Text style={styles.distanceText}>
-                          {p._distanceKm < 1
-                            ? `${Math.round(p._distanceKm * 1000)} m away`
-                            : `${p._distanceKm.toFixed(1)} km away`}
-                        </Text>
+                  {nearbyResults.length > 0 ? (
+                    nearbyResults.map(p => (
+                      <View key={p.id} style={styles.nearbyItem}>
+                        <PropertyCard
+                          property={p}
+                          compact
+                          isSaved={savedIds.has(p.id)}
+                          onToggleSave={() => handleToggleSave(p.id)}
+                        />
+                        <View style={styles.distanceBadge}>
+                          <Text style={styles.distanceText}>
+                            {p._distanceKm < 1
+                              ? `${Math.round(p._distanceKm * 1000)} m away`
+                              : `${p._distanceKm.toFixed(1)} km away`}
+                          </Text>
+                        </View>
                       </View>
+                    ))
+                  ) : (
+                    <View style={styles.nearbyEmpty}>
+                      <Text style={styles.nearbyEmptyText}>
+                        Nothing within {radiusKm} km of {searchText.trim()}.
+                      </Text>
+                      {radiusKm < RADIUS_OPTIONS[RADIUS_OPTIONS.length - 1] && (
+                        <TouchableOpacity onPress={() => setRadiusKm(RADIUS_OPTIONS[RADIUS_OPTIONS.length - 1])}>
+                          <Text style={styles.nearbyEmptyLink}>
+                            Try {RADIUS_OPTIONS[RADIUS_OPTIONS.length - 1]} km instead
+                          </Text>
+                        </TouchableOpacity>
+                      )}
                     </View>
-                  ))}
+                  )}
                 </View>
               )}
             </>
@@ -294,6 +322,13 @@ const styles = StyleSheet.create({
   radiusChipText: { fontSize: 11, fontWeight: '700', color: Colors.textSecondary },
   radiusChipTextActive: { color: '#fff' },
   nearbyItem: { marginBottom: 14, position: 'relative' },
+  nearbyEmpty: {
+    alignItems: 'center', paddingVertical: 28, gap: 6,
+    backgroundColor: Colors.surface, borderRadius: 14,
+    borderWidth: 1, borderColor: Colors.border,
+  },
+  nearbyEmptyText: { fontSize: 13, color: Colors.textSecondary, textAlign: 'center' },
+  nearbyEmptyLink: { fontSize: 13, color: Colors.primary, fontWeight: '600' },
   distanceBadge: {
     position: 'absolute', top: 10, right: 10,
     backgroundColor: 'rgba(255,255,255,0.95)', borderRadius: 12,
