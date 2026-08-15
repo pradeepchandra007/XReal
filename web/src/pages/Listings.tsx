@@ -81,7 +81,11 @@ export default function Listings() {
       ).join(',')
       q = q.or(orClauses)
     }
-    return q.order('created_at', { ascending: false }).range(from, to)
+    // Boosted listings first, newest within the same priority
+    return q
+      .order('priority', { ascending: false })
+      .order('created_at', { ascending: false })
+      .range(from, to)
   }, [selectedTypes, listingType, condition, priceRange, queries])
 
   // Reset + initial load when filters change
@@ -156,7 +160,14 @@ export default function Listings() {
 
       // Exact matches are removed at render time, not here — otherwise this
       // would depend on `properties` and refetch on every infinite-scroll page.
-      setNearby([...byId.values()].sort((a, b) => a._distanceKm - b._distanceKm))
+      // Distance first, but compared at the precision the card actually shows
+      // (one decimal). Raw values differ by metres, so an exact comparison
+      // never ties and the boost would never apply — yet both cards read
+      // "3.7 km away", making the order look arbitrary.
+      const band = (d: number) => Math.round(d * 10)
+      setNearby([...byId.values()].sort((a, b) =>
+        (band(a._distanceKm) - band(b._distanceKm)) || ((b.priority ?? 0) - (a.priority ?? 0))
+      ))
       setNearbyLoading(false)
     }
 

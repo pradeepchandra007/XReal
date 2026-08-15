@@ -103,11 +103,19 @@ export default function ListingsScreen() {
           ...p,
           priceUnit: p.price_unit, listingType: p.listing_type,
           contactPhone: p.contact_phone, agentPhone: p.agent_phone,
+          priority: p.priority ?? 0,
           _distanceKm: d,
         });
       }
 
-      setNearby([...byId.values()].sort((a, b) => a._distanceKm - b._distanceKm));
+      // Distance first, but compared at the precision the card actually shows
+      // (one decimal). Raw values differ by metres, so an exact comparison
+      // never ties and the boost would never apply — yet both cards read
+      // "3.7 km away", making the order look arbitrary.
+      const band = (d: number) => Math.round(d * 10);
+      setNearby([...byId.values()].sort((a, b) =>
+        (band(a._distanceKm) - band(b._distanceKm)) || ((b.priority ?? 0) - (a.priority ?? 0))
+      ));
     };
 
     run();
