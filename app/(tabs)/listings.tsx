@@ -20,7 +20,7 @@ const RADIUS_OPTIONS = [5, 10, 25];
 const DEFAULT_RADIUS_KM = 10;
 
 export default function ListingsScreen() {
-  const params = useLocalSearchParams<{ type?: string; q?: string }>();
+  const params = useLocalSearchParams<{ type?: string; q?: string; listing?: string }>();
   const { properties, loading, loadingMore, hasMore, total, error, filters, loadProperties, loadMore, savedIds, toggleSaved } = usePropertyStore();
   const { user } = useAuthStore();
   // What's currently being typed — committed terms live in `queries` instead,
@@ -42,6 +42,10 @@ export default function ListingsScreen() {
     setSearchText('');
   };
   const removeQuery = (q: string) => setQueries(prev => prev.filter(x => x !== q));
+
+  // Set when a load has already been issued for the incoming `queries`, so the
+  // effect that watches them doesn't immediately re-load with stale filters.
+  const skipNextQueryLoad = useRef(false);
 
   // Nearby results: resolve the search term to coordinates, then pull active
   // listings inside a bounding box around it. The box is a cheap indexed
@@ -75,9 +79,14 @@ export default function ListingsScreen() {
         let q = supabase.from('properties').select('*').eq('status', 'active')
           .gte('latitude', box.minLat).lte('latitude', box.maxLat)
           .gte('longitude', box.minLng).lte('longitude', box.maxLng);
-        // Respect the active filters so "nearby" isn't a way around them
+        // Respect the active filters so "nearby" isn't a way around them.
+        // Missing listingType here was why Buy still showed lease results:
+        // the main list filtered correctly, the nearby list underneath didn't.
         if (filters.type?.length) q = q.in('type', filters.type);
         if (filters.condition) q = q.eq('property_condition', filters.condition);
+        if (filters.listingType) q = q.eq('listing_type', filters.listingType);
+        if (filters.minPrice != null) q = q.gte('price', filters.minPrice);
+        if (filters.maxPrice != null) q = q.lte('price', filters.maxPrice);
         const { data } = await q.limit(100);
         return (data ?? []) as any[];
       }));
@@ -103,19 +112,25 @@ export default function ListingsScreen() {
 
     run();
     return () => { cancelled = true; };
-  }, [queries, radiusKm, filters.type, filters.condition]);
+  }, [queries, radiusKm, filters.type, filters.condition, filters.listingType, filters.minPrice, filters.maxPrice]);
 
   useEffect(() => {
     const initial: any = params.type ? { type: [params.type as PropertyType] } : {};
-    if (params.q) { initial.queries = [params.q]; setQueries([params.q]); }
+    if (params.q) {
+      initial.queries = [params.q];
+      setQueries([params.q]);
+      // This load already carries the incoming params. Without the guard the
+      // queries effect below fires on the same change and re-loads with the
+      // store's *previous* filters, silently dropping the listing type.
+      skipNextQueryLoad.current = true;
+    }
+    // Set by the home tab's Buy/Lease toggle
+    if (params.listing) initial.listingType = params.listing;
     loadProperties(initial);
-  }, [params.type, params.q]);
+  }, [params.type, params.q, params.listing]);
 
   // Committed terms drive the search; typing alone doesn't.
   const firstRun = useRef(true);
-  // Set when a load has already been issued for the incoming `queries`, so the
-  // effect below doesn't immediately re-run with the filters it just cleared.
-  const skipNextQueryLoad = useRef(false);
   useEffect(() => {
     if (firstRun.current) { firstRun.current = false; return; }
     if (skipNextQueryLoad.current) { skipNextQueryLoad.current = false; return; }
