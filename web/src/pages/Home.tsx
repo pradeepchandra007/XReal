@@ -154,7 +154,7 @@ export default function Home() {
 
           {/* Search card — natural-language ask on top, classic filters below,
               so neither audience has to learn the other's way of searching. */}
-          <div className="bg-white border border-border rounded-3xl shadow-lg shadow-primary/5 p-4 md:p-6 text-left">
+          <div className="text-left">
             {/* Ask AI — flip SHOW_ASK_AI to bring it back */}
             {SHOW_ASK_AI && (
               <>
@@ -193,13 +193,14 @@ export default function Home() {
 
             {/* Classic filters */}
             <div className="flex flex-col md:flex-row gap-3">
-              <div className="flex bg-surface2 rounded-lg p-1 shrink-0 self-start">
+              {/* h-12 matches the large SearchBar and its Search button */}
+              <div className="flex items-stretch bg-surface2 rounded-lg p-1 h-12 shrink-0 self-start">
                 {(['sale', 'lease'] as const).map(t => (
                   <button
                     key={t}
                     onClick={() => setListingType(t)}
                     aria-pressed={listingType === t}
-                    className={`px-6 py-2 rounded-md text-sm font-bold transition-colors ${
+                    className={`px-6 rounded-md text-sm font-bold transition-colors ${
                       listingType === t ? 'bg-white text-primaryDk shadow-sm' : 'text-secondary hover:text-body'
                     }`}
                   >
