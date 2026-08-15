@@ -36,7 +36,7 @@ export default function Listings() {
   const [queries, setQueries] = useState<string[]>(params.get('q') ? [params.get('q')!] : [])
   const [searchInput, setSearchInput] = useState('')
   const [selectedTypes, setSelectedTypes] = useState<string[]>(params.get('type') ? [params.get('type')!] : [])
-  const [listingType, setListingType] = useState('')
+  const [listingType, setListingType] = useState(params.get('listing') ?? '')
   const [condition, setCondition] = useState('')   // '' | 'new' | 'resale'
   const [priceRange, setPriceRange] = useState<null | typeof PRICE_RANGES[0]>(null)
   const [radiusKm, setRadiusKm] = useState(DEFAULT_RADIUS_KM)
@@ -52,7 +52,9 @@ export default function Listings() {
   useEffect(() => {
     if (params.get('q')) setQueries([params.get('q')!])
     if (params.get('type')) setSelectedTypes([params.get('type')!])
-  }, [params.get('q'), params.get('type')])
+    // Set by the home page's Buy/Lease toggle
+    if (params.get('listing')) setListingType(params.get('listing')!)
+  }, [params.get('q'), params.get('type'), params.get('listing')])
 
   // Radius is a refinement of one search, not a sticky preference — widening
   // to 25km for one area shouldn't silently still apply to the next search.

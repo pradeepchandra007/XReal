@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Send, Sparkles, RotateCcw } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
@@ -32,8 +33,20 @@ export default function Assistant() {
   const endRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const { user } = useAuth()
+  const [params] = useSearchParams()
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages, busy])
+
+  // A question typed into the home page's Ask AI box arrives as ?q= and is sent
+  // straight away, so the handover feels like one continuous action.
+  const handedOver = useRef(false)
+  useEffect(() => {
+    const q = params.get('q')?.trim()
+    if (!q || handedOver.current) return
+    handedOver.current = true
+    send(q)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params])
 
   const send = async (text: string) => {
     const question = text.trim()

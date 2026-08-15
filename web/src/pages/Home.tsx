@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Briefcase, Building, House, Landmark, LayoutGrid, Phone, Trees } from 'lucide-react'
+import { ArrowRight, Briefcase, Building, House, Landmark, LayoutGrid, Phone, Sparkles, Trees } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import PropertyCard from '../components/PropertyCard'
@@ -39,6 +39,8 @@ export default function Home() {
   const [loading, setLoading] = useState(true)
   const [activeType, setActiveType] = useState('all')
   const [personalized, setPersonalized] = useState(false)
+  const [aiQuery, setAiQuery] = useState('')
+  const [listingType, setListingType] = useState<'sale' | 'lease'>('sale')
 
   useEffect(() => {
     let cancelled = false
@@ -147,9 +149,66 @@ export default function Home() {
             Find Your <span className="text-primary">Place</span>
           </h1>
 
-          {/* Search bar */}
-          <div className="max-w-xl mx-auto">
-            <SearchBar large />
+          {/* Search card — natural-language ask on top, classic filters below,
+              so neither audience has to learn the other's way of searching. */}
+          <div className="bg-white border border-border rounded-3xl shadow-lg shadow-primary/5 p-4 md:p-6 text-left">
+            {/* Ask AI */}
+            <form
+              onSubmit={e => {
+                e.preventDefault()
+                navigate(aiQuery.trim() ? `/assistant?q=${encodeURIComponent(aiQuery.trim())}` : '/assistant')
+              }}
+              className="flex items-center gap-2 bg-white border-[1.5px] border-border rounded-full pl-5 pr-2 py-1.5 focus-within:border-primary transition-colors"
+            >
+              <input
+                value={aiQuery}
+                onChange={e => setAiQuery(e.target.value)}
+                placeholder="Try asking for '3 BHK in Kokapet under ₹2Cr'"
+                className="flex-1 !border-0 !bg-transparent !px-0 !py-1.5 text-sm md:text-base focus:!border-0"
+                autoComplete="off"
+              />
+              <button
+                type="submit"
+                className="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full font-bold text-sm hover:bg-primary/5 transition-colors"
+              >
+                <Sparkles size={17} className="text-[#7C5CFF]" />
+                <span className="text-body">Ask <span className="text-[#3D9CF5]">AI</span></span>
+              </button>
+            </form>
+
+            {/* Divider */}
+            <div className="flex items-center gap-4 my-4">
+              <div className="h-px bg-border flex-1" />
+              <span className="text-muted text-xs whitespace-nowrap">or continue using the filters below</span>
+              <div className="h-px bg-border flex-1" />
+            </div>
+
+            {/* Classic filters */}
+            <div className="flex flex-col md:flex-row gap-3">
+              <div className="flex bg-surface2 rounded-lg p-1 shrink-0 self-start">
+                {(['sale', 'lease'] as const).map(t => (
+                  <button
+                    key={t}
+                    onClick={() => setListingType(t)}
+                    aria-pressed={listingType === t}
+                    className={`px-6 py-2 rounded-md text-sm font-bold transition-colors ${
+                      listingType === t ? 'bg-white text-primaryDk shadow-sm' : 'text-secondary hover:text-body'
+                    }`}
+                  >
+                    {t === 'sale' ? 'Buy' : 'Lease'}
+                  </button>
+                ))}
+              </div>
+
+              {/* The existing component keeps type-ahead and place suggestions;
+                  its own Search button submits with the listing type applied. */}
+              <div className="flex-1 min-w-0">
+                <SearchBar
+                  large
+                  onSearch={q => navigate(`/listings?q=${encodeURIComponent(q)}&listing=${listingType}`)}
+                />
+              </div>
+            </div>
           </div>
 
           {/* Sell CTA */}
