@@ -24,6 +24,8 @@ export default function PhoneVerifyModal({ phone, userId, onVerified, onCancel }
   const [stage, setStage] = useState<'sending' | 'entry' | 'checking'>('sending')
   const [error, setError] = useState('')
   const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS)
+  // The send failed — don't claim a code is on its way
+  const [failed, setFailed] = useState(false)
   const confirmationRef = useRef<any>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const normalized = normalizePhone(phone)
@@ -31,6 +33,7 @@ export default function PhoneVerifyModal({ phone, userId, onVerified, onCancel }
   const send = async () => {
     setStage('sending')
     setError('')
+    setFailed(false)
 
     // Checked before the send, not after — Firebase charges as soon as the SMS
     // leaves, so this is the only point where a limit saves anything.
@@ -47,17 +50,39 @@ export default function PhoneVerifyModal({ phone, userId, onVerified, onCancel }
       setSecondsLeft(RESEND_SECONDS)
       setTimeout(() => inputRef.current?.focus(), 50)
     } catch (e: any) {
-      // Firebase's own messages are developer-facing ("auth/too-many-requests")
-      setError(
-        String(e?.code).includes('too-many-requests')
-          ? 'Too many attempts. Please try again in a little while.'
-          : "Couldn't send the code. Please check the number and try again.",
-      )
+      const code = String(e?.code ?? '')
+      // Logged in full because Firebase's setup failures are indistinguishable
+      // from user error in the UI, and the code is what identifies them.
+      console.error('[phone-verify]', code, e?.message, e)
+
+      // Firebase's own messages are developer-facing ("auth/invalid-app-credential")
+      const friendly =
+        code.includes('too-many-requests') ? 'Too many attempts. Please try again in a little while.'
+        : code.includes('invalid-phone-number') ? 'That number doesn\'t look right. Please check and try again.'
+        : code.includes('quota-exceeded') ? 'Verification is temporarily unavailable. Please try again tomorrow.'
+        // These are all setup problems on our side — unauthorised domain, SMS
+        // region policy, provider disabled. Nothing the visitor can act on, so
+        // don't imply they got something wrong.
+        : code.includes('unauthorized-domain') || code.includes('invalid-app-credential')
+          || code.includes('operation-not-allowed') || code.includes('billing-not-enabled')
+          ? 'Verification isn\'t available right now. Please try again later.'
+          : "Couldn't send the code. Please try again."
+
+      setError(friendly)
+      setFailed(true)
       setStage('entry')
     }
   }
 
-  useEffect(() => { send() }, [])   // eslint-disable-line react-hooks/exhaustive-deps
+  // StrictMode runs effects twice in development. Without this guard the
+  // second run collides with the first attempt's reCAPTCHA and Firebase throws
+  // auth/internal-error — a dev-only failure that looks like a config problem.
+  const started = useRef(false)
+  useEffect(() => {
+    if (started.current) return
+    started.current = true
+    send()
+  }, [])   // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (stage !== 'entry' || secondsLeft <= 0) return
@@ -97,8 +122,16 @@ export default function PhoneVerifyModal({ phone, userId, onVerified, onCancel }
 
         <h3 className="text-body font-bold text-lg">Verify your number</h3>
         <p className="text-secondary text-sm mt-1">
-          We've sent a 6-digit code to <span className="font-semibold text-body">+91 {normalized}</span>.
-          This is a one-time check — we won't ask again for this number.
+          {failed ? (
+            <>We couldn't send a code to <span className="font-semibold text-body">+91 {normalized}</span>.</>
+          ) : stage === 'sending' ? (
+            <>Sending a 6-digit code to <span className="font-semibold text-body">+91 {normalized}</span>…</>
+          ) : (
+            <>
+              We've sent a 6-digit code to <span className="font-semibold text-body">+91 {normalized}</span>.
+              This is a one-time check — we won't ask again for this number.
+            </>
+          )}
         </p>
 
         <form onSubmit={submit} className="mt-5">

@@ -73,12 +73,23 @@ export async function sendOtp(phone10Digits: string, containerId: string): Promi
   const auth = await getAuth()
   const { RecaptchaVerifier, signInWithPhoneNumber } = await import('firebase/auth')
 
-  // One verifier per attempt. Reusing a solved one across sends throws, so any
-  // previous instance is torn down first.
+  // Tear down any previous verifier. clear() alone isn't enough: reCAPTCHA
+  // leaves its widget in the DOM, and rendering into a dirty element throws
+  // "reCAPTCHA has already been rendered in this element".
   const existing = (window as any).__sonthilluRecaptcha
   if (existing) { try { existing.clear() } catch { /* already gone */ } }
 
-  const verifier = new RecaptchaVerifier(auth, containerId, { size: 'invisible' })
+  const holder = document.getElementById(containerId)
+  if (!holder) throw new Error(`reCAPTCHA container #${containerId} is not in the DOM`)
+
+  // Fresh child element per attempt, so reCAPTCHA always renders into a clean
+  // node. Old slots are left in place rather than removed: reCAPTCHA keeps
+  // references to its nodes and throws "Cannot read properties of null" from
+  // its own async callbacks if we delete them out from under it.
+  const slot = document.createElement('div')
+  holder.appendChild(slot)
+
+  const verifier = new RecaptchaVerifier(auth, slot, { size: 'invisible' })
   ;(window as any).__sonthilluRecaptcha = verifier
 
   return signInWithPhoneNumber(auth, `+91${phone10Digits}`, verifier)
