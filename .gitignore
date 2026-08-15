@@ -22,4 +22,4 @@ web-build/
 
 npm-debug.*
 yarn-debug.*
-yarn-error.*
+yarn-error.*supabase/.temp/
