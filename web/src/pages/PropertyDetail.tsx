@@ -5,7 +5,9 @@ import { ArrowLeft, MapPin, Maximize2, Bookmark, BookmarkCheck, X, ChevronLeft, 
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { supabase } from '../lib/supabase'
-import { isValidPhone, PHONE_ERROR, readLocalPhones, rememberLocalPhone, fetchAccountPhones } from '../lib/phone'
+import { isValidPhone, PHONE_ERROR, readLocalPhones, rememberLocalPhone, fetchAccountPhones, isPhoneVerified } from '../lib/phone'
+import { FIREBASE_ENABLED } from '../lib/firebase'
+import PhoneVerifyModal from '../components/PhoneVerifyModal'
 import { useAuth } from '../context/AuthContext'
 import type { Property } from '../types'
 
@@ -82,6 +84,8 @@ export default function PropertyDetail() {
   const [lightbox, setLightbox] = useState<number | null>(null)
   const [form, setForm] = useState({ phone: '', message: '' })
   const [sending, setSending] = useState(false)
+  // Non-null while the verification modal is open, holding the number being verified
+  const [pendingVerify, setPendingVerify] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
   const [calling, setCalling] = useState(false)
   const [recentPhones, setRecentPhones] = useState<string[]>([])
@@ -182,6 +186,21 @@ export default function PropertyDetail() {
     }
     setSending(true)
     const phone = form.phone.trim()
+
+    // Numbers verified before — by this visitor or anyone else — skip the OTP.
+    // Each verification is billed, so this check is what keeps the cost down.
+    if (FIREBASE_ENABLED && !(await isPhoneVerified(phone))) {
+      setSending(false)
+      setPendingVerify(phone)
+      return
+    }
+
+    await submitInquiry(phone)
+  }
+
+  /** The actual insert, reached either directly or after verification. */
+  const submitInquiry = async (phone: string) => {
+    setSending(true)
     const { error } = await supabase.from('inquiries').insert({
       property_id: id, user_id: user?.id ?? null,
       message: form.message, phone, type: 'message',
@@ -415,6 +434,17 @@ export default function PropertyDetail() {
           </button>
           <p className="absolute bottom-4 left-1/2 -translate-x-1/2 text-white/60 text-sm">{lightbox + 1} / {images.length}</p>
         </div>
+      )}
+
+      {/* Shown only for numbers we've never seen verified. On success the
+          inquiry submits straight away — the person doesn't press send twice. */}
+      {pendingVerify && (
+        <PhoneVerifyModal
+          phone={pendingVerify}
+          userId={user?.id ?? null}
+          onVerified={() => { const p = pendingVerify; setPendingVerify(null); submitInquiry(p) }}
+          onCancel={() => setPendingVerify(null)}
+        />
       )}
     </div>
   )

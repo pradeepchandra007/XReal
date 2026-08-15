@@ -53,3 +53,25 @@ export async function fetchAccountPhones(userId: string): Promise<string[]> {
     .filter(Boolean)
   return [...new Set(all)].slice(0, 3)
 }
+
+/**
+ * Has this number already been verified (by anyone, at any time)?
+ *
+ * Deliberately global rather than per-device: the whole point of storing
+ * verifications is that a returning visitor — new browser, new phone, signed
+ * out — isn't charged another OTP. The RPC only returns a boolean, so this
+ * can't be used to enumerate numbers.
+ */
+export async function isPhoneVerified(phone: string): Promise<boolean> {
+  const normalized = normalizePhone(phone)
+  if (normalized.length !== 10) return false
+  try {
+    const { data, error } = await supabase.rpc('is_phone_verified', { p_phone: normalized })
+    if (error) throw error
+    return data === true
+  } catch {
+    // Fail closed: if we can't tell, ask for the OTP. Wrongly skipping
+    // verification is worse than wrongly asking for it.
+    return false
+  }
+}
