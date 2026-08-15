@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
-  FlatList, Dimensions,
+  FlatList, Dimensions, TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
@@ -22,18 +22,34 @@ const TYPES = [
   { label: 'Commercial',      icon: 'briefcase-outline',       value: 'commercial', color: Colors.commercial },
 ];
 
+/** Ask AI in the hero — temporarily off; the AI Search tab is still live. */
+const SHOW_ASK_AI = false;
+
 export default function HomeScreen() {
   const { featured, featuredPersonalized, savedIds, loadFeatured, toggleSaved } = usePropertyStore();
   const { user } = useAuthStore();
   const [locationLabel, setLocationLabel] = useState('Locating…');
   const [searchText, setSearchText] = useState('');
+  const [aiQuery, setAiQuery] = useState('');
+  const [listingType, setListingType] = useState<'sale' | 'lease'>('sale');
+
+  /** Hand the question to the AI tab, which sends it on arrival. */
+  const askAi = () => {
+    const q = aiQuery.trim();
+    router.push(q ? `/(tabs)/assistant?q=${encodeURIComponent(q)}` : '/(tabs)/assistant');
+    setAiQuery('');
+  };
 
   // Hand the typed text to the Listings tab rather than dumping the user into
   // an empty search there. `text` is passed when a suggestion is tapped —
   // state hasn't updated yet at that point, so prefer the argument.
   const submitSearch = (text?: string) => {
     const q = (text ?? searchText).trim();
-    router.push(q ? `/(tabs)/listings?q=${encodeURIComponent(q)}` : '/(tabs)/listings');
+    router.push(
+      q
+        ? `/(tabs)/listings?q=${encodeURIComponent(q)}&listing=${listingType}`
+        : `/(tabs)/listings?listing=${listingType}`
+    );
   };
 
   useEffect(() => { loadFeatured(user?.id); }, [user?.id]);
@@ -120,16 +136,68 @@ export default function HomeScreen() {
           <View style={styles.heroCircle2} />
         </View>
 
-        {/* Shared search bar — gives the same place suggestions as Listings,
-            and hands the typed text through instead of opening an empty tab */}
+        {/* Search card — natural-language ask on top, classic search below, so
+            neither audience has to learn the other's way of searching. */}
         <View style={styles.searchWrap}>
-          <SearchBar
-            value={searchText}
-            onChangeText={setSearchText}
-            onSubmit={submitSearch}
-            onFilterPress={() => router.push('/(tabs)/listings')}
-            placeholder="Search properties, city…"
-          />
+          <View style={styles.searchCard}>
+            {/* Ask AI — flip SHOW_ASK_AI to bring it back */}
+            {SHOW_ASK_AI && (
+              <>
+              {/* Ask AI */}
+              <View style={styles.askRow}>
+                <TextInput
+                  value={aiQuery}
+                  onChangeText={setAiQuery}
+                  onSubmitEditing={askAi}
+                  placeholder="Try asking for '3 BHK in Kokapet under ₹2Cr'"
+                  placeholderTextColor={Colors.textMuted}
+                  style={styles.askInput}
+                  returnKeyType="search"
+                  autoCorrect={false}
+                />
+                <TouchableOpacity onPress={askAi} style={styles.askBtn} activeOpacity={0.7}>
+                  <Ionicons name="sparkles" size={16} color="#7C5CFF" />
+                  <Text style={styles.askBtnText}>
+                    Ask <Text style={styles.askBtnAi}>AI</Text>
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Divider */}
+              <View style={styles.dividerRow}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>or search by area</Text>
+                <View style={styles.dividerLine} />
+              </View>
+              </>
+            )}
+
+            {/* Buy / Lease */}
+            <View style={styles.segment}>
+              {(['sale', 'lease'] as const).map(t => (
+                <TouchableOpacity
+                  key={t}
+                  onPress={() => setListingType(t)}
+                  style={[styles.segmentBtn, listingType === t && styles.segmentBtnActive]}
+                  activeOpacity={0.8}
+                >
+                  <Text style={[styles.segmentText, listingType === t && styles.segmentTextActive]}>
+                    {t === 'sale' ? 'Buy' : 'Lease'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {/* Shared search bar — same place suggestions as Listings, and
+                hands the typed text through instead of opening an empty tab */}
+            <SearchBar
+              value={searchText}
+              onChangeText={setSearchText}
+              onSubmit={submitSearch}
+              onFilterPress={() => router.push('/(tabs)/listings')}
+              placeholder="Search properties, city…"
+            />
+          </View>
         </View>
 
         {/* Sell CTA */}
@@ -249,6 +317,33 @@ const styles = StyleSheet.create({
   // zIndex handles iOS; Android also needs elevation to lift this above the
   // sibling cards below, which carry their own elevation from Shadows.
   searchWrap: { marginHorizontal: 20, marginBottom: 20, zIndex: 100, elevation: 20 },
+  searchCard: {
+    backgroundColor: Colors.surface, borderRadius: 20, padding: 14,
+    borderWidth: 1, borderColor: Colors.border, gap: 12, ...Shadows.md,
+  },
+  askRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    borderWidth: 1.5, borderColor: Colors.border, borderRadius: 24,
+    paddingLeft: 16, paddingRight: 6, paddingVertical: 4,
+  },
+  askInput: { flex: 1, height: 40, fontSize: 14, color: Colors.textPrimary, padding: 0 },
+  askBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    paddingHorizontal: 10, paddingVertical: 8, borderRadius: 20,
+  },
+  askBtnText: { fontSize: 14, fontWeight: '800', color: Colors.textPrimary },
+  askBtnAi: { color: '#3D9CF5' },
+  dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  dividerLine: { flex: 1, height: 1, backgroundColor: Colors.border },
+  dividerText: { fontSize: 11, color: Colors.textMuted },
+  segment: {
+    flexDirection: 'row', backgroundColor: Colors.background,
+    borderRadius: 10, padding: 3, alignSelf: 'flex-start',
+  },
+  segmentBtn: { paddingHorizontal: 22, paddingVertical: 7, borderRadius: 8 },
+  segmentBtnActive: { backgroundColor: Colors.surface, ...Shadows.sm },
+  segmentText: { fontSize: 13, fontWeight: '700', color: Colors.textSecondary },
+  segmentTextActive: { color: Colors.primary },
   sellCta: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     alignSelf: 'center',

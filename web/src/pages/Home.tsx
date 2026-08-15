@@ -32,6 +32,9 @@ const TYPES = [
   { value: 'commercial', label: 'Commercial', icon: Briefcase, color: '#8B5CF6' },
 ]
 
+/** Ask AI in the hero — temporarily off; the AI Search tab is still live. */
+const SHOW_ASK_AI = false
+
 export default function Home() {
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -152,36 +155,41 @@ export default function Home() {
           {/* Search card — natural-language ask on top, classic filters below,
               so neither audience has to learn the other's way of searching. */}
           <div className="bg-white border border-border rounded-3xl shadow-lg shadow-primary/5 p-4 md:p-6 text-left">
-            {/* Ask AI */}
-            <form
-              onSubmit={e => {
-                e.preventDefault()
-                navigate(aiQuery.trim() ? `/assistant?q=${encodeURIComponent(aiQuery.trim())}` : '/assistant')
-              }}
-              className="flex items-center gap-2 bg-white border-[1.5px] border-border rounded-full pl-5 pr-2 py-1.5 focus-within:border-primary transition-colors"
-            >
-              <input
-                value={aiQuery}
-                onChange={e => setAiQuery(e.target.value)}
-                placeholder="Try asking for '3 BHK in Kokapet under ₹2Cr'"
-                className="flex-1 !border-0 !bg-transparent !px-0 !py-1.5 text-sm md:text-base focus:!border-0"
-                autoComplete="off"
-              />
-              <button
-                type="submit"
-                className="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full font-bold text-sm hover:bg-primary/5 transition-colors"
+            {/* Ask AI — flip SHOW_ASK_AI to bring it back */}
+            {SHOW_ASK_AI && (
+              <>
+              {/* Ask AI */}
+              <form
+                onSubmit={e => {
+                  e.preventDefault()
+                  navigate(aiQuery.trim() ? `/assistant?q=${encodeURIComponent(aiQuery.trim())}` : '/assistant')
+                }}
+                className="flex items-center gap-2 bg-white border-[1.5px] border-border rounded-full pl-5 pr-2 py-1.5 focus-within:border-primary transition-colors"
               >
-                <Sparkles size={17} className="text-[#7C5CFF]" />
-                <span className="text-body">Ask <span className="text-[#3D9CF5]">AI</span></span>
-              </button>
-            </form>
+                <input
+                  value={aiQuery}
+                  onChange={e => setAiQuery(e.target.value)}
+                  placeholder="Try asking for '3 BHK in Kokapet under ₹2Cr'"
+                  className="flex-1 !border-0 !bg-transparent !px-0 !py-1.5 text-sm md:text-base focus:!border-0"
+                  autoComplete="off"
+                />
+                <button
+                  type="submit"
+                  className="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full font-bold text-sm hover:bg-primary/5 transition-colors"
+                >
+                  <Sparkles size={17} className="text-[#7C5CFF]" />
+                  <span className="text-body">Ask <span className="text-[#3D9CF5]">AI</span></span>
+                </button>
+              </form>
 
-            {/* Divider */}
-            <div className="flex items-center gap-4 my-4">
-              <div className="h-px bg-border flex-1" />
-              <span className="text-muted text-xs whitespace-nowrap">or continue using the filters below</span>
-              <div className="h-px bg-border flex-1" />
-            </div>
+              {/* Divider */}
+              <div className="flex items-center gap-4 my-4">
+                <div className="h-px bg-border flex-1" />
+                <span className="text-muted text-xs whitespace-nowrap">or continue using the filters below</span>
+                <div className="h-px bg-border flex-1" />
+              </div>
+              </>
+            )}
 
             {/* Classic filters */}
             <div className="flex flex-col md:flex-row gap-3">
