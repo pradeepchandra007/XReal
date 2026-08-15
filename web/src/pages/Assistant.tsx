@@ -11,6 +11,8 @@ interface Msg {
   text: string
   /** Listings the assistant looked at for this reply, rendered as cards */
   properties?: Property[]
+  /** Ways out of a dead end, sent verbatim when clicked */
+  suggestions?: string[]
   error?: boolean
 }
 
@@ -98,6 +100,7 @@ export default function Assistant() {
           role: 'assistant',
           text: data.text || 'Here\'s what I found.',
           properties: (data.properties ?? []) as Property[],
+          suggestions: (data.suggestions ?? []) as string[],
         }])
       }
     } catch {
@@ -150,6 +153,22 @@ export default function Assistant() {
                 {m.text}
               </div>
             </div>
+
+            {/* Offered when a search came back empty — one tap re-asks with a
+                looser filter instead of making the user rephrase. */}
+            {!!m.suggestions?.length && i === messages.length - 1 && !busy && (
+              <div className="flex flex-wrap gap-2 mt-2.5">
+                {m.suggestions.map(sg => (
+                  <button
+                    key={sg}
+                    onClick={() => send(sg)}
+                    className="text-xs bg-white border border-primary/30 text-primaryDk hover:bg-primary/5 rounded-full px-3 py-1.5 font-medium transition-colors"
+                  >
+                    {sg}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* Real listings, same card as everywhere else — so saving and
                 navigation behave identically inside the chat. */}

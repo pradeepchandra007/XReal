@@ -25,6 +25,8 @@ export interface Property {
   contactPhone?: string;
   agentPhone?: string;
   propertyCondition?: PropertyCondition;
+  /** Manual boost: higher sorts first. 0 = normal. */
+  priority?: number;
   userId: string;
   createdAt: string;
   updatedAt: string;

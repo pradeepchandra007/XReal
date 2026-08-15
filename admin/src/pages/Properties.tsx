@@ -25,12 +25,21 @@ const PRESET_AMENITIES = [
   'Intercom', 'Maintenance Staff', 'Visitor Parking',
 ]
 
+/** Boost levels. Plain numbers in the column, so any value works via SQL. */
+const PRIORITY_OPTIONS = [
+  { value: '0',  label: 'Normal' },
+  { value: '5',  label: 'Boosted' },
+  { value: '10', label: 'Top of results' },
+  { value: '-5', label: 'Demoted' },
+]
+
 const EMPTY = {
   title: '', description: '', type: 'apartment', listing_type: 'sale',
   status: 'active', price: '', price_unit: 'total',
   size: '', address: '', city: '', state: '', zip: '',
   latitude: '', longitude: '', parking_spaces: '', year_built: '',
   zoning: '', contact_phone: '', owner_contact: '', bhk: '', property_condition: 'new',
+  priority: '0',
   user_id: '',
 }
 
@@ -311,7 +320,7 @@ export default function Properties() {
   function openAdd() { setForm({ ...EMPTY }); setModal('add') }
   function openEdit(row: any) {
     // Normalise null → '' so the agent <select> is controlled
-    setForm({ ...row, user_id: row.user_id ?? '' })
+    setForm({ ...row, user_id: row.user_id ?? '', priority: String(row.priority ?? 0) })
     setModal('edit')
   }
 
@@ -358,6 +367,8 @@ export default function Properties() {
       owner_contact: form.owner_contact || null,
       bhk: form.type !== 'land' && form.type !== 'commercial' ? (form.bhk || null) : null,
       property_condition: form.property_condition || 'new',
+      // Boost. Blank means 0 rather than null — the column is NOT NULL.
+      priority: Number(form.priority) || 0,
       // Unassigned is stored as null, not an empty string (uuid column)
       user_id: form.user_id || null,
     }
@@ -540,6 +551,11 @@ export default function Properties() {
                         )}
                       </div>
                       {p.featured && <span className="text-[10px] text-amber-500 font-semibold">★ Featured</span>}
+                      {!!p.priority && p.priority !== 0 && (
+                        <span className={`text-[10px] font-semibold ${p.priority > 0 ? 'text-blue-500' : 'text-gray-400'}`}>
+                          {p.priority > 0 ? `▲ Boost ${p.priority}` : `▼ ${p.priority}`}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </td>
@@ -1003,6 +1019,14 @@ export default function Properties() {
                     />
                   )}
                   <Field label="Owner contact" value={form.owner_contact} onChange={v => setForm((f:any)=>({...f,owner_contact:v}))} />
+                  {/* Higher sorts first everywhere listings are shown. 0 is
+                      normal; negatives push a listing down. */}
+                  <Field
+                    label="Boost priority"
+                    value={form.priority ?? '0'}
+                    onChange={v => setForm((f:any)=>({...f,priority:v}))}
+                    options={PRIORITY_OPTIONS}
+                  />
                   <Field label="New or Resale" value={form.property_condition} onChange={v => setForm((f:any)=>({...f,property_condition:v}))} options={CONDITION_OPTIONS} />
                   {form.type !== 'land' && form.type !== 'commercial' && (
                     <Field label="BHK" value={form.bhk} onChange={v => setForm((f:any)=>({...f,bhk:v}))} options={[{value:'',label:'—'},...BHK_OPTIONS.map(b=>({value:b,label:b}))]} />

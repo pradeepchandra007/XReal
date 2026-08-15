@@ -33,6 +33,8 @@ export async function fetchProperties(
     .from('properties')
     .select('*', { count: 'exact' })
     .eq('status', 'active')
+    // Boosted listings first, newest within the same priority
+    .order('priority', { ascending: false })
     .order('created_at', { ascending: false })
     .range(from, to);
 
@@ -123,7 +125,10 @@ export async function fetchFeaturedProperties(userId?: string): Promise<{ items:
     if (opts.type) q = q.eq('type', opts.type);
     if (opts.city) q = q.eq('city', opts.city);
     if (exclude.length) q = q.not('id', 'in', `(${exclude.join(',')})`);
-    const { data } = await q.order('created_at', { ascending: false }).limit(limit);
+    const { data } = await q
+      .order('priority', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(limit);
     return data ?? [];
   };
 

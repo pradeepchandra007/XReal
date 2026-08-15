@@ -79,6 +79,15 @@ export function PropertyCard({ property, isSaved, onToggleSave, onClose, compact
               {property.listingType === 'sale' ? 'SALE' : 'LEASE'}
             </Text>
           </View>
+
+          {/* Boosted listings are paid/manual placement, so they're labelled.
+              Unlabelled promotion is what people object to, and it costs
+              nothing to be straight about it. */}
+          {!!property.priority && property.priority > 0 && (
+            <View style={styles.promotedBadge} accessibilityLabel="Promoted listing">
+              <Ionicons name="trending-up" size={12} color="#2F7FE0" />
+            </View>
+          )}
         </View>
 
         {/* Close button (map) or Save button (listings) */}
@@ -191,6 +200,11 @@ const styles = StyleSheet.create({
   },
   leaseBadge: { backgroundColor: Colors.accent },
   badgeText: { color: '#fff', fontSize: 9, fontWeight: '800', letterSpacing: 0.8 },
+  promotedBadge: {
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    paddingHorizontal: 6, paddingVertical: 4, borderRadius: 6,
+  },
   saveBtn: {
     position: 'absolute', top: 10, right: 10,
     backgroundColor: 'rgba(0,0,0,0.3)',

@@ -27,6 +27,8 @@ export interface Property {
   agent_phone?: string
   property_condition?: PropertyCondition
   bhk?: string
+  /** Manual boost: higher sorts first. 0 = normal. */
+  priority?: number
   user_id: string
   created_at: string
   updated_at: string

@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { MapPin, Maximize2, Bookmark, BookmarkCheck } from 'lucide-react'
+import { MapPin, Maximize2, Bookmark, BookmarkCheck, TrendingUp } from 'lucide-react'
 import type { Property } from '../types'
 
 const TYPE_COLORS: Record<string, string> = {
@@ -79,6 +79,19 @@ export default function PropertyCard({ property, isSaved, onToggleSave }: Props)
             style={{ backgroundColor: property.listing_type === 'lease' ? '#C9A84C' : '#3ECF8E' }}>
             {property.listing_type === 'sale' ? 'Sale' : 'Lease'}
           </span>
+
+          {/* Boosted listings are paid/manual placement, so they're labelled.
+              Unlabelled promotion is what people object to, and it costs
+              nothing to be straight about it. */}
+          {!!property.priority && property.priority > 0 && (
+            <span
+              className="flex items-center bg-white/95 text-[#2F7FE0] px-1.5 py-1 rounded-md"
+              title="Promoted listing"
+              aria-label="Promoted listing"
+            >
+              <TrendingUp size={12} strokeWidth={3} />
+            </span>
+          )}
         </div>
 
         {/* Save button */}

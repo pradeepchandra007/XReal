@@ -88,7 +88,11 @@ export default function Home() {
         if (type) q = q.eq('type', type)
         if (city) q = q.eq('city', city)
         if (exclude.length) q = q.not('id', 'in', `(${exclude.join(',')})`)
-        const { data } = await q.order('created_at', { ascending: false }).limit(limit)
+        const { data } = await q
+          // Boosted listings first, newest within the same priority
+          .order('priority', { ascending: false })
+          .order('created_at', { ascending: false })
+          .limit(limit)
         return (data ?? []) as Property[]
       }
 

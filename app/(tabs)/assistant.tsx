@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Colors, Shadows } from '@/constants/Colors';
 import { PropertyCard } from '@/components/property/PropertyCard';
 import { supabase } from '@/lib/supabase';
@@ -18,6 +18,8 @@ interface Msg {
   text: string;
   /** Listings the assistant looked at for this reply */
   properties?: Property[];
+  /** Ways out of a dead end, sent verbatim when tapped */
+  suggestions?: string[];
   error?: boolean;
 }
 
@@ -56,12 +58,23 @@ export default function AssistantScreen() {
   const { savedIds, toggleSaved } = usePropertyStore();
   const { user } = useAuthStore();
   const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ q?: string }>();
 
   useEffect(() => {
     // Delayed so the new bubble has laid out before we scroll to it
     const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
     return () => clearTimeout(t);
   }, [messages, busy]);
+
+  // A question typed into the home tab's Ask AI box arrives as ?q= and is sent
+  // straight away, so the handover feels like one continuous action.
+  const handedOver = useRef(false);
+  useEffect(() => {
+    const q = params.q?.trim();
+    if (!q || handedOver.current) return;
+    handedOver.current = true;
+    send(q);
+  }, [params.q]);
 
   const handleToggleSave = (id: string) => {
     if (!user) { router.push('/(tabs)/profile'); return; }
@@ -109,6 +122,7 @@ export default function AssistantScreen() {
           role: 'assistant',
           text: data.text || "Here's what I found.",
           properties: ((data.properties ?? []) as any[]).map(toProperty),
+          suggestions: (data.suggestions ?? []) as string[],
         }]);
       }
     } catch {
@@ -167,6 +181,23 @@ export default function AssistantScreen() {
                   {m.text}
                 </Text>
               </View>
+
+              {/* Offered when a search came back empty — one tap re-asks with
+                  a looser filter instead of making the user rephrase. */}
+              {!!m.suggestions?.length && i === messages.length - 1 && !busy && (
+                <View style={styles.suggestions}>
+                  {m.suggestions.map(sg => (
+                    <TouchableOpacity
+                      key={sg}
+                      style={styles.suggestion}
+                      onPress={() => send(sg)}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={styles.suggestionText}>{sg}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
 
               {/* Real listings — same card as the rest of the app, so saving
                   and navigation behave identically inside the chat. */}
@@ -260,6 +291,13 @@ const styles = StyleSheet.create({
   bubbleTextUser: { color: '#fff' },
   bubbleTextError: { color: '#8A6014' },
   typing: { paddingVertical: 14, paddingHorizontal: 20 },
+
+  suggestions: { marginTop: 10, gap: 8, alignItems: 'flex-start' },
+  suggestion: {
+    backgroundColor: Colors.surface, borderWidth: 1, borderColor: `${Colors.primary}55`,
+    borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9,
+  },
+  suggestionText: { fontSize: 13, color: Colors.primary, fontWeight: '600' },
 
   cards: { marginTop: 12, gap: 12 },
   cardWrap: {},
