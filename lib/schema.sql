@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS properties (
   -- NOTE: this file is a stale original scaffold; the live DB's actual type
   -- values (residential-focused) diverge from what's below. See
   -- supabase/migrations/*.sql for the real, tracked evolution of this constraint.
-  type            TEXT NOT NULL CHECK (type IN ('apartment', 'house', 'villa', 'land', 'commercial')),
+  type            TEXT NOT NULL CHECK (type IN ('apartment', 'house', 'villa', 'land', 'orr_plot', 'commercial')),
   listing_type    TEXT NOT NULL CHECK (listing_type IN ('sale', 'lease')),
   status          TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'pending', 'sold', 'leased')),
   featured        BOOLEAN NOT NULL DEFAULT FALSE,

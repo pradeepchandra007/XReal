@@ -5,6 +5,7 @@ import { ArrowLeft, MapPin, Maximize2, Bookmark, BookmarkCheck, X, ChevronLeft, 
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { supabase } from '../lib/supabase'
+import { typeLabel } from '../lib/propertyTypes'
 import { openWhatsApp } from '../lib/whatsapp'
 import WhatsAppIcon from '../components/WhatsAppIcon'
 import { useAuth } from '../context/AuthContext'
@@ -227,7 +228,7 @@ export default function PropertyDetail() {
               <span>{property.address}, {property.city}, {property.state} {property.zip}</span>
             </div>
             <div className="flex flex-wrap gap-2">
-              <span className="bg-primary/10 text-primaryDk text-xs font-bold px-3 py-1.5 rounded-lg uppercase">{property.type}</span>
+              <span className="bg-primary/10 text-primaryDk text-xs font-bold px-3 py-1.5 rounded-lg uppercase">{typeLabel(property.type)}</span>
               <span className="bg-surface2 text-secondary text-xs font-bold px-3 py-1.5 rounded-lg uppercase">For {property.listing_type}</span>
               <span className="flex items-center gap-1 bg-surface2 text-secondary text-xs px-3 py-1.5 rounded-lg">
                 <Maximize2 size={11} /> {Number(property.size).toLocaleString()} sqft

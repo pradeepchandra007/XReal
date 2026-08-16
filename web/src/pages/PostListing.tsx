@@ -6,6 +6,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
+import { typeLabel } from '../lib/propertyTypes'
 
 // Fix Leaflet marker icons broken by Vite
 delete (L.Icon.Default.prototype as any)._getIconUrl
@@ -17,7 +18,7 @@ L.Icon.Default.mergeOptions({
 
 interface Plan { id: string; name: string; description: string; price_paise: number; listing_credits: number; badge: string | null }
 
-const TYPES = ['apartment', 'house', 'villa', 'land', 'commercial']
+const TYPES = ['apartment', 'house', 'villa', 'land', 'orr_plot', 'commercial']
 const BHK_OPTIONS = ['Studio', '1 BHK', '2 BHK', '3 BHK', '4 BHK', '4+ BHK']
 const CONDITION_OPTIONS = [{ label: 'New Property', value: 'new' }, { label: 'Resale', value: 'resale' }]
 const AMENITIES = [
@@ -193,7 +194,7 @@ export default function PostListing() {
       supabase.from('properties').insert({
         title: form.title.trim(), description: form.description.trim(),
         type: form.type, listing_type: form.listing_type,
-        bhk: form.type !== 'land' && form.type !== 'commercial' ? (form.bhk || null) : null,
+        bhk: !['land', 'commercial', 'orr_plot'].includes(form.type) ? (form.bhk || null) : null,
         property_condition: form.property_condition || 'new',
         price: Number(form.price), price_unit: form.price_unit,
         size: Number(form.size) || 0,
@@ -217,7 +218,7 @@ export default function PostListing() {
     if (!form.address.trim()) { setError('Street address is required'); return }
     if (!form.contact_phone.trim()) { setError('Contact number is required'); return }
     if (!form.property_condition) { setError('Please select New Property or Resale'); return }
-    if (form.type !== 'land' && form.type !== 'commercial' && !form.bhk) { setError('Please select BHK'); return }
+    if (!['land', 'commercial', 'orr_plot'].includes(form.type) && !form.bhk) { setError('Please select BHK'); return }
     if (!lat || !lng) { setError('Please pin your property location on the map'); return }
     // OTP verification temporarily disabled
     // if (!phoneVerified) { setError('Please verify your contact number with OTP before submitting.'); return }
@@ -377,8 +378,8 @@ export default function PostListing() {
             <div className="flex flex-wrap gap-2">
               {TYPES.map(t => (
                 <button key={t} type="button" onClick={() => set('type', t)}
-                  className={`px-4 py-2 rounded-xl text-sm font-semibold capitalize border transition-colors ${form.type === t ? 'bg-primary border-primary text-white' : 'border-border text-secondary hover:text-body bg-white'}`}>
-                  {t}
+                  className={`px-4 py-2 rounded-xl text-sm font-semibold border transition-colors ${form.type === t ? 'bg-primary border-primary text-white' : 'border-border text-secondary hover:text-body bg-white'}`}>
+                  {typeLabel(t)}
                 </button>
               ))}
             </div>
@@ -405,7 +406,7 @@ export default function PostListing() {
               ))}
             </div>
           </div>
-          {form.type !== 'land' && form.type !== 'commercial' && (
+          {!['land', 'commercial', 'orr_plot'].includes(form.type) && (
             <div>
               <label className="text-xs font-semibold text-secondary uppercase tracking-wider block mb-2">BHK</label>
               <div className="flex flex-wrap gap-2">

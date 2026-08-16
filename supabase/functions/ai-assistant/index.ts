@@ -79,8 +79,9 @@ const TOOLS = [
         },
         types: {
           type: 'array',
-          items: { type: 'string', enum: ['apartment', 'house', 'villa', 'land', 'commercial'] },
-          description: 'Property types to include.',
+          items: { type: 'string', enum: ['apartment', 'house', 'villa', 'land', 'orr_plot', 'commercial'] },
+          description:
+            'Property types to include. "orr_plot" is a plot along the Outer Ring Road corridor — a separate category from generic land, so include both when the user just says "plot" or "land".',
         },
         listing_type: { type: 'string', enum: ['sale', 'lease'] },
         condition: {

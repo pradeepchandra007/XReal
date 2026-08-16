@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase, supabaseAdmin } from '../lib/supabase'
+import { typeLabel } from '../lib/propertyTypes'
 import {
   Search, Mail, ShieldCheck, ChevronDown, ChevronUp,
   Building2, MapPin, X, Car, Calendar, Tag, Star, Pencil, Check, Upload, ImagePlus, Phone, Bookmark, Eye, MessageSquare
@@ -478,7 +479,7 @@ export default function Users() {
                     <EF label="Title" value={form.title} onChange={v => sf('title', v)} />
                     <EF label="Description" value={form.description} onChange={v => sf('description', v)} textarea />
                     <div className="grid grid-cols-2 gap-3">
-                      <EF label="Type" value={form.type} onChange={v => sf('type', v)} options={['apartment','house','villa','land','commercial']} />
+                      <EF label="Type" value={form.type} onChange={v => sf('type', v)} options={['apartment','house','villa','land','orr_plot','commercial']} />
                       <EF label="Listing type" value={form.listing_type} onChange={v => sf('listing_type', v)} options={['sale','lease']} />
                       <EF label="Status" value={form.status} onChange={v => sf('status', v)} options={['active','pending','sold','leased']} />
                     </div>
@@ -634,9 +635,9 @@ function TypeBadge({ type }: { type: string }) {
   const map: Record<string, string> = {
     apartment: 'bg-blue-50 text-blue-700', house: 'bg-purple-50 text-purple-700',
     villa: 'bg-orange-50 text-orange-700', land: 'bg-green-50 text-green-700',
-    commercial: 'bg-violet-50 text-violet-700',
+    orr_plot: 'bg-indigo-50 text-indigo-700', commercial: 'bg-violet-50 text-violet-700',
   }
-  return <span className={`px-2 py-1 rounded-full text-xs font-semibold capitalize ${map[type] ?? 'bg-gray-100 text-gray-600'}`}>{type}</span>
+  return <span className={`px-2 py-1 rounded-full text-xs font-semibold ${map[type] ?? 'bg-gray-100 text-gray-600'}`}>{typeLabel(type)}</span>
 }
 
 function StatusBadge({ status }: { status: string }) {

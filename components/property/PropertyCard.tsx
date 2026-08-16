@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Colors, Shadows } from '@/constants/Colors';
+import { typeLabel } from '@/lib/propertyTypes';
 import type { Property } from '@/types';
 
 const { width } = Dimensions.get('window');
@@ -72,7 +73,7 @@ export function PropertyCard({ property, isSaved, onToggleSave, onClose, compact
         {/* Badges */}
         <View style={styles.topRow}>
           <View style={[styles.badge, { backgroundColor: typeColor }]}>
-            <Text style={styles.badgeText}>{property.type.toUpperCase()}</Text>
+            <Text style={styles.badgeText}>{typeLabel(property.type).toUpperCase()}</Text>
           </View>
           <View style={[styles.listingBadge, property.listingType === 'lease' && styles.leaseBadge]}>
             <Text style={styles.badgeText}>

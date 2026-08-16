@@ -23,6 +23,7 @@ const TYPES = [
   { label: 'House',     value: 'house' },
   { label: 'Villa',     value: 'villa' },
   { label: 'Land',      value: 'land' },
+  { label: 'Plot around ORR', value: 'orr_plot' },
   { label: 'Commercial', value: 'commercial' },
 ];
 
@@ -257,7 +258,7 @@ export default function PostListingScreen() {
         description: form.description.trim(),
         type: form.type,
         listing_type: form.listing_type,
-        bhk: form.type !== 'land' && form.type !== 'commercial' ? (form.bhk || null) : null,
+        bhk: !['land', 'commercial', 'orr_plot'].includes(form.type) ? (form.bhk || null) : null,
         property_condition: form.property_condition || 'new',
         price: Number(form.price),
         price_unit: form.price_unit,
@@ -336,7 +337,7 @@ export default function PostListingScreen() {
     if (!form.address.trim()) { Alert.alert('Address required', 'Please enter a street address.'); return; }
     if (!form.contact_phone.trim()) { Alert.alert('Contact number required', 'Please enter a contact phone number.'); return; }
     if (!form.property_condition) { Alert.alert('Required', 'Please select New Property or Resale.'); return; }
-    if (form.type !== 'land' && form.type !== 'commercial' && !form.bhk) { Alert.alert('Required', 'Please select BHK.'); return; }
+    if (!['land', 'commercial', 'orr_plot'].includes(form.type) && !form.bhk) { Alert.alert('Required', 'Please select BHK.'); return; }
     if (!lat || !lng) { Alert.alert('Location required', 'Please pin your property location on the map.'); return; }
     // OTP verification temporarily disabled
     // if (!phoneVerified) { Alert.alert('Verify your number', 'Please verify your contact number with OTP before submitting.'); return; }
@@ -653,7 +654,7 @@ export default function PostListingScreen() {
               ))}
             </View>
 
-            {form.type !== 'land' && form.type !== 'commercial' && (
+            {!['land', 'commercial', 'orr_plot'].includes(form.type) && (
               <>
                 <Text style={styles.fieldLabel}>BHK</Text>
                 <View style={[styles.chipRow, { flexWrap: 'wrap' }]}>

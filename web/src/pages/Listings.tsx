@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { SlidersHorizontal, X, MapPin } from 'lucide-react'
 import SearchBar from '../components/SearchBar'
 import { supabase } from '../lib/supabase'
+import { typeLabel } from '../lib/propertyTypes'
 import { useAuth } from '../context/AuthContext'
 import PropertyCard from '../components/PropertyCard'
 import { resolvePlace, boundingBox, distanceKm } from '../lib/geo'
@@ -11,7 +12,7 @@ import type { Property } from '../types'
 const PAGE_SIZE = 12
 const RADIUS_OPTIONS = [5, 10, 25]
 const DEFAULT_RADIUS_KM = 10
-const TYPES = ['apartment', 'house', 'villa', 'land', 'commercial']
+const TYPES = ['apartment', 'house', 'villa', 'land', 'orr_plot', 'commercial']
 const PRICE_RANGES = [
   { label: 'Under ₹25L',   min: 0,          max: 2500000 },
   { label: '₹25L – ₹50L', min: 2500000,     max: 5000000 },
@@ -334,10 +335,10 @@ export default function Listings() {
             <div className="flex flex-wrap gap-2">
               {TYPES.map(t => (
                 <button key={t} onClick={() => toggleType(t)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors border ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border ${
                     selectedTypes.includes(t) ? 'bg-primary border-primary text-white' : 'border-border text-secondary hover:text-body bg-white'
                   }`}>
-                  {t}
+                  {typeLabel(t)}
                 </button>
               ))}
             </div>

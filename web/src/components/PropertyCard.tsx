@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { MapPin, Maximize2, Bookmark, BookmarkCheck, TrendingUp } from 'lucide-react'
+import { typeLabel } from '../lib/propertyTypes'
 import type { Property } from '../types'
 
 const TYPE_COLORS: Record<string, string> = {
@@ -7,6 +8,7 @@ const TYPE_COLORS: Record<string, string> = {
   house:      '#E84393',
   villa:      '#F0B429',
   land:       '#3D9CF5',
+  orr_plot:   '#7C5CFF',
   commercial: '#8B5CF6',
 }
 
@@ -73,7 +75,7 @@ export default function PropertyCard({ property, isSaved, onToggleSave }: Props)
         <div className="absolute top-3 left-3 flex gap-2">
           <span className="text-white text-[10px] font-black px-2 py-1 rounded-md uppercase tracking-wide"
             style={{ backgroundColor: TYPE_COLORS[property.type] ?? '#3ECF8E' }}>
-            {property.type}
+            {typeLabel(property.type)}
           </span>
           <span className={`text-white text-[10px] font-black px-2 py-1 rounded-md uppercase tracking-wide`}
             style={{ backgroundColor: property.listing_type === 'lease' ? '#C9A84C' : '#3ECF8E' }}>

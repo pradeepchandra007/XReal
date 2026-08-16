@@ -79,7 +79,7 @@ export default function PaymentCallback() {
           description: form.description?.trim(),
           type: form.type,
           listing_type: form.listing_type,
-          bhk: form.type !== 'land' ? (form.bhk || null) : null,
+          bhk: !['land', 'commercial', 'orr_plot'].includes(form.type) ? (form.bhk || null) : null,
           property_condition: form.property_condition || 'new',
           price: Number(form.price),
           price_unit: form.price_unit,

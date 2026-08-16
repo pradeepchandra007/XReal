@@ -12,6 +12,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Colors, Shadows } from '@/constants/Colors';
 import { useAuthStore } from '@/store/authStore';
 import { supabase } from '@/lib/supabase';
+import { typeLabel } from '@/lib/propertyTypes';
 
 const STATUS_COLOR: Record<string, string> = {
   active:   Colors.primary,
@@ -20,7 +21,7 @@ const STATUS_COLOR: Record<string, string> = {
   sold:     '#A0ABBE',
 };
 
-const TYPES = ['apartment', 'house', 'villa', 'land', 'commercial'];
+const TYPES = ['apartment', 'house', 'villa', 'land', 'orr_plot', 'commercial'];
 const LISTING_TYPES = [{ label: 'For Sale', value: 'sale' }, { label: 'For Lease', value: 'lease' }];
 
 function fmt(price: number, unit?: string): string {
@@ -287,7 +288,7 @@ export default function MyListingsScreen() {
                   {TYPES.map(t => (
                     <TouchableOpacity key={t} onPress={() => setF('type', t)}
                       style={[styles.chip, form.type === t && styles.chipActive]}>
-                      <Text style={[styles.chipText, form.type === t && styles.chipTextActive]}>{t}</Text>
+                      <Text style={[styles.chipText, form.type === t && styles.chipTextActive]}>{typeLabel(t)}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>

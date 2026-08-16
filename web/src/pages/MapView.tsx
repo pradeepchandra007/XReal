@@ -3,6 +3,7 @@ import { TILE_URL, TILE_OPTIONS } from '../lib/tiles'
 import { useNavigate } from 'react-router-dom'
 import { MapPin, X, Maximize2, ExternalLink } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { typeLabel } from '../lib/propertyTypes'
 import type { Property } from '../types'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -20,6 +21,7 @@ const TYPE_COLORS: Record<string, string> = {
   house:      '#E84393',
   villa:      '#F0B429',
   land:       '#3D9CF5',
+  orr_plot:   '#7C5CFF',
   commercial: '#8B5CF6',
 }
 
@@ -64,7 +66,7 @@ export default function MapView() {
       .from('properties')
       .select('*')
       .eq('status', 'active')
-      .in('type', ['apartment', 'house', 'villa', 'land', 'commercial'])
+      .in('type', ['apartment', 'house', 'villa', 'land', 'orr_plot', 'commercial'])
       .then(({ data }) => {
         setProperties((data ?? []) as Property[])
         setLoading(false)
@@ -131,7 +133,7 @@ export default function MapView() {
           {Object.entries(TYPE_COLORS).map(([type, color]) => (
             <div key={type} className="flex items-center gap-1.5">
               <div className="w-3 h-3 rounded-full" style={{ backgroundColor: color }} />
-              <span className="text-xs text-secondary capitalize">{type}</span>
+              <span className="text-xs text-secondary">{typeLabel(type)}</span>
             </div>
           ))}
         </div>
@@ -170,7 +172,7 @@ export default function MapView() {
                 <div className="absolute top-2 left-2 flex gap-1.5">
                   <span className="text-white text-[9px] font-black px-2 py-0.5 rounded-md uppercase"
                     style={{ backgroundColor: TYPE_COLORS[selected.type] ?? '#3ECF8E' }}>
-                    {selected.type}
+                    {typeLabel(selected.type)}
                   </span>
                   <span className="text-white text-[9px] font-black px-2 py-0.5 rounded-md uppercase"
                     style={{ backgroundColor: selected.listing_type === 'lease' ? '#C9A84C' : '#3ECF8E' }}>

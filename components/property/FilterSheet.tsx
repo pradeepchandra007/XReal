@@ -9,6 +9,7 @@ const PROPERTY_TYPES: { label: string; value: PropertyType }[] = [
   { label: 'Individual House', value: 'house' },
   { label: 'Villa', value: 'villa' },
   { label: 'Land', value: 'land' },
+  { label: 'Plot around ORR', value: 'orr_plot' },
   { label: 'Commercial', value: 'commercial' },
 ];
 

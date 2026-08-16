@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Building2, MapPin, Clock, CheckCircle, XCircle, Pencil, Trash2, X, Upload, Check, Loader2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { typeLabel } from '../lib/propertyTypes'
 import { useAuth } from '../context/AuthContext'
 
 const STATUS_STYLE: Record<string, { label: string; color: string; icon: any }> = {
@@ -11,7 +12,7 @@ const STATUS_STYLE: Record<string, { label: string; color: string; icon: any }> 
   sold:     { label: 'Sold',     color: 'bg-gray-100 text-gray-500',     icon: CheckCircle },
 }
 
-const TYPES = ['apartment', 'house', 'villa', 'land', 'commercial']
+const TYPES = ['apartment', 'house', 'villa', 'land', 'orr_plot', 'commercial']
 const LISTING_TYPES = [{ label: 'For Sale', value: 'sale' }, { label: 'For Lease', value: 'lease' }]
 
 function fmt(price: number, unit?: string): string {
@@ -198,7 +199,7 @@ export default function MyListings() {
                   </div>
                   <p className="text-primary font-bold text-sm mt-2">{fmt(p.price ?? 0, p.price_unit)}</p>
                   <div className="flex items-center gap-3 mt-2 text-xs text-muted">
-                    <span className="capitalize">{p.type}</span>
+                    <span>{typeLabel(p.type)}</span>
                     <span>·</span>
                     <span>{p.listing_type === 'sale' ? 'For Sale' : 'For Lease'}</span>
                     <span>·</span>
@@ -279,8 +280,8 @@ export default function MyListings() {
                 <div className="flex flex-wrap gap-2">
                   {TYPES.map(t => (
                     <button key={t} type="button" onClick={() => setF('type', t)}
-                      className={`px-3 py-1.5 rounded-xl text-sm font-semibold capitalize border transition-colors ${form.type === t ? 'bg-primary border-primary text-white' : 'border-border text-secondary hover:text-body bg-white'}`}>
-                      {t}
+                      className={`px-3 py-1.5 rounded-xl text-sm font-semibold border transition-colors ${form.type === t ? 'bg-primary border-primary text-white' : 'border-border text-secondary hover:text-body bg-white'}`}>
+                      {typeLabel(t)}
                     </button>
                   ))}
                 </div>

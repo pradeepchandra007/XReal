@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext'
 import { Plus, Pencil, Trash2, Search, X, Upload, ImagePlus, ChevronDown, ChevronUp, Check, MapPin, Building2, DollarSign, Calendar, Car, Tag, Star, ZoomIn, ChevronLeft, ChevronRight, Navigation, MessageSquare, Phone, Eye, Bookmark, Users as UsersIcon } from 'lucide-react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import { typeLabel } from '../lib/propertyTypes'
 
 // Fix Leaflet marker icons broken by Vite
 delete (L.Icon.Default.prototype as any)._getIconUrl
@@ -365,7 +366,7 @@ export default function Properties() {
       features: form.features ?? [],
       contact_phone: form.contact_phone || null,
       owner_contact: form.owner_contact || null,
-      bhk: form.type !== 'land' && form.type !== 'commercial' ? (form.bhk || null) : null,
+      bhk: !['land', 'commercial', 'orr_plot'].includes(form.type) ? (form.bhk || null) : null,
       property_condition: form.property_condition || 'new',
       // Boost. Blank means 0 rather than null — the column is NOT NULL.
       priority: Number(form.priority) || 0,
@@ -1007,7 +1008,7 @@ export default function Properties() {
                 <Field label="Title *" value={form.title} onChange={v => setForm((f:any)=>({...f,title:v}))} />
                 <Field label="Description" value={form.description} onChange={v => setForm((f:any)=>({...f,description:v}))} />
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Property type" value={form.type} onChange={v => setForm((f:any)=>({...f,type:v}))} options={[{value:'apartment',label:'Apartment'},{value:'house',label:'Individual House'},{value:'villa',label:'Villa'},{value:'land',label:'Land'},{value:'commercial',label:'Commercial'}]} />
+                  <Field label="Property type" value={form.type} onChange={v => setForm((f:any)=>({...f,type:v}))} options={[{value:'apartment',label:'Apartment'},{value:'house',label:'Individual House'},{value:'villa',label:'Villa'},{value:'land',label:'Land'},{value:'orr_plot',label:'Plot around ORR'},{value:'commercial',label:'Commercial'}]} />
                   <Field label="Listing type" value={form.listing_type} onChange={v => setForm((f:any)=>({...f,listing_type:v}))} options={[{value:'sale',label:'For Sale'},{value:'lease',label:'For Lease'}]} />
                   {!agentId && <Field label="Status" value={form.status} onChange={v => setForm((f:any)=>({...f,status:v}))} options={['active','pending','sold','leased'].map(v=>({value:v,label:v.charAt(0).toUpperCase()+v.slice(1)}))} />}
                   {!agentId && (
@@ -1028,7 +1029,7 @@ export default function Properties() {
                     options={PRIORITY_OPTIONS}
                   />
                   <Field label="New or Resale" value={form.property_condition} onChange={v => setForm((f:any)=>({...f,property_condition:v}))} options={CONDITION_OPTIONS} />
-                  {form.type !== 'land' && form.type !== 'commercial' && (
+                  {!['land', 'commercial', 'orr_plot'].includes(form.type) && (
                     <Field label="BHK" value={form.bhk} onChange={v => setForm((f:any)=>({...f,bhk:v}))} options={[{value:'',label:'—'},...BHK_OPTIONS.map(b=>({value:b,label:b}))]} />
                   )}
                 </div>
@@ -1510,9 +1511,10 @@ function TypeBadge({ type }: { type: string }) {
     house:      'bg-purple-50 text-purple-700 border border-purple-200',
     villa:      'bg-orange-50 text-orange-700 border border-orange-200',
     land:       'bg-green-50 text-green-700 border border-green-200',
+    orr_plot:   'bg-indigo-50 text-indigo-700 border border-indigo-200',
     commercial: 'bg-violet-50 text-violet-700 border border-violet-200',
   }
-  return <span className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium capitalize ${map[type] ?? 'bg-gray-100 text-gray-600 border border-gray-200'}`}>{type}</span>
+  return <span className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium ${map[type] ?? 'bg-gray-100 text-gray-600 border border-gray-200'}`}>{typeLabel(type)}</span>
 }
 
 function StatusBadge({ status }: { status: string }) {

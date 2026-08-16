@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors, Shadows } from '@/constants/Colors';
 import { fetchPropertyById, submitInquiry } from '@/lib/api';
 import { openWhatsApp } from '@/lib/whatsapp';
+import { typeLabel } from '@/lib/propertyTypes';
 import { supabase } from '@/lib/supabase';
 import { usePropertyStore } from '@/store/propertyStore';
 import { useAuthStore } from '@/store/authStore';
@@ -198,7 +199,7 @@ export default function PropertyDetailScreen() {
           </View>
           {/* Type badge */}
           <View style={[styles.typeBadge, { backgroundColor: typeColor }]} pointerEvents="none">
-            <Text style={styles.badgeText}>{property.type.toUpperCase()}</Text>
+            <Text style={styles.badgeText}>{typeLabel(property.type).toUpperCase()}</Text>
           </View>
         </View>
 

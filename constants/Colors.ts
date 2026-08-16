@@ -28,6 +28,7 @@ export const Colors = {
   house: '#E84393',
   villa: '#F0B429',
   land: '#3D9CF5',
+  orr_plot: '#7C5CFF',
   commercial: '#8B5CF6',
 
   success: '#3ECF8E',

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Briefcase, Building, House, Landmark, LayoutGrid, Phone, Sparkles, Trees } from 'lucide-react'
+import { ArrowRight, Briefcase, Building, House, Landmark, LayoutGrid, Map as MapIcon, Phone, Sparkles, Trees } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import PropertyCard from '../components/PropertyCard'
@@ -27,6 +27,7 @@ const TYPES = [
   { value: 'all',       label: 'All',        icon: LayoutGrid, color: '#3ECF8E' },
   { value: 'apartment', label: 'Apartments', icon: Building,  color: '#3ECF8E' },
   { value: 'house',     label: 'Houses',     icon: House,     color: '#E84393' },
+  { value: 'orr_plot',  label: 'Plots around ORR', icon: MapIcon, color: '#7C5CFF' },
   { value: 'villa',     label: 'Villas',     icon: Landmark,  color: '#F0B429' },
   { value: 'land',      label: 'Land',       icon: Trees,     color: '#3D9CF5' },
   { value: 'commercial', label: 'Commercial', icon: Briefcase, color: '#8B5CF6' },
@@ -273,7 +274,9 @@ export default function Home() {
               </div>
 
               <button
-                onClick={() => navigate(activeType === 'all' ? '/listings' : `/listings?type=${activeType}`)}
+                onClick={() => navigate(
+                  activeType === 'all' ? '/listings' : `/listings?type=${activeType}`
+                )}
                 className="shrink-0 text-primary text-sm font-semibold flex items-center gap-1 hover:gap-2 transition-all">
                 View all <ArrowRight size={14} />
               </button>
@@ -301,7 +304,9 @@ export default function Home() {
           {!loading && featured.length > 0 && (
             <div className="flex justify-center mt-8">
               <button
-                onClick={() => navigate(activeType === 'all' ? '/listings' : `/listings?type=${activeType}`)}
+                onClick={() => navigate(
+                  activeType === 'all' ? '/listings' : `/listings?type=${activeType}`
+                )}
                 className="flex items-center gap-2 bg-white hover:bg-surface2 border border-border text-body font-semibold px-6 py-3 rounded-xl transition-colors"
               >
                 View All Listings <ArrowRight size={16} />

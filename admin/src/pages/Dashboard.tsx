@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { supabase, supabaseAdmin } from '../lib/supabase'
 import { Building2, UserCheck, Users, MessageSquare, MapPin, ExternalLink, X, Star, Car, Calendar, Tag, ChevronDown, Check, Eye, Bookmark, UserCircle, TrendingUp } from 'lucide-react'
+import { typeLabel } from '../lib/propertyTypes'
 
 const STATUS_OPTIONS = ['active', 'pending', 'sold', 'leased']
 const STATUS_STYLE: Record<string, { badge: string; dot: string }> = {
@@ -402,9 +403,9 @@ function TypeBadge({ type }: { type: string }) {
   const map: Record<string, string> = {
     apartment: 'bg-blue-50 text-blue-700', house: 'bg-purple-50 text-purple-700',
     villa: 'bg-orange-50 text-orange-700', land: 'bg-green-50 text-green-700',
-    commercial: 'bg-violet-50 text-violet-700',
+    orr_plot: 'bg-indigo-50 text-indigo-700', commercial: 'bg-violet-50 text-violet-700',
   }
-  return <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize ${map[type] ?? 'bg-gray-100 text-gray-600'}`}>{type}</span>
+  return <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${map[type] ?? 'bg-gray-100 text-gray-600'}`}>{typeLabel(type)}</span>
 }
 
 function StatusBadge({ status }: { status: string }) {

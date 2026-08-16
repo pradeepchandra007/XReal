@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Search, MapPin, Home, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { typeLabel } from '../lib/propertyTypes'
 import { suggestPlaces, getCurrentLocation } from '../lib/geo'
 
 interface Suggestion {
@@ -62,7 +63,7 @@ export default function SearchBar({ large, onSearch, value: controlledValue, chi
         .select('id, title, city, state, address, type')
         .or(`title.ilike.%${q}%,city.ilike.%${q}%,state.ilike.%${q}%,address.ilike.%${q}%`)
         .eq('status', 'active')
-        .in('type', ['apartment', 'house', 'villa', 'land', 'commercial'])
+        .in('type', ['apartment', 'house', 'villa', 'land', 'orr_plot', 'commercial'])
         .limit(10)
 
       // Deduplicate cities/areas
@@ -89,7 +90,7 @@ export default function SearchBar({ large, onSearch, value: controlledValue, chi
           }
         }
         if (p.title?.toLowerCase().includes(q) || p.address?.toLowerCase().includes(q)) {
-          propertySuggestions.push({ type: 'property', label: p.title, sub: `${p.address ? p.address + ' · ' : ''}${p.city} · ${p.type}`, id: p.id })
+          propertySuggestions.push({ type: 'property', label: p.title, sub: `${p.address ? p.address + ' · ' : ''}${p.city} · ${typeLabel(p.type)}`, id: p.id })
         }
       }
 
