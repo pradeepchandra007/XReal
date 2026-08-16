@@ -19,10 +19,35 @@ const config = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID as string,
 }
 
-/** Whether phone verification is switched on. Empty config = feature off. */
-export const FIREBASE_ENABLED = !!config.apiKey && !!config.projectId
+/**
+ * Master switch for the OTP step.
+ *
+ * Off means inquiries submit exactly as they did before verification existed —
+ * the modal never opens and nothing is billed. Everything else (verified_phones,
+ * is_phone_verified, the Edge Function, rate limits) stays in place, so turning
+ * it back on is one env var.
+ *
+ * Set VITE_REQUIRE_PHONE_VERIFICATION=true to re-enable.
+ */
+const VERIFICATION_REQUIRED = import.meta.env.VITE_REQUIRE_PHONE_VERIFICATION === 'true'
+
+/** Whether phone verification is switched on. Empty config = feature off too. */
+export const FIREBASE_ENABLED =
+  VERIFICATION_REQUIRED && !!config.apiKey && !!config.projectId
 
 let authPromise: Promise<any> | null = null
+
+/**
+ * Skips reCAPTCHA entirely. Firebase only honours this for numbers listed under
+ * Authentication → Phone → "Phone numbers for testing", so it cannot be used to
+ * bypass verification for a real number — but it does isolate whether a failure
+ * is reCAPTCHA or something else.
+ *
+ * Set VITE_FIREBASE_TEST_MODE=true in web/.env.local. Never set it in the
+ * deployed build: with it on, real numbers fail rather than silently passing,
+ * but there's no reason to ship a testing switch.
+ */
+const TEST_MODE = import.meta.env.VITE_FIREBASE_TEST_MODE === 'true'
 
 async function getAuth() {
   if (!authPromise) {
@@ -30,7 +55,12 @@ async function getAuth() {
       const { initializeApp, getApps } = await import('firebase/app')
       const { getAuth } = await import('firebase/auth')
       const app = getApps().length ? getApps()[0] : initializeApp(config)
-      return getAuth(app)
+      const auth = getAuth(app)
+      if (TEST_MODE) {
+        auth.settings.appVerificationDisabledForTesting = true
+        console.warn('[phone-verify] TEST MODE: reCAPTCHA disabled, test numbers only')
+      }
+      return auth
     })()
   }
   return authPromise
@@ -69,15 +99,30 @@ export async function canSendOtp(phone10Digits: string): Promise<{ allowed: bool
  * invisible reCAPTCHA there. Invisible still means it can *become* visible: if
  * Google is suspicious it shows a challenge, which is the point.
  */
+/**
+ * In-flight send, deduped by number.
+ *
+ * React StrictMode unmounts and remounts components in development, so a
+ * component-level ref does NOT prevent a second call — the remounted instance
+ * gets a fresh ref. Two concurrent verifiers then fight over reCAPTCHA's global
+ * state and the token that finally gets submitted is stale, which surfaces as
+ * auth/invalid-app-credential. Module scope survives remounts, so the guard
+ * belongs here.
+ */
+let pendingSend: { key: string; promise: Promise<ConfirmationResult> } | null = null
+
 export async function sendOtp(phone10Digits: string, containerId: string): Promise<ConfirmationResult> {
+  if (pendingSend?.key === phone10Digits) return pendingSend.promise
+  const promise = doSendOtp(phone10Digits, containerId)
+  pendingSend = { key: phone10Digits, promise }
+  // Cleared either way: a failed attempt must be retryable
+  promise.finally(() => { if (pendingSend?.promise === promise) pendingSend = null })
+  return promise
+}
+
+async function doSendOtp(phone10Digits: string, containerId: string): Promise<ConfirmationResult> {
   const auth = await getAuth()
   const { RecaptchaVerifier, signInWithPhoneNumber } = await import('firebase/auth')
-
-  // Tear down any previous verifier. clear() alone isn't enough: reCAPTCHA
-  // leaves its widget in the DOM, and rendering into a dirty element throws
-  // "reCAPTCHA has already been rendered in this element".
-  const existing = (window as any).__sonthilluRecaptcha
-  if (existing) { try { existing.clear() } catch { /* already gone */ } }
 
   const holder = document.getElementById(containerId)
   if (!holder) throw new Error(`reCAPTCHA container #${containerId} is not in the DOM`)

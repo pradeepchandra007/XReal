@@ -214,7 +214,10 @@ export default function Inquiries() {
               >
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
-                    <div className={`w-7 h-7 rounded-md flex items-center justify-center flex-shrink-0 ${inq.type === 'call' ? 'bg-green-50' : 'bg-[#3ECF8E]/10'}`}>
+                    <div className={`w-7 h-7 rounded-md flex items-center justify-center flex-shrink-0 ${
+                      inq.type === 'call' ? 'bg-green-50'
+                      : inq.type === 'whatsapp' ? 'bg-[#25D366]/10'
+                      : 'bg-[#3ECF8E]/10'}`}>
                       {inq.type === 'call'
                         ? <Phone size={13} className="text-green-600" />
                         : <MessageSquare size={13} className="text-[#3ECF8E]" />}

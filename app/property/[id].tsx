@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
-  Dimensions, Alert, TextInput, Modal, KeyboardAvoidingView, Platform, Share, Linking,
+  Dimensions, Alert, Modal, Platform, Share, Linking,
   FlatList, StatusBar,
 } from 'react-native';
 // react-native's own SafeAreaView is iOS-only and has no `edges` prop
@@ -11,11 +11,9 @@ import { WebView } from 'react-native-webview';
 import { useLocalSearchParams, router, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Shadows } from '@/constants/Colors';
-import { Button } from '@/components/common/Button';
-import { fetchPropertyById } from '@/lib/api';
-import { submitInquiry } from '@/lib/api';
+import { fetchPropertyById, submitInquiry } from '@/lib/api';
+import { openWhatsApp } from '@/lib/whatsapp';
 import { supabase } from '@/lib/supabase';
-import { isValidPhone, PHONE_ERROR, readLocalPhones, fetchAccountPhones } from '@/lib/phone';
 import { usePropertyStore } from '@/store/propertyStore';
 import { useAuthStore } from '@/store/authStore';
 import type { Property } from '@/types';
@@ -98,14 +96,9 @@ export default function PropertyDetailScreen() {
   const [property, setProperty] = useState<Property | null>(null);
   const [loading, setLoading] = useState(true);
   const [imgIndex, setImgIndex] = useState(0);
-  const [showInquiry, setShowInquiry] = useState(false);
   const [viewerIndex, setViewerIndex] = useState(0);
   const [showViewer, setShowViewer] = useState(false);
   const viewerRef = useRef<FlatList>(null);
-  const [message, setMessage] = useState('');
-  const [phone, setPhone] = useState('');
-  const [recentPhones, setRecentPhones] = useState<string[]>([]);
-  const [submitting, setSubmitting] = useState(false);
   const { savedIds, toggleSaved } = usePropertyStore();
   const { user } = useAuthStore();
   const isSaved = property ? savedIds.has(property.id) : false;
@@ -129,18 +122,6 @@ export default function PropertyDetailScreen() {
       .then(({ error }) => { if (error) console.error('View log failed:', error); });
   }, [id, user]);
 
-  // Numbers this visitor has given before — offered as one-tap suggestions.
-  // Signed-in users see only their own account's numbers; signed-out visitors
-  // see this device's history. Never mixed: on a shared device that would show
-  // one person their predecessor's number.
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const phones = user ? await fetchAccountPhones(user.id) : (await readLocalPhones()).slice(0, 3);
-      if (!cancelled) setRecentPhones(phones);
-    })();
-    return () => { cancelled = true; };
-  }, [user]);
 
   const handleToggleSave = () => {
     if (!user) { router.push('/(auth)/sign-in'); return; }
@@ -161,33 +142,6 @@ export default function PropertyDetailScreen() {
     );
   };
 
-  const handleSubmitInquiry = async () => {
-    if (!user) { setShowInquiry(false); router.push('/(auth)/sign-in'); return; }
-    if (!phone.trim()) { Alert.alert('Phone required', 'Please enter your phone number so the owner can contact you.'); return; }
-    if (!isValidPhone(phone)) { Alert.alert('Invalid number', PHONE_ERROR); return; }
-    if (!message.trim()) { Alert.alert('Please enter a message'); return; }
-    if (!property) return;
-    setSubmitting(true);
-    const trimmedPhone = phone.trim();
-    try {
-      await submitInquiry({
-        propertyId: property.id,
-        userId: user.id,
-        message: message.trim(),
-        phone: trimmedPhone,
-      });
-      // Not persisted to the device: this flow requires sign-in, so the number
-      // is already recoverable from the user's account history.
-      setRecentPhones(prev => [trimmedPhone, ...prev.filter(p => p !== trimmedPhone)].slice(0, 3));
-      setShowInquiry(false);
-      setMessage('');
-      Alert.alert('Inquiry Sent', 'The owner will contact you shortly.');
-    } catch (e: any) {
-      Alert.alert('Error', e.message);
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   if (loading || !property) {
     return <View style={styles.loadingWrap}><Text style={styles.loading}>Loading…</Text></View>;
@@ -362,12 +316,16 @@ export default function PropertyDetailScreen() {
             <Text style={styles.callBtnText}>Call</Text>
           </TouchableOpacity>
         )}
-        <Button
-          title="Send an Inquiry"
-          onPress={() => setShowInquiry(true)}
-          style={styles.ctaBtn}
-          size="lg"
-        />
+        {/* WhatsApp needs no OTP: the message arrives from the sender's real
+            number, which is the verification a form could never give us. */}
+        <TouchableOpacity
+          style={styles.whatsappBtn}
+          onPress={() => property && openWhatsApp(property, user?.id ?? null)}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="logo-whatsapp" size={19} color="#fff" />
+          <Text style={styles.whatsappBtnText}>Register Interest</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Image Viewer */}
@@ -418,73 +376,6 @@ export default function PropertyDetailScreen() {
             </View>
           )}
         </View>
-      </Modal>
-
-      {/* Inquiry Modal */}
-      {/* pageSheet is iOS-only — on Android this fills the screen from y=0, so
-          the header needs a top safe area or the close button sits under the
-          status bar and can't be tapped. */}
-      <Modal
-        visible={showInquiry}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setShowInquiry(false)}   // Android hardware back
-      >
-        <SafeAreaView style={{ flex: 1, backgroundColor: Colors.background }} edges={['top']}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={styles.modal}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Send Inquiry</Text>
-              <TouchableOpacity
-                onPress={() => setShowInquiry(false)}
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              >
-                <Ionicons name="close" size={24} color={Colors.textPrimary} />
-              </TouchableOpacity>
-            </View>
-            <Text style={styles.modalProperty} numberOfLines={1}>{property.title}</Text>
-            <Text style={styles.fieldLabel}>Message *</Text>
-            <TextInput
-              value={message}
-              onChangeText={setMessage}
-              placeholder="I'm interested in this property and would like to schedule a viewing…"
-              placeholderTextColor={Colors.textMuted}
-              multiline
-              style={styles.messageInput}
-            />
-            <Text style={styles.fieldLabel}>Phone <Text style={{ color: Colors.error }}>*</Text></Text>
-            <TextInput
-              value={phone}
-              onChangeText={setPhone}
-              placeholder="10-digit mobile number"
-              placeholderTextColor={Colors.textMuted}
-              keyboardType="phone-pad"
-              maxLength={15}
-              style={styles.phoneInput}
-            />
-            {recentPhones.length > 0 && (
-              <View style={styles.phoneChipRow}>
-                {recentPhones.map((p) => (
-                  <TouchableOpacity
-                    key={p}
-                    onPress={() => setPhone(p)}
-                    activeOpacity={0.8}
-                    style={[styles.phoneChip, phone === p && styles.phoneChipActive]}
-                  >
-                    <Text style={[styles.phoneChipText, phone === p && styles.phoneChipTextActive]}>{p}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-            <Button
-              title="Send Inquiry"
-              onPress={handleSubmitInquiry}
-              loading={submitting}
-              style={styles.sendBtn}
-            />
-          </View>
-        </KeyboardAvoidingView>
-        </SafeAreaView>
       </Modal>
     </View>
   );
@@ -566,6 +457,11 @@ const styles = StyleSheet.create({
   cta: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 20, paddingBottom: 36, backgroundColor: Colors.surface, borderTopWidth: 1, borderColor: Colors.border, flexDirection: 'row', gap: 12 },
   callBtn: { width: 64, height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: Colors.primary, alignItems: 'center', justifyContent: 'center', gap: 2 },
   callBtnText: { fontSize: 10, fontWeight: '700', color: Colors.primary },
+  whatsappBtn: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    backgroundColor: '#25D366', borderRadius: 14, paddingVertical: 15,
+  },
+  whatsappBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   ctaBtn: { flex: 1 },
   modal: { flex: 1, padding: 24, paddingTop: 20 },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },

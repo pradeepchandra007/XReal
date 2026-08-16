@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { TILE_URL, TILE_OPTIONS } from '../lib/tiles'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, MapPin, Maximize2, Bookmark, BookmarkCheck, X, ChevronLeft, ChevronRight, Phone } from 'lucide-react'
+import { ArrowLeft, MapPin, Maximize2, Bookmark, BookmarkCheck, X, ChevronLeft, ChevronRight, Phone, MessageCircle } from 'lucide-react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { supabase } from '../lib/supabase'
-import { isValidPhone, PHONE_ERROR, readLocalPhones, rememberLocalPhone, fetchAccountPhones, isPhoneVerified } from '../lib/phone'
-import { FIREBASE_ENABLED } from '../lib/firebase'
-import PhoneVerifyModal from '../components/PhoneVerifyModal'
+import { openWhatsApp } from '../lib/whatsapp'
 import { useAuth } from '../context/AuthContext'
 import type { Property } from '../types'
 
@@ -82,13 +80,7 @@ export default function PropertyDetail() {
   const [loading, setLoading] = useState(true)
   const [isSaved, setIsSaved] = useState(false)
   const [lightbox, setLightbox] = useState<number | null>(null)
-  const [form, setForm] = useState({ phone: '', message: '' })
-  const [sending, setSending] = useState(false)
-  // Non-null while the verification modal is open, holding the number being verified
-  const [pendingVerify, setPendingVerify] = useState<string | null>(null)
-  const [sent, setSent] = useState(false)
   const [calling, setCalling] = useState(false)
-  const [recentPhones, setRecentPhones] = useState<string[]>([])
 
   useEffect(() => {
     if (!id) return
@@ -104,16 +96,6 @@ export default function PropertyDetail() {
     }
   }, [id, user])
 
-  // Numbers this visitor has given before — offered as one-tap suggestions.
-  // Signed-in users see only their own account's numbers; signed-out visitors
-  // see this device's history. Never mixed: on a shared device that would show
-  // one person their predecessor's number.
-  useEffect(() => {
-    let cancelled = false
-    if (!user) { setRecentPhones(readLocalPhones().slice(0, 3)); return }
-    fetchAccountPhones(user.id).then(phones => { if (!cancelled) setRecentPhones(phones) })
-    return () => { cancelled = true }
-  }, [user])
 
   const toggleSave = async () => {
     if (!user || !id) return navigate('/auth')
@@ -173,47 +155,6 @@ export default function PropertyDetail() {
     window.location.href = `tel:${callNumber}`
   }
 
-  const sendInquiry = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!id) return
-    if (!form.phone.trim()) {
-      alert('Please enter your phone number so the owner can contact you.')
-      return
-    }
-    if (!isValidPhone(form.phone)) {
-      alert(PHONE_ERROR)
-      return
-    }
-    setSending(true)
-    const phone = form.phone.trim()
-
-    // Numbers verified before — by this visitor or anyone else — skip the OTP.
-    // Each verification is billed, so this check is what keeps the cost down.
-    if (FIREBASE_ENABLED && !(await isPhoneVerified(phone))) {
-      setSending(false)
-      setPendingVerify(phone)
-      return
-    }
-
-    await submitInquiry(phone)
-  }
-
-  /** The actual insert, reached either directly or after verification. */
-  const submitInquiry = async (phone: string) => {
-    setSending(true)
-    const { error } = await supabase.from('inquiries').insert({
-      property_id: id, user_id: user?.id ?? null,
-      message: form.message, phone, type: 'message',
-    })
-    setSending(false)
-    if (error) { alert(`Failed to send: ${error.message}`); return }
-    // Only persist to the device for signed-out visitors — a signed-in user's
-    // number is already recoverable from their account history.
-    if (!user) rememberLocalPhone(phone)
-    setRecentPhones(prev => [phone, ...prev.filter(p => p !== phone)].slice(0, 3))
-    setSent(true)
-    setForm({ phone: '', message: '' })
-  }
 
   const images = property?.images?.length ? property.images : []
 
@@ -371,46 +312,27 @@ export default function PropertyDetail() {
             </button>
           )}
 
-          {/* Inquiry form */}
+          {/* Register interest — replaces the old inquiry form.
+              WhatsApp needs no OTP: the message arrives from the sender's real
+              number, which is the verification a form could never give us. */}
           <div className="bg-white border border-border rounded-2xl p-5 shadow-sm">
-            <h3 className="text-body font-bold mb-4">Send an Inquiry</h3>
-            {sent ? (
-              <div className="text-center py-6">
-                <p className="text-primary font-semibold mb-1">Message sent! ✓</p>
-                <p className="text-secondary text-sm">The owner will get back to you soon.</p>
-                <button onClick={() => setSent(false)} className="mt-3 text-primary text-sm font-medium">Send another</button>
-              </div>
-            ) : (
-              <form onSubmit={sendInquiry} className="space-y-3">
-                <div>
-                  <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="10-digit mobile number *" type="tel" inputMode="numeric" maxLength={15} required className="h-10 text-sm" />
-                  {recentPhones.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 mt-2">
-                      {recentPhones.map(p => (
-                        <button
-                          key={p}
-                          type="button"
-                          onClick={() => setForm(f => ({ ...f, phone: p }))}
-                          className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${
-                            form.phone === p
-                              ? 'bg-primary/10 border-primary text-primaryDk font-semibold'
-                              : 'border-border text-secondary hover:border-primary/40 hover:text-body'
-                          }`}
-                        >
-                          {p}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <textarea value={form.message} onChange={e => setForm(f => ({ ...f, message: e.target.value }))}
-                  placeholder="I'm interested in this property..." rows={4} required className="resize-none text-sm" />
-                <button type="submit" disabled={sending}
-                  className="w-full bg-primary hover:bg-primaryDk disabled:opacity-60 text-white py-2.5 rounded-xl font-semibold text-sm transition-colors">
-                  {sending ? 'Sending…' : 'Send Message'}
-                </button>
-              </form>
-            )}
+            <h3 className="text-body font-bold">Interested in this property?</h3>
+            <p className="text-secondary text-sm mt-1">
+              Message the agent on WhatsApp — the listing details are filled in for you.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => property && openWhatsApp(property, user?.id ?? null)}
+              className="w-full mt-4 flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#1FB855] text-white py-3 rounded-xl font-bold text-sm transition-colors shadow-sm"
+            >
+              <MessageCircle size={17} />
+              Register Interest
+            </button>
+
+            <p className="text-muted text-[11px] mt-3 text-center">
+              Opens WhatsApp with your message ready to send.
+            </p>
           </div>
         </div>
       </div>
@@ -436,16 +358,6 @@ export default function PropertyDetail() {
         </div>
       )}
 
-      {/* Shown only for numbers we've never seen verified. On success the
-          inquiry submits straight away — the person doesn't press send twice. */}
-      {pendingVerify && (
-        <PhoneVerifyModal
-          phone={pendingVerify}
-          userId={user?.id ?? null}
-          onVerified={() => { const p = pendingVerify; setPendingVerify(null); submitInquiry(p) }}
-          onCancel={() => setPendingVerify(null)}
-        />
-      )}
     </div>
   )
 }
