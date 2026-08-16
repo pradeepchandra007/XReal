@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { TILE_URL, TILE_OPTIONS } from '../lib/tiles'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, MapPin, Maximize2, Bookmark, BookmarkCheck, X, ChevronLeft, ChevronRight, Phone, MessageCircle } from 'lucide-react'
+import { ArrowLeft, MapPin, Maximize2, Bookmark, BookmarkCheck, X, ChevronLeft, ChevronRight, Phone } from 'lucide-react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { supabase } from '../lib/supabase'
 import { openWhatsApp } from '../lib/whatsapp'
+import WhatsAppIcon from '../components/WhatsAppIcon'
 import { useAuth } from '../context/AuthContext'
 import type { Property } from '../types'
 
@@ -326,7 +327,7 @@ export default function PropertyDetail() {
               onClick={() => property && openWhatsApp(property, user?.id ?? null)}
               className="w-full mt-4 flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#1FB855] text-white py-3 rounded-xl font-bold text-sm transition-colors shadow-sm"
             >
-              <MessageCircle size={17} />
+              <WhatsAppIcon size={17} />
               Register Interest
             </button>
 
