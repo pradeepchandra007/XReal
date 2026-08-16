@@ -18,8 +18,8 @@ const TYPES = [
   { label: 'Apartments',      icon: 'business-outline',       value: 'apartment', color: Colors.apartment },
   { label: 'Individual House', icon: 'home-outline',           value: 'house',     color: Colors.house },
   { label: 'Villas',          icon: 'umbrella-outline',        value: 'villa',     color: Colors.villa },
-  { label: 'Land',            icon: 'leaf-outline',            value: 'land',      color: Colors.land },
   { label: 'Plots around ORR', icon: 'map-outline',            value: 'orr_plot',  color: Colors.orr_plot },
+  { label: 'Land',            icon: 'leaf-outline',            value: 'land',      color: Colors.land },
   { label: 'Commercial',      icon: 'briefcase-outline',       value: 'commercial', color: Colors.commercial },
 ];
 
