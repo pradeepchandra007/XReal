@@ -44,7 +44,6 @@ export default function Home() {
   const [activeType, setActiveType] = useState('all')
   const [personalized, setPersonalized] = useState(false)
   const [aiQuery, setAiQuery] = useState('')
-  const [listingType, setListingType] = useState<'sale' | 'lease'>('sale')
 
   useEffect(() => {
     let cancelled = false
@@ -196,33 +195,12 @@ export default function Home() {
               </>
             )}
 
-            {/* Classic filters */}
-            <div className="flex flex-col md:flex-row gap-3">
-              {/* h-12 matches the large SearchBar and its Search button */}
-              <div className="flex items-stretch bg-surface2 rounded-lg p-1 h-12 shrink-0 self-start">
-                {(['sale', 'lease'] as const).map(t => (
-                  <button
-                    key={t}
-                    onClick={() => setListingType(t)}
-                    aria-pressed={listingType === t}
-                    className={`px-6 rounded-md text-sm font-bold transition-colors ${
-                      listingType === t ? 'bg-white text-primaryDk shadow-sm' : 'text-secondary hover:text-body'
-                    }`}
-                  >
-                    {t === 'sale' ? 'Buy' : 'Lease'}
-                  </button>
-                ))}
-              </div>
-
-              {/* The existing component keeps type-ahead and place suggestions;
-                  its own Search button submits with the listing type applied. */}
-              <div className="flex-1 min-w-0">
-                <SearchBar
-                  large
-                  onSearch={q => navigate(`/listings?q=${encodeURIComponent(q)}&listing=${listingType}`)}
-                />
-              </div>
-            </div>
+            {/* Classic search. Buy/Lease lives in the Listings filters now —
+                one less decision before the visitor can search. */}
+            <SearchBar
+              large
+              onSearch={q => navigate(`/listings?q=${encodeURIComponent(q)}`)}
+            />
           </div>
 
           {/* Sell CTA */}

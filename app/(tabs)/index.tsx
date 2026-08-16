@@ -32,7 +32,6 @@ export default function HomeScreen() {
   const [locationLabel, setLocationLabel] = useState('Locating…');
   const [searchText, setSearchText] = useState('');
   const [aiQuery, setAiQuery] = useState('');
-  const [listingType, setListingType] = useState<'sale' | 'lease'>('sale');
 
   /** Hand the question to the AI tab, which sends it on arrival. */
   const askAi = () => {
@@ -46,11 +45,7 @@ export default function HomeScreen() {
   // state hasn't updated yet at that point, so prefer the argument.
   const submitSearch = (text?: string) => {
     const q = (text ?? searchText).trim();
-    router.push(
-      q
-        ? `/(tabs)/listings?q=${encodeURIComponent(q)}&listing=${listingType}`
-        : `/(tabs)/listings?listing=${listingType}`
-    );
+    router.push(q ? `/(tabs)/listings?q=${encodeURIComponent(q)}` : '/(tabs)/listings');
   };
 
   useEffect(() => { loadFeatured(user?.id); }, [user?.id]);
@@ -172,22 +167,6 @@ export default function HomeScreen() {
               </View>
               </>
             )}
-
-            {/* Buy / Lease */}
-            <View style={styles.segment}>
-              {(['sale', 'lease'] as const).map(t => (
-                <TouchableOpacity
-                  key={t}
-                  onPress={() => setListingType(t)}
-                  style={[styles.segmentBtn, listingType === t && styles.segmentBtnActive]}
-                  activeOpacity={0.8}
-                >
-                  <Text style={[styles.segmentText, listingType === t && styles.segmentTextActive]}>
-                    {t === 'sale' ? 'Buy' : 'Lease'}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
 
             {/* Shared search bar — same place suggestions as Listings, and
                 hands the typed text through instead of opening an empty tab */}
@@ -337,14 +316,6 @@ const styles = StyleSheet.create({
   dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   dividerLine: { flex: 1, height: 1, backgroundColor: Colors.border },
   dividerText: { fontSize: 11, color: Colors.textMuted },
-  segment: {
-    flexDirection: 'row', backgroundColor: Colors.background,
-    borderRadius: 10, padding: 3, alignSelf: 'flex-start',
-  },
-  segmentBtn: { paddingHorizontal: 22, paddingVertical: 7, borderRadius: 8 },
-  segmentBtnActive: { backgroundColor: Colors.surface, ...Shadows.sm },
-  segmentText: { fontSize: 13, fontWeight: '700', color: Colors.textSecondary },
-  segmentTextActive: { color: Colors.primary },
   sellCta: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     alignSelf: 'center',
