@@ -61,12 +61,13 @@ export async function openWhatsApp(property: Property, userId?: string | null) {
   // treating it as a popup rather than a user-initiated navigation.
   window.open(link, '_blank', 'noopener')
 
-  try {
-    await supabase.from('inquiries').insert({
-      property_id: property.id,
-      user_id: userId ?? null,
-      message: '[WhatsApp] Opened chat from the listing page.',
-      type: 'whatsapp',
-    })
-  } catch { /* the lead still reached the agent — logging is secondary */ }
+  // supabase-js resolves rather than throws on a database error, so the bare
+  // catch below never saw constraint violations — they vanished silently.
+  const { error } = await supabase.from('inquiries').insert({
+    property_id: property.id,
+    user_id: userId ?? null,
+    message: '[WhatsApp] Opened chat from the listing page.',
+    type: 'whatsapp',
+  })
+  if (error) console.error('[whatsapp] inquiry log failed:', error.code, error.message)
 }
