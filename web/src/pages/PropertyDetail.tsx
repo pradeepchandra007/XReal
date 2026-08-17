@@ -83,6 +83,9 @@ export default function PropertyDetail() {
   const [isSaved, setIsSaved] = useState(false)
   const [lightbox, setLightbox] = useState<number | null>(null)
   const [calling, setCalling] = useState(false)
+  const [showContact, setShowContact] = useState(false)
+  const [agentName, setAgentName] = useState<string | null>(null)
+  const callLogged = useRef(false)
 
   useEffect(() => {
     if (!id) return
@@ -97,6 +100,18 @@ export default function PropertyDetail() {
         .then(({ error }) => { if (error) console.error('View log failed:', error) })
     }
   }, [id, user])
+
+  // Whoever posted the listing is the agent shown in the contact card.
+  // profiles is publicly selectable, so this works for signed-out visitors too.
+  useEffect(() => {
+    const ownerId = (property as any)?.user_id
+    if (!ownerId) return
+    supabase.from('profiles').select('name').eq('id', ownerId).maybeSingle()
+      .then(({ data, error }) => {
+        if (error) return console.error('Agent lookup failed:', error)
+        setAgentName(data?.name ?? null)
+      })
+  }, [(property as any)?.user_id])
 
 
   const toggleSave = async () => {
@@ -115,16 +130,23 @@ export default function PropertyDetail() {
   // they have no number on file) the Call button is hidden entirely.
   const callNumber = (property as any)?.agent_phone || null
 
+  // Showing the number rather than dialling straight away: on desktop a tel:
+  // link does nothing useful, and the agent's name and number are what the
+  // visitor actually wants to see before committing to a call.
   const handleCall = async () => {
     if (!id || !callNumber || calling) return
+    setShowContact(true)
+    // Opening a modal is a cheaper action than dialling, so guard against one
+    // visitor reopening it and inflating the call count with duplicate rows.
+    if (callLogged.current) return
+    callLogged.current = true
     setCalling(true)
 
     const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string
     const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string
 
-    // Race the insert against a short timeout so a slow/broken network can never
-    // block the user from actually placing the call — but in the normal case,
-    // this waits for the log to finish before opening the dialer, as requested.
+    // Raw fetch rather than supabase-js: this path needs the response body on
+    // failure, which the client swallows.
     const logInsert = fetch(`${SUPABASE_URL}/rest/v1/inquiries`, {
       method: 'POST',
       headers: {
@@ -145,16 +167,15 @@ export default function PropertyDetail() {
     // Remove this .catch once the root cause is confirmed fixed.
     logInsert.catch(err => alert(`Call log error: ${err.message}`))
 
-    const timeout = new Promise(resolve => setTimeout(resolve, 2500))
-
+    // No longer racing a navigation — the modal is already open, so the log
+    // can finish in its own time.
     try {
-      await Promise.race([logInsert, timeout])
+      await logInsert
     } catch (err) {
       console.error('Call log failed:', err)
     }
 
     setCalling(false)
-    window.location.href = `tel:${callNumber}`
   }
 
 
@@ -312,9 +333,9 @@ export default function PropertyDetail() {
             // px-5 mirrors the card's padding below, so this button renders at
             // exactly the same width as Register Interest inside it.
             <div className="px-5">
-              <button type="button" onClick={handleCall} disabled={calling}
-                className="w-full flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#1FB855] disabled:opacity-70 text-white py-3 rounded-xl font-bold text-sm shadow-sm transition-colors">
-                <Phone size={16} /> {calling ? 'Connecting…' : 'Call'}
+              <button type="button" onClick={handleCall}
+                className="w-full flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#1FB855] text-white py-3 rounded-xl font-bold text-sm shadow-sm transition-colors">
+                <Phone size={16} /> Call
               </button>
             </div>
           )}
@@ -343,6 +364,55 @@ export default function PropertyDetail() {
           </div>
         </div>
       </div>
+
+      {/* Contact card — shown instead of dialling straight away */}
+      {showContact && callNumber && (
+        <div
+          className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+          onClick={() => setShowContact(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Contact us"
+        >
+          <div
+            className="bg-white rounded-2xl shadow-xl w-full max-w-sm relative p-7"
+            onClick={e => e.stopPropagation()}
+          >
+            <button
+              onClick={() => setShowContact(false)}
+              aria-label="Close"
+              className="absolute top-4 right-4 text-secondary hover:text-body p-1 rounded-lg hover:bg-surface2 transition-colors"
+            >
+              <X size={22} />
+            </button>
+
+            <h3 className="text-2xl font-bold text-body text-center">Contact Us</h3>
+            <p className="text-secondary text-center mt-4">Sonthillu</p>
+
+            <div className="flex items-center justify-center gap-4 mt-4">
+              <span className="w-12 h-12 rounded-full bg-[#25D366]/15 flex items-center justify-center shrink-0">
+                <Phone size={22} className="text-[#1FA855]" fill="currentColor" strokeWidth={0} />
+              </span>
+              {/* A real tel: link — taps to dial on mobile, selectable on desktop */}
+              <a
+                href={`tel:${callNumber}`}
+                className="text-2xl font-bold text-primaryDk hover:underline break-all"
+              >
+                {callNumber}
+              </a>
+            </div>
+
+            {agentName && (
+              <>
+                <div className="border-t border-border mt-6 pt-4 text-center">
+                  <span className="text-secondary">Agent: </span>
+                  <span className="text-body font-semibold">{agentName}</span>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Lightbox */}
       {lightbox !== null && (
