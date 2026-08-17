@@ -306,12 +306,17 @@ export default function PropertyDetail() {
 
         {/* Right */}
         <div className="space-y-4">
-          {/* Call agent */}
+          {/* Call agent. Metrics and colour deliberately match Register
+              Interest below — the two contact actions read as one pair. */}
           {callNumber && (
-            <button type="button" onClick={handleCall} disabled={calling}
-              className="w-full flex items-center justify-center gap-2 bg-primary hover:bg-primaryDk disabled:opacity-70 text-white rounded-2xl py-3.5 text-sm font-semibold shadow-sm transition-colors">
-              <Phone size={16} /> {calling ? 'Connecting…' : 'Call'}
-            </button>
+            // px-5 mirrors the card's padding below, so this button renders at
+            // exactly the same width as Register Interest inside it.
+            <div className="px-5">
+              <button type="button" onClick={handleCall} disabled={calling}
+                className="w-full flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#1FB855] disabled:opacity-70 text-white py-3 rounded-xl font-bold text-sm shadow-sm transition-colors">
+                <Phone size={16} /> {calling ? 'Connecting…' : 'Call'}
+              </button>
+            </div>
           )}
 
           {/* Register interest — replaces the old inquiry form.
