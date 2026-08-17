@@ -70,12 +70,17 @@ function buildStaticMapHtml(lat: number, lng: number): string {
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
   html, body, #map { width:100%; height:100%; }
+  /* Leaflet's default zoom buttons are 26px — too small to hit reliably
+     with a thumb, so scale them up to a proper touch target. */
+  .leaflet-touch .leaflet-bar a {
+    width: 38px; height: 38px; line-height: 38px; font-size: 22px;
+  }
 </style>
 </head>
 <body>
 <div id="map"></div>
 <script>
-  var map = L.map('map', { zoomControl: false, dragging: true }).setView([${flat}, ${flng}], 14);
+  var map = L.map('map', { zoomControl: true, dragging: true }).setView([${flat}, ${flng}], 14);
   L.tileLayer('${TILE_URL}', {
     attribution: '${TILE_ATTRIBUTION}', maxZoom: 19
   }).addTo(map);
