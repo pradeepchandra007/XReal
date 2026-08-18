@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Colors, Shadows } from '@/constants/Colors';
 import { typeLabel } from '@/lib/propertyTypes';
-import { contentPositionFor } from '@/lib/imagePosition';
+import { nativeFrameStyle } from '@/lib/imagePosition';
 import type { Property } from '@/types';
 
 const { width } = Dimensions.get('window');
@@ -36,15 +36,46 @@ export function PropertyCard({ property, isSaved, onToggleSave, onClose, compact
       <View style={[styles.imageWrap, compact && styles.imageWrapCompact]}>
         {images.length === 1 ? (
           /* Single image — full width */
-          <Image source={{ uri: images[0] }} style={styles.imageFull} contentFit="cover" contentPosition={contentPositionFor(property.image_positions, images[0])} transition={300} />
+          <Image
+            source={{ uri: images[0] }}
+            style={[styles.imageFull, nativeFrameStyle(property.image_positions, images[0]).imageStyle]}
+            contentFit="cover"
+            contentPosition={nativeFrameStyle(property.image_positions, images[0]).contentPosition}
+            transition={300}
+          />
         ) : (
-          /* 2-col grid: main left + up to 2 stacked right */
+          /* 2-col grid: main left + up to 2 stacked right.
+             Each tile is wrapped in an overflow:'hidden' View — a zoomed photo
+             is scaled past its own bounds and would otherwise spill over its
+             neighbours. */
           <View style={styles.imageGrid}>
-            <Image source={{ uri: images[0] }} style={styles.imageMain} contentFit="cover" contentPosition={contentPositionFor(property.image_positions, images[0])} transition={300} />
+            <View style={styles.imageMainWrap}>
+              <Image
+                source={{ uri: images[0] }}
+                style={[styles.imageFull, nativeFrameStyle(property.image_positions, images[0]).imageStyle]}
+                contentFit="cover"
+                contentPosition={nativeFrameStyle(property.image_positions, images[0]).contentPosition}
+                transition={300}
+              />
+            </View>
             <View style={styles.imageSide}>
-              <Image source={{ uri: images[1] ?? PLACEHOLDER }} style={styles.imageSmall} contentFit="cover" contentPosition={contentPositionFor(property.image_positions, images[1])} transition={300} />
               <View style={styles.imageSmallWrap}>
-                <Image source={{ uri: images[2] ?? PLACEHOLDER }} style={styles.imageSmall} contentFit="cover" contentPosition={contentPositionFor(property.image_positions, images[2])} transition={300} />
+                <Image
+                  source={{ uri: images[1] ?? PLACEHOLDER }}
+                  style={[styles.imageFull, nativeFrameStyle(property.image_positions, images[1]).imageStyle]}
+                  contentFit="cover"
+                  contentPosition={nativeFrameStyle(property.image_positions, images[1]).contentPosition}
+                  transition={300}
+                />
+              </View>
+              <View style={styles.imageSmallWrap}>
+                <Image
+                  source={{ uri: images[2] ?? PLACEHOLDER }}
+                  style={[styles.imageFull, nativeFrameStyle(property.image_positions, images[2]).imageStyle]}
+                  contentFit="cover"
+                  contentPosition={nativeFrameStyle(property.image_positions, images[2]).contentPosition}
+                  transition={300}
+                />
                 {extra > 0 && (
                   <View style={styles.moreOverlay}>
                     <Text style={styles.moreText}>+{extra}</Text>
@@ -179,10 +210,10 @@ const styles = StyleSheet.create({
   imageWrapCompact: { height: 200 },
   imageFull: { width: '100%', height: '100%' },
   imageGrid: { flexDirection: 'row', flex: 1, gap: 2 },
-  imageMain: { flex: 2, height: '100%' },
+  imageMainWrap: { flex: 2, height: '100%', overflow: 'hidden' },
   imageSide: { flex: 1, flexDirection: 'column', gap: 2 },
   imageSmall: { flex: 1, width: '100%' },
-  imageSmallWrap: { flex: 1, position: 'relative' },
+  imageSmallWrap: { flex: 1, position: 'relative', overflow: 'hidden' },
   moreOverlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.5)',

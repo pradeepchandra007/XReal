@@ -4,7 +4,8 @@ import { externalSearch } from '../lib/geocoder'
 import { useSearchParams } from 'react-router-dom'
 import { supabase, supabaseAdmin } from '../lib/supabase'
 import { resizeImage } from '../lib/imageResize'
-import { positionFor, CENTER } from '../lib/imagePosition'
+import { frameStyle, framingFor, isDefault } from '../lib/imagePosition'
+import type { Framing } from '../lib/imagePosition'
 import ImageFramer from '../components/ImageFramer'
 import { useAuth } from '../context/AuthContext'
 import { Plus, Pencil, Trash2, Search, X, Upload, ImagePlus, ChevronDown, ChevronUp, Check, MapPin, Building2, DollarSign, Calendar, Car, Tag, Star, ZoomIn, ChevronLeft, ChevronRight, Navigation, MessageSquare, Phone, Eye, Bookmark, Move, Users as UsersIcon } from 'lucide-react'
@@ -233,8 +234,8 @@ export default function Properties() {
   // (e.g. after saving a framing) don't reset the frame under the user.
   useEffect(() => { setPreviewIndex(0) }, [detail?.id])
 
-  /** Persist the focal point for one image. Keyed by URL — see the migration. */
-  async function saveImagePosition(url: string, value: string) {
+  /** Persist the framing for one image. Keyed by URL — see the migration. */
+  async function saveImagePosition(url: string, value: Framing) {
     if (!detail) return
     const prev = (detail.image_positions ?? {}) as Record<string, string>
     const next = { ...prev, [url]: value }
@@ -697,7 +698,7 @@ export default function Properties() {
                   <div className="relative">
                     <ImageFramer
                       url={detail.images[Math.min(previewIndex, detail.images.length - 1)]}
-                      value={positionFor(detail.image_positions, detail.images[Math.min(previewIndex, detail.images.length - 1)])}
+                      stored={(detail.image_positions ?? {})[detail.images[Math.min(previewIndex, detail.images.length - 1)]]}
                       saving={savingPosition}
                       onChange={v => saveImagePosition(detail.images[Math.min(previewIndex, detail.images.length - 1)], v)}
                     />
@@ -740,8 +741,8 @@ export default function Properties() {
                         {' '}
                         {/* The cover is what shows large on the site, so call
                             out when it's the one still using the default. */}
-                        {positionFor(detail.image_positions, detail.images[0]) === CENTER
-                          ? <span className="text-amber-600">The cover photo is still centred.</span>
+                        {isDefault(framingFor(detail.image_positions, detail.images[0]))
+                          ? <span className="text-amber-600">The cover photo is still unframed.</span>
                           : null}
                       </p>
                       <div className="flex gap-2 overflow-x-auto">
@@ -761,7 +762,7 @@ export default function Properties() {
                               src={url}
                               alt=""
                               className="w-full h-full object-cover"
-                              style={{ objectPosition: positionFor(detail.image_positions, url) }}
+                              style={frameStyle(detail.image_positions, url)}
                             />
                             {i === 0 && (
                               <span className="absolute inset-x-0 bottom-0 bg-[#3ECF8E] text-white text-[9px] font-semibold text-center py-0.5">
@@ -771,7 +772,7 @@ export default function Properties() {
                             {/* Which photos you've actually framed isn't
                                 otherwise visible, and framing the wrong one
                                 looks identical to the feature not working. */}
-                            {positionFor(detail.image_positions, url) !== CENTER && (
+                            {!isDefault(framingFor(detail.image_positions, url)) && (
                               <span
                                 title="Custom framing"
                                 className="absolute top-1 right-1 w-4 h-4 rounded-full bg-gray-900/70 text-white flex items-center justify-center"

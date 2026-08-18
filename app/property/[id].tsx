@@ -14,7 +14,7 @@ import { Colors, Shadows } from '@/constants/Colors';
 import { fetchPropertyById, submitInquiry } from '@/lib/api';
 import { openWhatsApp } from '@/lib/whatsapp';
 import { typeLabel } from '@/lib/propertyTypes';
-import { contentPositionFor } from '@/lib/imagePosition';
+import { nativeFrameStyle } from '@/lib/imagePosition';
 import { supabase } from '@/lib/supabase';
 import { usePropertyStore } from '@/store/propertyStore';
 import { useAuthStore } from '@/store/authStore';
@@ -193,7 +193,16 @@ export default function PropertyDetailScreen() {
           >
             {property.images.map((uri, i) => (
               <TouchableOpacity key={i} activeOpacity={0.95} onPress={() => { setViewerIndex(i); setShowViewer(true); }}>
-                <Image source={{ uri }} style={styles.carouselImg} contentFit="cover" contentPosition={contentPositionFor(property.image_positions, uri)} />
+                {/* overflow:'hidden' clips the zoom — a scaled photo would
+                    otherwise bleed into the neighbouring carousel pages. */}
+                <View style={styles.carouselImg}>
+                  <Image
+                    source={{ uri }}
+                    style={[styles.carouselFill, nativeFrameStyle(property.image_positions, uri).imageStyle]}
+                    contentFit="cover"
+                    contentPosition={nativeFrameStyle(property.image_positions, uri).contentPosition}
+                  />
+                </View>
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -422,7 +431,8 @@ const styles = StyleSheet.create({
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loading: { color: Colors.textSecondary, fontSize: 16 },
   imgCarousel: { height: 280, position: 'relative' },
-  carouselImg: { width, height: 280 },
+  carouselImg: { width, height: 280, overflow: 'hidden' },
+  carouselFill: { width: '100%', height: '100%' },
   dots: { position: 'absolute', bottom: 12, alignSelf: 'center', flexDirection: 'row', gap: 6 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.5)' },
   dotActive: { backgroundColor: '#fff', width: 18 },

@@ -17,4 +17,4 @@ alter table public.properties
   add column if not exists image_positions jsonb not null default '{}'::jsonb;
 
 comment on column public.properties.image_positions is
-  'Map of image URL to a CSS object-position value, e.g. {"https://…/a.webp": "50% 30%"}. Missing entries default to centre.';
+  'Map of image URL to framing: {"https://…/a.webp": {"x": 50, "y": 30, "z": 1.6}} where x/y are the focal point (0-100) and z is zoom (1-3). Values written before zoom existed are plain CSS strings ("50% 30%") and read as z=1. Missing entries default to centre at 1x.';

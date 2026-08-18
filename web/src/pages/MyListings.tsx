@@ -4,7 +4,7 @@ import { Plus, Building2, MapPin, Clock, CheckCircle, XCircle, Pencil, Trash2, X
 import { supabase } from '../lib/supabase'
 import { resizeImage } from '../lib/imageResize'
 import { typeLabel } from '../lib/propertyTypes'
-import { positionFor } from '../lib/imagePosition'
+import { frameStyle } from '../lib/imagePosition'
 import { useAuth } from '../context/AuthContext'
 
 const STATUS_STYLE: Record<string, { label: string; color: string; icon: any }> = {
@@ -184,7 +184,9 @@ export default function MyListings() {
                 className="bg-white border border-border rounded-2xl p-4 flex gap-4 hover:shadow-md transition-all cursor-pointer group"
               >
                 {(p.images ?? [])[0] ? (
-                  <img src={p.images[0]} alt={p.title} className="w-24 h-24 rounded-xl object-cover flex-shrink-0" style={{ objectPosition: positionFor(p.image_positions, p.images[0]) }} />
+                  <div className="w-24 h-24 rounded-xl overflow-hidden flex-shrink-0">
+                    <img src={p.images[0]} alt={p.title} className="w-full h-full object-cover" style={frameStyle(p.image_positions, p.images[0])} />
+                  </div>
                 ) : (
                   <div className="w-24 h-24 rounded-xl bg-surface2 flex items-center justify-center flex-shrink-0">
                     <Building2 size={24} className="text-muted" />

@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { MapPin, Maximize2, Bookmark, BookmarkCheck, TrendingUp } from 'lucide-react'
 import { typeLabel } from '../lib/propertyTypes'
-import { positionFor } from '../lib/imagePosition'
+import { frameStyle } from '../lib/imagePosition'
 import type { Property } from '../types'
 
 const TYPE_COLORS: Record<string, string> = {
@@ -45,14 +45,18 @@ export default function PropertyCard({ property, isSaved, onToggleSave }: Props)
       {/* Image grid */}
       <div className="h-28 relative overflow-hidden">
         {images.length === 1 ? (
-          <img src={images[0]} alt={property.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" style={{ objectPosition: positionFor(property.image_positions, images[0]) }} />
+          <img src={images[0]} alt={property.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" style={frameStyle(property.image_positions, images[0])} />
         ) : (
           <div className="flex h-full gap-0.5">
-            <img src={images[0]} alt="" className="flex-[2] h-full object-cover group-hover:scale-105 transition-transform duration-500" style={{ objectPosition: positionFor(property.image_positions, images[0]) }} />
+            <div className="flex-[2] h-full overflow-hidden">
+              <img src={images[0]} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" style={frameStyle(property.image_positions, images[0])} />
+            </div>
             <div className="flex-1 flex flex-col gap-0.5">
-              <img src={images[1] ?? PLACEHOLDER} alt="" className="flex-1 w-full object-cover" style={{ objectPosition: positionFor(property.image_positions, images[1]) }} />
-              <div className="flex-1 relative">
-                <img src={images[2] ?? PLACEHOLDER} alt="" className="w-full h-full object-cover" style={{ objectPosition: positionFor(property.image_positions, images[2]) }} />
+              <div className="flex-1 w-full overflow-hidden">
+                <img src={images[1] ?? PLACEHOLDER} alt="" className="w-full h-full object-cover" style={frameStyle(property.image_positions, images[1])} />
+              </div>
+              <div className="flex-1 relative overflow-hidden">
+                <img src={images[2] ?? PLACEHOLDER} alt="" className="w-full h-full object-cover" style={frameStyle(property.image_positions, images[2])} />
                 {extra > 0 && (
                   <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
                     <span className="text-white font-bold text-lg">+{extra}</span>

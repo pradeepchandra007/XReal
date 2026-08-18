@@ -6,7 +6,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { supabase } from '../lib/supabase'
 import { typeLabel } from '../lib/propertyTypes'
-import { positionFor } from '../lib/imagePosition'
+import { frameStyle } from '../lib/imagePosition'
 import { openWhatsApp } from '../lib/whatsapp'
 import WhatsAppIcon from '../components/WhatsAppIcon'
 import { useAuth } from '../context/AuthContext'
@@ -210,14 +210,14 @@ export default function PropertyDetail() {
       {/* Image gallery */}
       {images.length > 0 && (
         <div className="mb-8 rounded-2xl overflow-hidden h-96 flex gap-1 cursor-pointer shadow-sm">
-          <div className="flex-[2] relative group" onClick={() => setLightbox(0)}>
-            <img src={images[0]} alt={property.title} className="w-full h-full object-cover group-hover:brightness-95 transition-all" style={{ objectPosition: positionFor(property.image_positions, images[0]) }} />
+          <div className="flex-[2] relative group overflow-hidden" onClick={() => setLightbox(0)}>
+            <img src={images[0]} alt={property.title} className="w-full h-full object-cover group-hover:brightness-95 transition-all" style={frameStyle(property.image_positions, images[0])} />
           </div>
           {images.length > 1 && (
             <div className="flex-1 flex flex-col gap-1">
               {images.slice(1, 3).map((img, i) => (
-                <div key={i} className="flex-1 relative group" onClick={() => setLightbox(i + 1)}>
-                  <img src={img} alt="" className="w-full h-full object-cover group-hover:brightness-95 transition-all" style={{ objectPosition: positionFor(property.image_positions, img) }} />
+                <div key={i} className="flex-1 relative group overflow-hidden" onClick={() => setLightbox(i + 1)}>
+                  <img src={img} alt="" className="w-full h-full object-cover group-hover:brightness-95 transition-all" style={frameStyle(property.image_positions, img)} />
                   {i === 1 && images.length > 3 && (
                     <div className="absolute inset-0 bg-black/40 flex items-center justify-center group-hover:bg-black/50 transition-colors">
                       <span className="text-white font-bold text-xl">+{images.length - 3} more</span>
@@ -318,7 +318,7 @@ export default function PropertyDetail() {
                 {images.map((img, i) => (
                   <div key={i} className="aspect-square rounded-lg overflow-hidden cursor-pointer hover:opacity-80 transition-opacity"
                     onClick={() => setLightbox(i)}>
-                    <img src={img} alt="" className="w-full h-full object-cover" style={{ objectPosition: positionFor(property.image_positions, img) }} />
+                    <img src={img} alt="" className="w-full h-full object-cover" style={frameStyle(property.image_positions, img)} />
                   </div>
                 ))}
               </div>
