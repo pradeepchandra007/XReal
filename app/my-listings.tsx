@@ -12,6 +12,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Colors, Shadows } from '@/constants/Colors';
 import { useAuthStore } from '@/store/authStore';
 import { supabase } from '@/lib/supabase';
+import { resizeImage } from '@/lib/imageResize';
 import { typeLabel } from '@/lib/propertyTypes';
 
 const STATUS_COLOR: Record<string, string> = {
@@ -92,9 +93,11 @@ export default function MyListingsScreen() {
     setUploading(true);
     const urls: string[] = [];
     for (const asset of result.assets) {
-      const ext = asset.uri.split('.').pop() ?? 'jpg';
+      // Downscale before upload — see lib/imageResize.ts
+      const resized = await resizeImage(asset.uri, asset.width, asset.height);
+      const ext = resized.skipped ? (asset.uri.split('.').pop() ?? 'jpg') : 'jpg';
       const path = `properties/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-      const response = await fetch(asset.uri);
+      const response = await fetch(resized.uri);
       const blob = await response.blob();
       const { error } = await supabase.storage.from('property-images').upload(path, blob, { contentType: `image/${ext}` });
       if (error) continue;

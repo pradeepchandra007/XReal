@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase, supabaseAdmin } from '../lib/supabase'
+import { resizeImage } from '../lib/imageResize'
 import { typeLabel } from '../lib/propertyTypes'
 import {
   Search, Mail, ShieldCheck, ChevronDown, ChevronUp,
@@ -143,10 +144,12 @@ export default function Users() {
   async function uploadImages(files: FileList) {
     setUploading(true)
     const urls: string[] = []
-    for (const file of Array.from(files)) {
+    for (const original of Array.from(files)) {
+      // Downscale + re-encode before upload — see lib/imageResize.ts
+      const file = (await resizeImage(original)).file
       const ext = file.name.split('.').pop()
       const path = `properties/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
-      const { error } = await supabase.storage.from('property-images').upload(path, file)
+      const { error } = await supabase.storage.from('property-images').upload(path, file, { contentType: file.type })
       if (!error) {
         const { data } = supabase.storage.from('property-images').getPublicUrl(path)
         urls.push(data.publicUrl)

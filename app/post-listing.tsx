@@ -14,6 +14,7 @@ import { WebView } from 'react-native-webview';
 import { Colors, Shadows } from '@/constants/Colors';
 import { useAuthStore } from '@/store/authStore';
 import { supabase } from '@/lib/supabase';
+import { resizeImage } from '@/lib/imageResize';
 import { TILE_URL, TILE_ATTRIBUTION } from '@/lib/tiles';
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL!;
@@ -187,12 +188,17 @@ export default function PostListingScreen() {
     setUploading(true);
     const uploaded: string[] = [];
     for (const asset of result.assets) {
-      const ext = (asset.uri.split('.').pop() ?? 'jpg').toLowerCase();
+      // Downscale before upload — see lib/imageResize.ts. A resized photo is
+      // always re-encoded as JPEG, so the extension follows suit.
+      const resized = await resizeImage(asset.uri, asset.width, asset.height);
+      const ext = resized.skipped
+        ? (asset.uri.split('.').pop() ?? 'jpg').toLowerCase()
+        : 'jpg';
       const mime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
       const path = `properties/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
 
       const formData = new FormData();
-      formData.append('file', { uri: asset.uri, name: `photo.${ext}`, type: mime } as any);
+      formData.append('file', { uri: resized.uri, name: `photo.${ext}`, type: mime } as any);
 
       const { error } = await supabase.storage.from('property-images').upload(path, formData, {
         contentType: mime,

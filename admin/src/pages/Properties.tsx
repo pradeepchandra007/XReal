@@ -3,6 +3,7 @@ import { TILE_URL, TILE_OPTIONS } from '../lib/tiles'
 import { externalSearch } from '../lib/geocoder'
 import { useSearchParams } from 'react-router-dom'
 import { supabase, supabaseAdmin } from '../lib/supabase'
+import { resizeImage } from '../lib/imageResize'
 import { useAuth } from '../context/AuthContext'
 import { Plus, Pencil, Trash2, Search, X, Upload, ImagePlus, ChevronDown, ChevronUp, Check, MapPin, Building2, DollarSign, Calendar, Car, Tag, Star, ZoomIn, ChevronLeft, ChevronRight, Navigation, MessageSquare, Phone, Eye, Bookmark, Users as UsersIcon } from 'lucide-react'
 import L from 'leaflet'
@@ -329,10 +330,12 @@ export default function Properties() {
     if (!files || files.length === 0) return
     setUploading(true)
     const uploaded: string[] = []
-    for (const file of Array.from(files)) {
+    for (const original of Array.from(files)) {
+      // Downscale + re-encode before upload — see lib/imageResize.ts
+      const file = (await resizeImage(original)).file
       const ext = file.name.split('.').pop()
       const path = `properties/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
-      const { error } = await supabase.storage.from('property-images').upload(path, file, { upsert: false })
+      const { error } = await supabase.storage.from('property-images').upload(path, file, { upsert: false, contentType: file.type })
       if (!error) {
         const { data } = supabase.storage.from('property-images').getPublicUrl(path)
         uploaded.push(data.publicUrl)

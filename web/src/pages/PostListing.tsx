@@ -5,6 +5,7 @@ import { Upload, X, ArrowLeft, Check, Plus, MapPin, Navigation } from 'lucide-re
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { supabase } from '../lib/supabase'
+import { resizeImage } from '../lib/imageResize'
 import { useAuth } from '../context/AuthContext'
 import { typeLabel } from '../lib/propertyTypes'
 
@@ -168,7 +169,10 @@ export default function PostListing() {
   const uploadImages = async (files: FileList) => {
     setUploading(true)
     const urls: string[] = []
-    for (const file of Array.from(files)) {
+    for (const original of Array.from(files)) {
+      // Downscale + re-encode before upload — see lib/imageResize.ts. Falls
+      // back to the original file if the browser can't do it.
+      const file = (await resizeImage(original)).file
       const ext = file.name.split('.').pop() ?? 'jpg'
       const path = `properties/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
       const { error } = await supabase.storage.from('property-images').upload(path, file, { contentType: file.type })

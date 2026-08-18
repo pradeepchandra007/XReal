@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Building2, MapPin, Clock, CheckCircle, XCircle, Pencil, Trash2, X, Upload, Check, Loader2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { resizeImage } from '../lib/imageResize'
 import { typeLabel } from '../lib/propertyTypes'
 import { useAuth } from '../context/AuthContext'
 
@@ -86,7 +87,9 @@ export default function MyListings() {
   async function uploadImages(files: FileList) {
     setUploading(true)
     const urls: string[] = []
-    for (const file of Array.from(files)) {
+    for (const original of Array.from(files)) {
+      // Downscale + re-encode before upload — see lib/imageResize.ts
+      const file = (await resizeImage(original)).file
       const ext = file.name.split('.').pop() ?? 'jpg'
       const path = `properties/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
       const { error } = await supabase.storage.from('property-images').upload(path, file, { contentType: file.type })

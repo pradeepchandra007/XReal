@@ -1,0 +1,32 @@
+# Sonthillu — https://sonthillu.com
+#
+# Listing and content pages are meant to be indexed. The rules below only keep
+# crawlers out of pages that are private, transactional, or meaningless without
+# a session — and off the image CDN, where full-size originals live.
+
+User-agent: *
+Allow: /
+
+# Private / per-user pages. Nothing here is useful in search results, and
+# crawling them just burns requests.
+Disallow: /auth
+Disallow: /auth/callback
+Disallow: /saved
+Disallow: /inquiries
+Disallow: /profile
+Disallow: /my-listings
+Disallow: /post-listing
+Disallow: /payment-callback
+Disallow: /assistant
+
+# Image crawlers are the main reason this file exists: listing photos are
+# served as full-size originals, so indexing them moves far more data than
+# indexing the pages that reference them.
+User-agent: Googlebot-Image
+Disallow: /
+
+User-agent: Bingbot-Image
+Disallow: /
+
+# No Sitemap: line yet — there's no sitemap.xml to point at. Worth generating
+# one from the active listings later; pointing at a 404 helps nobody.
