@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { SlidersHorizontal, X, MapPin } from 'lucide-react'
 import SearchBar from '../components/SearchBar'
 import { supabase } from '../lib/supabase'
+import { PageSpinner } from '../components/Spinner'
 import { typeLabel } from '../lib/propertyTypes'
 import { useAuth } from '../context/AuthContext'
 import PropertyCard from '../components/PropertyCard'
@@ -410,9 +411,7 @@ export default function Listings() {
       )}
 
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-          {[...Array(6)].map((_, i) => <div key={i} className="bg-white rounded-2xl h-60 animate-pulse border border-border" />)}
-        </div>
+        <PageSpinner />
       ) : properties.length === 0 && nearbyResults.length === 0 && !showNearby ? (
         <div className="text-center py-24 text-secondary">
           <p className="text-lg mb-2">No properties found</p>

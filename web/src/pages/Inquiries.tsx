@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MessageSquare, Building2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { PageSpinner } from '../components/Spinner'
 import { useAuth } from '../context/AuthContext'
 import type { Inquiry } from '../types'
 
@@ -70,9 +71,7 @@ export default function Inquiries() {
       </div>
 
       {loading ? (
-        <div className="border border-border rounded-lg overflow-hidden">
-          {[...Array(3)].map((_, i) => <div key={i} className="h-14 animate-pulse bg-surface2 border-b border-border last:border-0" />)}
-        </div>
+        <PageSpinner />
       ) : sent.length === 0 ? (
         <div className="border border-border rounded-lg bg-white text-center py-20">
           <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center mx-auto mb-3">

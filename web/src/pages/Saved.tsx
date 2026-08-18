@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Bookmark } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { PageSpinner } from '../components/Spinner'
 import { useAuth } from '../context/AuthContext'
 import PropertyCard from '../components/PropertyCard'
 import type { Property } from '../types'
@@ -53,9 +54,7 @@ export default function Saved() {
       <p className="text-secondary text-sm mb-8">{properties.length} saved</p>
 
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[...Array(3)].map((_, i) => <div key={i} className="bg-white rounded-2xl h-72 animate-pulse border border-border" />)}
-        </div>
+        <PageSpinner />
       ) : properties.length === 0 ? (
         <div className="text-center py-20">
           <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-4">

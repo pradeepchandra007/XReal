@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Building2, MapPin, Clock, CheckCircle, XCircle, Pencil, Trash2, X, Upload, Check, Loader2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { PageSpinner } from '../components/Spinner'
 import { resizeImage } from '../lib/imageResize'
 import { typeLabel } from '../lib/propertyTypes'
 import { frameStyle } from '../lib/imagePosition'
@@ -156,9 +157,7 @@ export default function MyListings() {
       </div>
 
       {loading ? (
-        <div className="space-y-4">
-          {[...Array(3)].map((_, i) => <div key={i} className="h-28 rounded-2xl bg-surface2 animate-pulse" />)}
-        </div>
+        <PageSpinner />
       ) : listings.length === 0 ? (
         <div className="text-center py-20">
           <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-4">

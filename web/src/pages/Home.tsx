@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, Briefcase, Building, House, Landmark, LayoutGrid, Map as MapIcon, Phone, Sparkles, Trees } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { PageSpinner } from '../components/Spinner'
 import { useAuth } from '../context/AuthContext'
 import PropertyCard from '../components/PropertyCard'
 import SearchBar from '../components/SearchBar'
@@ -262,11 +263,7 @@ export default function Home() {
           </div>
 
           {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-              {[...Array(6)].map((_, i) => (
-                <div key={i} className="bg-white rounded-2xl h-60 animate-pulse border border-border" />
-              ))}
-            </div>
+            <PageSpinner />
           ) : featured.length === 0 ? (
             <div className="text-center py-16 text-secondary">
               {activeType === 'all'

@@ -5,6 +5,7 @@ import { ArrowLeft, MapPin, Maximize2, Bookmark, BookmarkCheck, X, ChevronLeft, 
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { supabase } from '../lib/supabase'
+import { PageSpinner } from '../components/Spinner'
 import { typeLabel } from '../lib/propertyTypes'
 import { frameStyle } from '../lib/imagePosition'
 import { openWhatsApp } from '../lib/whatsapp'
@@ -195,8 +196,7 @@ export default function PropertyDetail() {
 
   if (loading) return (
     <div className="max-w-5xl mx-auto px-4 py-16">
-      <div className="bg-white rounded-2xl h-96 animate-pulse border border-border mb-6" />
-      <div className="bg-white rounded-2xl h-48 animate-pulse border border-border" />
+      <PageSpinner />
     </div>
   )
   if (!property) return <div className="text-center py-24 text-secondary">Property not found.</div>
