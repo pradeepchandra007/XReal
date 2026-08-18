@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Colors, Shadows } from '@/constants/Colors';
 import { typeLabel } from '@/lib/propertyTypes';
+import { contentPositionFor } from '@/lib/imagePosition';
 import type { Property } from '@/types';
 
 const { width } = Dimensions.get('window');
@@ -35,15 +36,15 @@ export function PropertyCard({ property, isSaved, onToggleSave, onClose, compact
       <View style={[styles.imageWrap, compact && styles.imageWrapCompact]}>
         {images.length === 1 ? (
           /* Single image — full width */
-          <Image source={{ uri: images[0] }} style={styles.imageFull} contentFit="cover" transition={300} />
+          <Image source={{ uri: images[0] }} style={styles.imageFull} contentFit="cover" contentPosition={contentPositionFor(property.image_positions, images[0])} transition={300} />
         ) : (
           /* 2-col grid: main left + up to 2 stacked right */
           <View style={styles.imageGrid}>
-            <Image source={{ uri: images[0] }} style={styles.imageMain} contentFit="cover" transition={300} />
+            <Image source={{ uri: images[0] }} style={styles.imageMain} contentFit="cover" contentPosition={contentPositionFor(property.image_positions, images[0])} transition={300} />
             <View style={styles.imageSide}>
-              <Image source={{ uri: images[1] ?? PLACEHOLDER }} style={styles.imageSmall} contentFit="cover" transition={300} />
+              <Image source={{ uri: images[1] ?? PLACEHOLDER }} style={styles.imageSmall} contentFit="cover" contentPosition={contentPositionFor(property.image_positions, images[1])} transition={300} />
               <View style={styles.imageSmallWrap}>
-                <Image source={{ uri: images[2] ?? PLACEHOLDER }} style={styles.imageSmall} contentFit="cover" transition={300} />
+                <Image source={{ uri: images[2] ?? PLACEHOLDER }} style={styles.imageSmall} contentFit="cover" contentPosition={contentPositionFor(property.image_positions, images[2])} transition={300} />
                 {extra > 0 && (
                   <View style={styles.moreOverlay}>
                     <Text style={styles.moreText}>+{extra}</Text>

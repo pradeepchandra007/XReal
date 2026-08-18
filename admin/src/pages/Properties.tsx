@@ -4,6 +4,8 @@ import { externalSearch } from '../lib/geocoder'
 import { useSearchParams } from 'react-router-dom'
 import { supabase, supabaseAdmin } from '../lib/supabase'
 import { resizeImage } from '../lib/imageResize'
+import { positionFor } from '../lib/imagePosition'
+import ImageFramer from '../components/ImageFramer'
 import { useAuth } from '../context/AuthContext'
 import { Plus, Pencil, Trash2, Search, X, Upload, ImagePlus, ChevronDown, ChevronUp, Check, MapPin, Building2, DollarSign, Calendar, Car, Tag, Star, ZoomIn, ChevronLeft, ChevronRight, Navigation, MessageSquare, Phone, Eye, Bookmark, Users as UsersIcon } from 'lucide-react'
 import L from 'leaflet'
@@ -74,6 +76,10 @@ export default function Properties() {
   const [detailSavers, setDetailSavers] = useState<any[]>([])
   const [detailSaversLoading, setDetailSaversLoading] = useState(false)
   const [savingCover, setSavingCover] = useState(false)
+  // Which photo the big frame is showing. Separate from "which is the cover"
+  // so every photo can be previewed and reframed, not just the first.
+  const [previewIndex, setPreviewIndex] = useState(0)
+  const [savingPosition, setSavingPosition] = useState(false)
   const [sort, setSort] = useState<{ key: 'created_at' | 'view_count' | 'unique_viewer_count' | 'save_count'; dir: 'asc' | 'desc' }>({ key: 'created_at', dir: 'desc' })
   const [savedOnly, setSavedOnly] = useState(false)
   const [agentFilter, setAgentFilter] = useState('')   // '' = all agents
@@ -216,8 +222,35 @@ export default function Properties() {
       alert(`Failed to set cover photo: ${error.message}`)
       return
     }
+    // The promoted photo is now first, so keep the frame pointed at it
+    setPreviewIndex(0)
     // Keep the list row's thumbnail in sync without a full reload
     setRows(rs => rs.map(r => r.id === detail.id ? { ...r, images: imgs } : r))
+  }
+
+  // Opening a different property should start from its cover, not wherever
+  // the previous one was left. Keyed on id so re-renders of the same detail
+  // (e.g. after saving a framing) don't reset the frame under the user.
+  useEffect(() => { setPreviewIndex(0) }, [detail?.id])
+
+  /** Persist the focal point for one image. Keyed by URL — see the migration. */
+  async function saveImagePosition(url: string, value: string) {
+    if (!detail) return
+    const prev = (detail.image_positions ?? {}) as Record<string, string>
+    const next = { ...prev, [url]: value }
+
+    setDetail({ ...detail, image_positions: next })
+    setSavingPosition(true)
+    const { error } = await supabase
+      .from('properties').update({ image_positions: next }).eq('id', detail.id)
+    setSavingPosition(false)
+
+    if (error) {
+      setDetail({ ...detail, image_positions: prev })
+      alert(`Failed to save framing: ${error.message}`)
+      return
+    }
+    setRows(rs => rs.map(r => r.id === detail.id ? { ...r, image_positions: next } : r))
   }
 
   async function loadDetailInquiries(propertyId: string) {
@@ -660,41 +693,68 @@ export default function Properties() {
               {/* Image gallery */}
               {(detail.images ?? []).length > 0 && (
                 <div className="bg-gray-100">
-                  {/* Main image — click to open lightbox */}
-                  <div
-                    className="relative h-72 w-full overflow-hidden cursor-zoom-in group"
-                    onClick={() => setLightbox({ images: detail.images, index: 0 })}
-                  >
-                    <img src={detail.images[0]} alt={detail.title} className="w-full h-full object-cover" />
-                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
-                      <ZoomIn size={28} className="text-white opacity-0 group-hover:opacity-100 transition-opacity drop-shadow-lg" />
+                  {/* Main image — drag to choose the focal point */}
+                  <div className="relative">
+                    <ImageFramer
+                      url={detail.images[Math.min(previewIndex, detail.images.length - 1)]}
+                      value={positionFor(detail.image_positions, detail.images[Math.min(previewIndex, detail.images.length - 1)])}
+                      saving={savingPosition}
+                      onChange={v => saveImagePosition(detail.images[Math.min(previewIndex, detail.images.length - 1)], v)}
+                    />
+                    {/* Overlays sit outside the drag surface so they never
+                        swallow a pointerdown meant for repositioning. */}
+                    <div className="absolute bottom-14 left-2 flex items-center gap-2 pointer-events-none">
+                      {previewIndex === 0 ? (
+                        <span className="bg-[#3ECF8E] text-white text-[10px] font-semibold px-2 py-0.5 rounded-full">
+                          {savingCover ? 'Saving…' : 'Cover'}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setCoverImage(previewIndex)}
+                          disabled={savingCover}
+                          className="pointer-events-auto bg-white/90 hover:bg-white text-gray-800 text-[10px] font-semibold px-2 py-0.5 rounded-full shadow disabled:opacity-60"
+                        >
+                          {savingCover ? 'Saving…' : 'Make cover'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setLightbox({ images: detail.images, index: previewIndex })}
+                        className="pointer-events-auto flex items-center gap-1 bg-black/50 hover:bg-black/70 text-white text-[10px] font-medium px-2 py-0.5 rounded-full"
+                      >
+                        <ZoomIn size={10} /> View
+                      </button>
                     </div>
-                    <span className="absolute bottom-2 left-2 bg-[#3ECF8E] text-white text-[10px] font-semibold px-2 py-0.5 rounded-full">
-                      {savingCover ? 'Saving…' : 'Cover'}
-                    </span>
                     {detail.images.length > 1 && (
-                      <span className="absolute bottom-2 right-2 bg-black/50 text-white text-xs px-2 py-0.5 rounded-full">
-                        1 / {detail.images.length}
+                      <span className="absolute bottom-14 right-2 bg-black/50 text-white text-xs px-2 py-0.5 rounded-full pointer-events-none">
+                        {Math.min(previewIndex, detail.images.length - 1) + 1} / {detail.images.length}
                       </span>
                     )}
                   </div>
                   {/* Thumbnail strip — click a photo to make it the cover */}
                   {detail.images.length > 1 && (
                     <div className="bg-gray-50 border-b border-gray-100 p-2.5">
-                      <p className="text-[10px] text-gray-400 mb-1.5">Click a photo to make it the cover</p>
+                      <p className="text-[10px] text-gray-400 mb-1.5">Click a photo to preview and reframe it</p>
                       <div className="flex gap-2 overflow-x-auto">
                         {detail.images.map((url: string, i: number) => (
                           <button
                             key={`${url}-${i}`}
                             type="button"
-                            onClick={() => setCoverImage(i)}
-                            disabled={savingCover || i === 0}
-                            title={i === 0 ? 'Current cover photo' : 'Set as cover photo'}
-                            className={`relative w-20 h-20 flex-shrink-0 rounded-lg overflow-hidden transition-all disabled:cursor-default ${
-                              i === 0 ? 'ring-2 ring-[#3ECF8E]' : 'opacity-60 hover:opacity-100 cursor-pointer'
+                            onClick={() => setPreviewIndex(i)}
+                            title={i === 0 ? 'Cover photo' : 'Preview and reframe'}
+                            className={`relative w-20 h-20 flex-shrink-0 rounded-lg overflow-hidden transition-all cursor-pointer ${
+                              i === previewIndex ? 'ring-2 ring-gray-800' : 'opacity-60 hover:opacity-100'
                             }`}
                           >
-                            <img src={url} alt="" className="w-full h-full object-cover" />
+                            {/* Thumbnails honour the saved framing too, so what
+                                you pick here is what you see everywhere. */}
+                            <img
+                              src={url}
+                              alt=""
+                              className="w-full h-full object-cover"
+                              style={{ objectPosition: positionFor(detail.image_positions, url) }}
+                            />
                             {i === 0 && (
                               <span className="absolute inset-x-0 bottom-0 bg-[#3ECF8E] text-white text-[9px] font-semibold text-center py-0.5">
                                 Cover

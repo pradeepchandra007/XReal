@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { MapPin, X, Maximize2, ExternalLink } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { typeLabel } from '../lib/propertyTypes'
+import { positionFor } from '../lib/imagePosition'
 import type { Property } from '../types'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -163,7 +164,7 @@ export default function MapView() {
               {/* Image */}
               <div className="h-36 relative">
                 {selected.images?.[0] ? (
-                  <img src={selected.images[0]} alt={selected.title} className="w-full h-full object-cover" />
+                  <img src={selected.images[0]} alt={selected.title} className="w-full h-full object-cover" style={{ objectPosition: positionFor(selected.image_positions, selected.images[0]) }} />
                 ) : (
                   <div className="w-full h-full bg-surface2 flex items-center justify-center">
                     <MapPin size={32} className="text-muted" />

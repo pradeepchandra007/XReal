@@ -19,6 +19,8 @@ export interface Property {
   latitude: number;
   longitude: number;
   images: string[];
+  /** Map of image URL to a CSS object-position, e.g. "50% 30%". Missing = centre. */
+  image_positions?: Record<string, string>;
   features: string[];
   parkingSpaces?: number;
   yearBuilt?: number;

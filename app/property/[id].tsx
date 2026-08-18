@@ -14,6 +14,7 @@ import { Colors, Shadows } from '@/constants/Colors';
 import { fetchPropertyById, submitInquiry } from '@/lib/api';
 import { openWhatsApp } from '@/lib/whatsapp';
 import { typeLabel } from '@/lib/propertyTypes';
+import { contentPositionFor } from '@/lib/imagePosition';
 import { supabase } from '@/lib/supabase';
 import { usePropertyStore } from '@/store/propertyStore';
 import { useAuthStore } from '@/store/authStore';
@@ -192,7 +193,7 @@ export default function PropertyDetailScreen() {
           >
             {property.images.map((uri, i) => (
               <TouchableOpacity key={i} activeOpacity={0.95} onPress={() => { setViewerIndex(i); setShowViewer(true); }}>
-                <Image source={{ uri }} style={styles.carouselImg} contentFit="cover" />
+                <Image source={{ uri }} style={styles.carouselImg} contentFit="cover" contentPosition={contentPositionFor(property.image_positions, uri)} />
               </TouchableOpacity>
             ))}
           </ScrollView>
