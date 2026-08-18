@@ -4,10 +4,10 @@ import { externalSearch } from '../lib/geocoder'
 import { useSearchParams } from 'react-router-dom'
 import { supabase, supabaseAdmin } from '../lib/supabase'
 import { resizeImage } from '../lib/imageResize'
-import { positionFor } from '../lib/imagePosition'
+import { positionFor, CENTER } from '../lib/imagePosition'
 import ImageFramer from '../components/ImageFramer'
 import { useAuth } from '../context/AuthContext'
-import { Plus, Pencil, Trash2, Search, X, Upload, ImagePlus, ChevronDown, ChevronUp, Check, MapPin, Building2, DollarSign, Calendar, Car, Tag, Star, ZoomIn, ChevronLeft, ChevronRight, Navigation, MessageSquare, Phone, Eye, Bookmark, Users as UsersIcon } from 'lucide-react'
+import { Plus, Pencil, Trash2, Search, X, Upload, ImagePlus, ChevronDown, ChevronUp, Check, MapPin, Building2, DollarSign, Calendar, Car, Tag, Star, ZoomIn, ChevronLeft, ChevronRight, Navigation, MessageSquare, Phone, Eye, Bookmark, Move, Users as UsersIcon } from 'lucide-react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { typeLabel } from '../lib/propertyTypes'
@@ -735,7 +735,15 @@ export default function Properties() {
                   {/* Thumbnail strip — click a photo to make it the cover */}
                   {detail.images.length > 1 && (
                     <div className="bg-gray-50 border-b border-gray-100 p-2.5">
-                      <p className="text-[10px] text-gray-400 mb-1.5">Click a photo to preview and reframe it</p>
+                      <p className="text-[10px] text-gray-400 mb-1.5">
+                        Click a photo to preview and reframe it.
+                        {' '}
+                        {/* The cover is what shows large on the site, so call
+                            out when it's the one still using the default. */}
+                        {positionFor(detail.image_positions, detail.images[0]) === CENTER
+                          ? <span className="text-amber-600">The cover photo is still centred.</span>
+                          : null}
+                      </p>
                       <div className="flex gap-2 overflow-x-auto">
                         {detail.images.map((url: string, i: number) => (
                           <button
@@ -758,6 +766,17 @@ export default function Properties() {
                             {i === 0 && (
                               <span className="absolute inset-x-0 bottom-0 bg-[#3ECF8E] text-white text-[9px] font-semibold text-center py-0.5">
                                 Cover
+                              </span>
+                            )}
+                            {/* Which photos you've actually framed isn't
+                                otherwise visible, and framing the wrong one
+                                looks identical to the feature not working. */}
+                            {positionFor(detail.image_positions, url) !== CENTER && (
+                              <span
+                                title="Custom framing"
+                                className="absolute top-1 right-1 w-4 h-4 rounded-full bg-gray-900/70 text-white flex items-center justify-center"
+                              >
+                                <Move size={9} />
                               </span>
                             )}
                           </button>

@@ -123,7 +123,12 @@ export default function ImageFramer({ url, value, onChange, saving, className = 
         tabIndex={canDrag ? 0 : -1}
         role="group"
         aria-label="Drag to reposition the photo"
-        className={`relative h-72 w-full overflow-hidden select-none touch-none outline-none ${
+        // 16:9 deliberately, not a fixed height: it's within a couple of
+        // percent of both the web detail hero (~1.72:1) and the card's main
+        // tile (~1.76:1). A frame of a different shape would let you drag
+        // along an axis that has no slack on the real site, so the framing
+        // you picked here would silently do nothing there.
+        className={`relative aspect-[16/9] w-full overflow-hidden select-none touch-none outline-none ${
           canDrag ? (dragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'
         } focus-visible:ring-2 focus-visible:ring-[#3ECF8E] focus-visible:ring-inset`}
       >
