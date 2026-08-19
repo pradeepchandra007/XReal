@@ -45,7 +45,7 @@ export default function TypeChips({ selected, onSelect, className = '' }: Props)
             aria-pressed={active}
             className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-sm font-semibold transition-all ${
               active
-                ? 'border-transparent chip-active'
+                ? 'chip-active'
                 : 'bg-white border-border text-secondary hover:border-primary/30 hover:text-body'
             }`}
             style={
@@ -56,6 +56,9 @@ export default function TypeChips({ selected, onSelect, className = '' }: Props)
                     // the alpha suffixes are hex opacity — 1F ≈ 12%, 4D ≈ 30%,
                     // 40 ≈ 25% — so the sweep stays a glint, not a flash.
                     backgroundColor: `${color}1F`,
+                    // Border at ~40% so it defines the edge without competing
+                    // with the label, which sits at full strength.
+                    borderColor: `${color}66`,
                     '--chip-tint': `${color}1F`,
                     '--chip-glow': `${color}4D`,
                     '--chip-shadow': `${color}40`,
