@@ -283,10 +283,17 @@ export default function Listings() {
 
       {/* Type chips — same row as the home page, so the two pages filter the
           same way. Multi-select here: clicking toggles, All clears. */}
+      {/* Equal margins top and bottom so the row sits centred in the gap
+          between the search bar and the grid. The header above uses mb-3,
+          which collapses into this mt-4.
+
+          Horizontal centring is md-and-up only: the row scrolls sideways when
+          the chips don't fit, and centring an overflowing flex row pushes its
+          left end out of reach with no way to scroll back. */}
       <TypeChips
         selected={selectedTypes}
         onSelect={v => (v === null ? setSelectedTypes([]) : toggleType(v))}
-        className="mb-6 -mt-2"
+        className="my-4 md:justify-center"
       />
 
       {/* Active filter pills. Search terms aren't here — they live inside the
