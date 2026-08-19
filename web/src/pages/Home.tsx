@@ -26,6 +26,17 @@ function mostCommon(values: (string | undefined | null)[]): string | null {
 }
 
 
+/**
+ * Lowercase a chip label for use mid-sentence, leaving acronyms alone —
+ * "Plots around ORR" must not become "plots around orr".
+ */
+function lowerKeepingAcronyms(label: string): string {
+  return label
+    .split(' ')
+    .map(w => (w.length > 1 && w === w.toUpperCase() ? w : w.toLowerCase()))
+    .join(' ')
+}
+
 /** Ask AI in the hero — temporarily off; the AI Search tab is still live. */
 const SHOW_ASK_AI = false
 
@@ -265,15 +276,34 @@ export default function Home() {
           )}
 
           {!loading && featured.length > 0 && (
-            <div className="flex justify-center mt-8">
+            <div className="flex flex-wrap justify-center items-center gap-3 mt-8">
+              {/* With a type selected, the unfiltered link stays available —
+                  otherwise picking a chip quietly removes the only way to
+                  browse everything. */}
               <button
-                onClick={() => navigate(
-                  activeType === 'all' ? '/listings' : `/listings?type=${activeType}`
-                )}
+                onClick={() => navigate('/listings')}
                 className="flex items-center gap-2 bg-white hover:bg-surface2 border border-border text-body font-semibold px-6 py-3 rounded-xl transition-colors"
               >
                 View All Listings <ArrowRight size={16} />
               </button>
+
+              {activeType !== 'all' && (() => {
+                const chip = TYPE_CHIPS.find(t => t.value === activeType)
+                if (!chip) return null
+                return (
+                  <button
+                    onClick={() => navigate(`/listings?type=${activeType}`)}
+                    // Carries the chip's own colour, so the link reads as
+                    // belonging to the selection rather than a second generic
+                    // button sitting next to the first.
+                    style={{ backgroundColor: chip.color }}
+                    className="flex items-center gap-2 text-white font-semibold px-6 py-3 rounded-xl transition-opacity hover:opacity-90"
+                  >
+                    <chip.icon size={16} />
+                    View all {lowerKeepingAcronyms(chip.label)} <ArrowRight size={16} />
+                  </button>
+                )
+              })()}
             </div>
           )}
         </section>
