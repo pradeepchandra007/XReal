@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { SlidersHorizontal, X, MapPin } from 'lucide-react'
 import SearchBar from '../components/SearchBar'
+import TypeChips from '../components/TypeChips'
 import { supabase } from '../lib/supabase'
 import { PageSpinner } from '../components/Spinner'
 import { typeLabel } from '../lib/propertyTypes'
@@ -13,7 +14,6 @@ import type { Property } from '../types'
 const PAGE_SIZE = 12
 const RADIUS_OPTIONS = [5, 10, 25]
 const DEFAULT_RADIUS_KM = 10
-const TYPES = ['apartment', 'house', 'villa', 'land', 'orr_plot', 'commercial']
 const PRICE_RANGES = [
   { label: 'Under ₹25L',   min: 0,          max: 2500000 },
   { label: '₹25L – ₹50L', min: 2500000,     max: 5000000 },
@@ -297,13 +297,21 @@ export default function Listings() {
         </div>
       </div>
 
+      {/* Type chips — same row as the home page, so the two pages filter the
+          same way. Multi-select here: clicking toggles, All clears. */}
+      <TypeChips
+        selected={selectedTypes}
+        onSelect={v => (v === null ? setSelectedTypes([]) : toggleType(v))}
+        className="mb-6 -mt-2"
+      />
+
       {/* Active filter pills. Search terms aren't here — they live inside the
           search field itself as tokens. */}
       {hasFilters && (
         <div className="flex flex-wrap items-center gap-2 mb-6 -mt-2">
           {selectedTypes.map(t => (
-            <span key={t} className="flex items-center gap-1.5 bg-primary/10 text-primaryDk border border-primary/20 rounded-full px-3 py-1 text-sm font-medium capitalize">
-              {t}
+            <span key={t} className="flex items-center gap-1.5 bg-primary/10 text-primaryDk border border-primary/20 rounded-full px-3 py-1 text-sm font-medium">
+              {typeLabel(t)}
               <button onClick={() => toggleType(t)} className="hover:text-primary"><X size={13} /></button>
             </span>
           ))}
@@ -331,19 +339,6 @@ export default function Listings() {
       {/* Filter panel */}
       {showFilters && (
         <div className="bg-white border border-border rounded-2xl p-6 mb-8 grid grid-cols-1 md:grid-cols-3 gap-6 shadow-sm">
-          <div>
-            <p className="text-xs font-semibold text-secondary uppercase tracking-wider mb-3">Property Type</p>
-            <div className="flex flex-wrap gap-2">
-              {TYPES.map(t => (
-                <button key={t} onClick={() => toggleType(t)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border ${
-                    selectedTypes.includes(t) ? 'bg-primary border-primary text-white' : 'border-border text-secondary hover:text-body bg-white'
-                  }`}>
-                  {typeLabel(t)}
-                </button>
-              ))}
-            </div>
-          </div>
           <div>
             <p className="text-xs font-semibold text-secondary uppercase tracking-wider mb-3">Listing Type</p>
             <div className="flex gap-2">

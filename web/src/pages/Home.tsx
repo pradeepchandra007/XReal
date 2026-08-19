@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, Briefcase, Building, House, Landmark, LayoutGrid, Map as MapIcon, Phone, Sparkles, Trees } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import TypeChips, { TYPE_CHIPS } from '../components/TypeChips'
 import { PageSpinner } from '../components/Spinner'
 import { useAuth } from '../context/AuthContext'
 import PropertyCard from '../components/PropertyCard'
@@ -24,15 +25,6 @@ function mostCommon(values: (string | undefined | null)[]): string | null {
   return best
 }
 
-const TYPES = [
-  { value: 'all',       label: 'All',        icon: LayoutGrid, color: '#3ECF8E' },
-  { value: 'apartment', label: 'Apartments', icon: Building,  color: '#3ECF8E' },
-  { value: 'house',     label: 'Houses',     icon: House,     color: '#E84393' },
-  { value: 'orr_plot',  label: 'Plots around ORR', icon: MapIcon, color: '#7C5CFF' },
-  { value: 'villa',     label: 'Villas',     icon: Landmark,  color: '#F0B429' },
-  { value: 'land',      label: 'Land',       icon: Trees,     color: '#3D9CF5' },
-  { value: 'commercial', label: 'Commercial', icon: Briefcase, color: '#8B5CF6' },
-]
 
 /** Ask AI in the hero — temporarily off; the AI Search tab is still live. */
 const SHOW_ASK_AI = false
@@ -229,28 +221,11 @@ export default function Home() {
             </div>
 
             <div className="flex items-center gap-3 min-w-0">
-              {/* Type filter */}
-              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-                {TYPES.map(({ value, label, icon: Icon, color }) => {
-                  const active = activeType === value
-                  return (
-                    <button
-                      key={value}
-                      onClick={() => setActiveType(value)}
-                      aria-pressed={active}
-                      className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-sm font-semibold transition-all ${
-                        active
-                          ? 'border-transparent'
-                          : 'bg-white border-border text-secondary hover:border-primary/30 hover:text-body'
-                      }`}
-                      style={active ? { backgroundColor: `${color}1F`, color } : undefined}
-                    >
-                      <Icon size={14} style={active ? undefined : { color }} />
-                      {label}
-                    </button>
-                  )
-                })}
-              </div>
+              {/* Type filter — single-select here; Listings allows several */}
+              <TypeChips
+                selected={activeType === 'all' ? [] : [activeType]}
+                onSelect={v => setActiveType(v ?? 'all')}
+              />
 
               <button
                 onClick={() => navigate(
@@ -268,7 +243,7 @@ export default function Home() {
             <div className="text-center py-16 text-secondary">
               {activeType === 'all'
                 ? 'No listings yet.'
-                : `No ${TYPES.find(t => t.value === activeType)?.label.toLowerCase()} listed yet.`}
+                : `No ${TYPE_CHIPS.find(t => t.value === activeType)?.label.toLowerCase() ?? 'matching'} listed yet.`}
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
