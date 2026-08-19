@@ -59,6 +59,52 @@ body {
   box-shadow: 0 2px 10px var(--chip-shadow);
 }
 
+/* Dual-thumb price slider. Two range inputs are stacked on one track, so the
+   inputs themselves must not swallow clicks — only their thumbs do. The
+   global `input` rules below would otherwise give these a border, padding and
+   a white background, hence the explicit resets. */
+.range-dual {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: none !important;
+  background: transparent;
+  pointer-events: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.range-dual:focus { outline: none; }
+
+.range-dual::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  pointer-events: auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 2px solid #3ECF8E;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  cursor: grab;
+}
+.range-dual::-webkit-slider-thumb:active { cursor: grabbing; }
+.range-dual:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgba(62, 207, 142, 0.35); }
+
+.range-dual::-moz-range-thumb {
+  pointer-events: auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 2px solid #3ECF8E;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  cursor: grab;
+}
+.range-dual::-moz-range-track { background: transparent; border: none; }
+
 /* Motion can be uncomfortable or distracting — keep the colour, drop the sweep */
 @media (prefers-reduced-motion: reduce) {
   .ai-nav,

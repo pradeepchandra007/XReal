@@ -3,6 +3,8 @@ import { useSearchParams } from 'react-router-dom'
 import { SlidersHorizontal, X, MapPin } from 'lucide-react'
 import SearchBar from '../components/SearchBar'
 import TypeChips from '../components/TypeChips'
+import PriceRangeSlider from '../components/PriceRangeSlider'
+import type { PriceRange } from '../components/PriceRangeSlider'
 import { supabase } from '../lib/supabase'
 import { PageSpinner } from '../components/Spinner'
 import { typeLabel } from '../lib/propertyTypes'
@@ -14,13 +16,6 @@ import type { Property } from '../types'
 const PAGE_SIZE = 12
 const RADIUS_OPTIONS = [5, 10, 25]
 const DEFAULT_RADIUS_KM = 10
-const PRICE_RANGES = [
-  { label: 'Under ₹25L',   min: 0,          max: 2500000 },
-  { label: '₹25L – ₹50L', min: 2500000,     max: 5000000 },
-  { label: '₹50L – ₹1Cr', min: 5000000,     max: 10000000 },
-  { label: '₹1Cr – ₹3Cr', min: 10000000,    max: 30000000 },
-  { label: '₹3Cr+',        min: 30000000,    max: 999999999 },
-]
 
 export default function Listings() {
   const { user } = useAuth()
@@ -40,7 +35,7 @@ export default function Listings() {
   const [selectedTypes, setSelectedTypes] = useState<string[]>(params.get('type') ? [params.get('type')!] : [])
   const [listingType, setListingType] = useState(params.get('listing') ?? '')
   const [condition, setCondition] = useState('')   // '' | 'new' | 'resale'
-  const [priceRange, setPriceRange] = useState<null | typeof PRICE_RANGES[0]>(null)
+  const [priceRange, setPriceRange] = useState<PriceRange | null>(null)
   const [radiusKm, setRadiusKm] = useState(DEFAULT_RADIUS_KM)
   const [nearby, setNearby] = useState<Array<Property & { _distanceKm: number }>>([])
   const [nearbyLoading, setNearbyLoading] = useState(false)
@@ -330,19 +325,12 @@ export default function Listings() {
         <div className="bg-white border border-border rounded-2xl p-6 mb-8 shadow-sm">
           <div>
             <p className="text-xs font-semibold text-secondary uppercase tracking-wider mb-3">Price Range</p>
-            <div className="flex flex-wrap gap-2">
-              {PRICE_RANGES.map(r => (
-                <button key={r.label} onClick={() => setPriceRange(priceRange?.label === r.label ? null : r)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border ${
-                    priceRange?.label === r.label ? 'bg-primary border-primary text-white' : 'border-border text-secondary hover:text-body bg-white'
-                  }`}>
-                  {r.label}
-                </button>
-              ))}
+            <div className="max-w-md">
+              <PriceRangeSlider value={priceRange} onChange={setPriceRange} />
             </div>
           </div>
           {hasFilters && (
-            <div className="md:col-span-3 flex justify-end">
+            <div className="flex justify-end mt-4">
               <button onClick={clearFilters} className="flex items-center gap-1 text-xs text-secondary hover:text-body">
                 <X size={12} /> Clear filters
               </button>
