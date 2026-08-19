@@ -105,6 +105,9 @@ export default function PropertyDetailScreen() {
   const [imgIndex, setImgIndex] = useState(0);
   const [viewerIndex, setViewerIndex] = useState(0);
   const [showViewer, setShowViewer] = useState(false);
+  // Tapping a carousel photo opens the grid first; the full-screen viewer is a
+  // second step from there, so closing it returns to the grid.
+  const [showGallery, setShowGallery] = useState(false);
   const viewerRef = useRef<FlatList>(null);
   const { savedIds, toggleSaved } = usePropertyStore();
   const { user } = useAuthStore();
@@ -192,7 +195,7 @@ export default function PropertyDetailScreen() {
             }
           >
             {property.images.map((uri, i) => (
-              <TouchableOpacity key={i} activeOpacity={0.95} onPress={() => { setViewerIndex(i); setShowViewer(true); }}>
+              <TouchableOpacity key={i} activeOpacity={0.95} onPress={() => setShowGallery(true)}>
                 {/* overflow:'hidden' clips the zoom — a scaled photo would
                     otherwise bleed into the neighbouring carousel pages. */}
                 <View style={styles.carouselImg}>
@@ -344,8 +347,67 @@ export default function PropertyDetailScreen() {
         </TouchableOpacity>
       </View>
 
+      {/* Photo gallery — the step between the listing and a single photo.
+          The first image spans both columns so the grid doesn't read as a
+          uniform wall of interiors. */}
+      <Modal visible={showGallery} animationType="slide" onRequestClose={() => setShowGallery(false)}>
+        <SafeAreaView style={styles.galleryBg} edges={['top']}>
+          <View style={styles.galleryHeader}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.galleryTitle} numberOfLines={1}>{property?.title}</Text>
+              <Text style={styles.gallerySub}>{property?.images.length ?? 0} photos</Text>
+            </View>
+            <TouchableOpacity onPress={() => setShowGallery(false)} style={styles.galleryClose} hitSlop={8}>
+              <Ionicons name="close" size={22} color={Colors.textSecondary} />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.galleryGrid}>
+            {(property?.images ?? []).map((uri, i) => (
+              <TouchableOpacity
+                key={i}
+                activeOpacity={0.9}
+                onPress={() => { setViewerIndex(i); setShowViewer(true); }}
+                style={[styles.galleryCell, i === 0 && styles.galleryCellWide]}
+              >
+                <Image
+                  source={{ uri }}
+                  style={styles.galleryImg}
+                  contentFit="cover"
+                  contentPosition={nativeFrameStyle(property?.image_positions, uri).contentPosition}
+                  transition={200}
+                />
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+
+          {/* Pinned so the agent stays reachable while browsing photos */}
+          <View style={styles.galleryBar}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.galleryBarPrice} numberOfLines={1}>
+                {property ? formatPrice(property.price, property.priceUnit, property.listingType) : ''}
+              </Text>
+              <Text style={styles.gallerySub} numberOfLines={1}>{property?.city}</Text>
+            </View>
+            {!!callNumber && (
+              <TouchableOpacity style={styles.galleryBtn} onPress={() => Linking.openURL(`tel:${callNumber}`)}>
+                <Ionicons name="call" size={15} color="#fff" />
+                <Text style={styles.galleryBtnText}>Call</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
+              style={styles.galleryBtn}
+              onPress={() => property && openWhatsApp(property, user?.id ?? null)}
+            >
+              <Ionicons name="logo-whatsapp" size={16} color="#fff" />
+              <Text style={styles.galleryBtnText}>Interest</Text>
+            </TouchableOpacity>
+          </View>
+        </SafeAreaView>
+      </Modal>
+
       {/* Image Viewer */}
-      <Modal visible={showViewer} animationType="fade" statusBarTranslucent>
+      <Modal visible={showViewer} animationType="fade" statusBarTranslucent onRequestClose={() => setShowViewer(false)}>
         <View style={styles.viewerBg}>
           <StatusBar hidden />
           <FlatList
@@ -432,6 +494,41 @@ const styles = StyleSheet.create({
   loading: { color: Colors.textSecondary, fontSize: 16 },
   imgCarousel: { height: 280, position: 'relative' },
   carouselImg: { width, height: 280, overflow: 'hidden' },
+
+  // ── Photo gallery ──────────────────────────────────────────────────────────
+  galleryBg: { flex: 1, backgroundColor: Colors.background },
+  galleryHeader: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    paddingHorizontal: 16, paddingVertical: 12,
+    borderBottomWidth: 1, borderBottomColor: Colors.border,
+    backgroundColor: Colors.surface,
+  },
+  galleryTitle: { fontSize: 15, fontWeight: '700', color: Colors.textPrimary },
+  gallerySub: { fontSize: 12, color: Colors.textMuted },
+  galleryClose: { padding: 4 },
+  galleryGrid: {
+    flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 12,
+  },
+  // Two columns: half the width minus the gap and the container padding
+  galleryCell: {
+    width: (width - 24 - 8) / 2, aspectRatio: 4 / 3,
+    borderRadius: 12, overflow: 'hidden', backgroundColor: Colors.surface2,
+  },
+  galleryCellWide: { width: width - 24, aspectRatio: 16 / 9 },
+  galleryImg: { width: '100%', height: '100%' },
+  galleryBar: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    paddingHorizontal: 16, paddingVertical: 10, paddingBottom: 22,
+    borderTopWidth: 1, borderTopColor: Colors.border,
+    backgroundColor: Colors.surface,
+  },
+  galleryBarPrice: { fontSize: 16, fontWeight: '800', color: Colors.primary },
+  galleryBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: '#25D366',
+    paddingHorizontal: 14, paddingVertical: 9, borderRadius: 12,
+  },
+  galleryBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' },
   carouselFill: { width: '100%', height: '100%' },
   dots: { position: 'absolute', bottom: 12, alignSelf: 'center', flexDirection: 'row', gap: 6 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.5)' },
