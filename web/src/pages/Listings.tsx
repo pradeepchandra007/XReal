@@ -270,13 +270,13 @@ export default function Listings() {
           <button
             onClick={() => setShowFilters(f => !f)}
             className={`flex items-center gap-2 px-4 h-10 rounded-lg border text-sm font-medium transition-colors shrink-0 ${
-              showFilters || selectedTypes.length || listingType || condition || priceRange
+              showFilters || priceRange
                 ? 'bg-primary border-primary text-white'
                 : 'border-border text-secondary hover:text-body bg-white'
             }`}
           >
             <SlidersHorizontal size={15} />
-            Filters{selectedTypes.length || listingType || condition || priceRange ? ' •' : ''}
+            Price{priceRange ? ' •' : ''}
           </button>
         </div>
       </div>
@@ -327,37 +327,11 @@ export default function Listings() {
         </div>
       )}
 
-      {/* Filter panel */}
+      {/* Price panel. Condition has its own chip row above and the nearby
+          radius is controlled from the Nearby section, so price is the only
+          filter left that needs a panel. */}
       {showFilters && (
-        <div className="bg-white border border-border rounded-2xl p-6 mb-8 grid grid-cols-1 md:grid-cols-3 gap-6 shadow-sm">
-          <div>
-            <p className="text-xs font-semibold text-secondary uppercase tracking-wider mb-3">Listing Type</p>
-            <div className="flex gap-2">
-              {['sale', 'lease'].map(lt => (
-                <button key={lt} onClick={() => setListingType(listingType === lt ? '' : lt)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors border ${
-                    listingType === lt ? 'bg-primary border-primary text-white' : 'border-border text-secondary hover:text-body bg-white'
-                  }`}>
-                  For {lt}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div>
-            <p className="text-xs font-semibold text-secondary uppercase tracking-wider mb-3">Property Condition</p>
-            <div className="flex gap-2">
-              {/* '' is the All state — an explicit option is clearer than
-                  expecting people to click the active chip to unset it */}
-              {[{ value: '', label: 'All' }, { value: 'new', label: 'Brand New' }, { value: 'resale', label: 'Resale' }].map(c => (
-                <button key={c.value || 'all'} onClick={() => setCondition(c.value)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border ${
-                    condition === c.value ? 'bg-primary border-primary text-white' : 'border-border text-secondary hover:text-body bg-white'
-                  }`}>
-                  {c.label}
-                </button>
-              ))}
-            </div>
-          </div>
+        <div className="bg-white border border-border rounded-2xl p-6 mb-8 shadow-sm">
           <div>
             <p className="text-xs font-semibold text-secondary uppercase tracking-wider mb-3">Price Range</p>
             <div className="flex flex-wrap gap-2">
@@ -371,21 +345,6 @@ export default function Listings() {
               ))}
             </div>
           </div>
-          {queries.length > 0 && (
-            <div>
-              <p className="text-xs font-semibold text-secondary uppercase tracking-wider mb-3">Nearby Radius</p>
-              <div className="flex gap-2">
-                {RADIUS_OPTIONS.map(r => (
-                  <button key={r} onClick={() => setRadiusKm(r)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border ${
-                      radiusKm === r ? 'bg-primary border-primary text-white' : 'border-border text-secondary hover:text-body bg-white'
-                    }`}>
-                    {r} km
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
           {hasFilters && (
             <div className="md:col-span-3 flex justify-end">
               <button onClick={clearFilters} className="flex items-center gap-1 text-xs text-secondary hover:text-body">
