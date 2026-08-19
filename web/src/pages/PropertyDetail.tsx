@@ -84,6 +84,10 @@ export default function PropertyDetail() {
   const [loading, setLoading] = useState(true)
   const [isSaved, setIsSaved] = useState(false)
   const [lightbox, setLightbox] = useState<number | null>(null)
+  // Clicking a photo opens the full gallery first; the lightbox is a second
+  // step from there. Two layers, so closing the lightbox returns to the
+  // gallery rather than dumping you back on the page.
+  const [gallery, setGallery] = useState(false)
   const [calling, setCalling] = useState(false)
   const [showContact, setShowContact] = useState(false)
   const [agentName, setAgentName] = useState<string | null>(null)
@@ -188,11 +192,27 @@ export default function PropertyDetail() {
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'ArrowRight') setLightbox(i => i !== null ? Math.min(i + 1, images.length - 1) : null)
       if (e.key === 'ArrowLeft')  setLightbox(i => i !== null ? Math.max(i - 1, 0) : null)
+      // Escape peels back one layer at a time rather than closing everything
       if (e.key === 'Escape')     setLightbox(null)
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
   }, [lightbox, images.length])
+
+  useEffect(() => {
+    if (!gallery || lightbox !== null) return
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') setGallery(false) }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [gallery, lightbox])
+
+  // Both overlays scroll their own content, so the page behind them shouldn't
+  useEffect(() => {
+    if (!gallery && lightbox === null) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = prev }
+  }, [gallery, lightbox])
 
   if (loading) return (
     <div className="max-w-5xl mx-auto px-4 py-16">
@@ -210,13 +230,13 @@ export default function PropertyDetail() {
       {/* Image gallery */}
       {images.length > 0 && (
         <div className="mb-8 rounded-2xl overflow-hidden h-96 flex gap-1 cursor-pointer shadow-sm">
-          <div className="flex-[2] relative group overflow-hidden" onClick={() => setLightbox(0)}>
+          <div className="flex-[2] relative group overflow-hidden" onClick={() => setGallery(true)}>
             <img src={images[0]} alt={property.title} className="w-full h-full object-cover group-hover:brightness-95 transition-all" style={frameStyle(property.image_positions, images[0])} />
           </div>
           {images.length > 1 && (
             <div className="flex-1 flex flex-col gap-1">
               {images.slice(1, 3).map((img, i) => (
-                <div key={i} className="flex-1 relative group overflow-hidden" onClick={() => setLightbox(i + 1)}>
+                <div key={i} className="flex-1 relative group overflow-hidden" onClick={() => setGallery(true)}>
                   <img src={img} alt="" className="w-full h-full object-cover group-hover:brightness-95 transition-all" style={frameStyle(property.image_positions, img)} />
                   {i === 1 && images.length > 3 && (
                     <div className="absolute inset-0 bg-black/40 flex items-center justify-center group-hover:bg-black/50 transition-colors">
@@ -411,6 +431,78 @@ export default function PropertyDetail() {
                 </div>
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Photo gallery — the step between the listing and a single photo.
+          Mosaic rather than a uniform grid: every third image spans the full
+          width, which keeps a wall of interiors from reading as wallpaper. */}
+      {gallery && (
+        <div className="fixed inset-0 bg-white z-40 overflow-y-auto">
+          <div className="sticky top-0 bg-white/95 backdrop-blur border-b border-border z-10">
+            <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
+              <div className="min-w-0">
+                <p className="text-body font-bold text-sm truncate">{property.title}</p>
+                <p className="text-muted text-xs">{images.length} photos</p>
+              </div>
+              <button
+                onClick={() => setGallery(false)}
+                aria-label="Close gallery"
+                className="p-2 rounded-lg hover:bg-surface2 text-secondary hover:text-body transition-colors shrink-0"
+              >
+                <X size={20} />
+              </button>
+            </div>
+          </div>
+
+          {/* Three columns on desktop so several photos are visible at once —
+              at two columns the lead image filled the viewport and everything
+              else was below the fold. Only the first gets extra width. */}
+          <div className="max-w-5xl mx-auto px-4 py-4 grid grid-cols-2 md:grid-cols-3 gap-3">
+            {images.map((img, i) => (
+              <button
+                key={i}
+                onClick={() => setLightbox(i)}
+                className={`relative group overflow-hidden rounded-xl bg-surface2 ${
+                  i === 0 ? 'col-span-2 aspect-[16/9]' : 'aspect-[4/3]'
+                }`}
+              >
+                <img
+                  src={img}
+                  alt={`${property.title} — photo ${i + 1}`}
+                  loading="lazy"
+                  className="w-full h-full object-cover group-hover:brightness-95 transition-all"
+                  style={frameStyle(property.image_positions, img)}
+                />
+              </button>
+            ))}
+          </div>
+
+          {/* Contact bar, pinned so the agent is reachable while browsing —
+              the gallery is where people spend the most time on a listing. */}
+          <div className="sticky bottom-0 bg-white/95 backdrop-blur border-t border-border">
+            <div className="max-w-5xl mx-auto px-4 py-3 flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-body font-semibold text-sm truncate">{agentName ?? 'Sonthillu'}</p>
+                <p className="text-muted text-xs truncate">{formatPrice(property.price, property.price_unit)}</p>
+              </div>
+              {callNumber && (
+                <button
+                  onClick={handleCall}
+                  className="flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#1FB855] text-white px-4 py-2 rounded-xl font-bold text-sm transition-colors shrink-0"
+                >
+                  <Phone size={15} /> Call
+                </button>
+              )}
+              <button
+                onClick={() => openWhatsApp(property, user?.id ?? null)}
+                className="flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#1FB855] text-white px-4 py-2 rounded-xl font-bold text-sm transition-colors shrink-0"
+              >
+                <WhatsAppIcon size={16} />
+                <span className="hidden sm:inline">Register Interest</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
