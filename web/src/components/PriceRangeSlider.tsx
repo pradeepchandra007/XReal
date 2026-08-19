@@ -38,6 +38,13 @@ export function labelFor(loIdx: number, hiIdx: number): string {
   return `${formatStop(STOPS[loIdx])} – ${formatStop(STOPS[hiIdx])}`
 }
 
+/** Nearest stop index for a rupee value — used to restore state from a URL. */
+export function indexOfStop(n: number, fallback: number): number {
+  if (!Number.isFinite(n)) return LAST
+  const i = STOPS.findIndex(s => s >= n)
+  return i === -1 ? LAST : i < 0 ? fallback : i
+}
+
 interface Props {
   value: PriceRange | null
   /** null means "no price filter" — emitted when the full range is selected. */
@@ -55,12 +62,14 @@ export default function PriceRangeSlider({ value, onChange }: Props) {
   const [lo, setLo] = useState(0)
   const [hi, setHi] = useState(LAST)
 
-  // Follow external resets (Clear all, or the × on the pill)
+  // Follow the value from outside — a reset (Clear all, or the × on the pill)
+  // but also a range restored from the URL on mount, which would otherwise
+  // leave the thumbs at their defaults while the label said otherwise.
   useEffect(() => {
-    if (value) return
-    setLo(0)
-    setHi(LAST)
-  }, [value])
+    if (!value) { setLo(0); setHi(LAST); return }
+    setLo(indexOfStop(value.min, 0))
+    setHi(indexOfStop(value.max, LAST))
+  }, [value?.min, value?.max])
 
   const emit = (nextLo: number, nextHi: number) => {
     const full = nextLo === 0 && nextHi === LAST

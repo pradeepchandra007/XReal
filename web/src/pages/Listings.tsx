@@ -4,6 +4,7 @@ import { SlidersHorizontal, X, MapPin } from 'lucide-react'
 import SearchBar from '../components/SearchBar'
 import TypeChips from '../components/TypeChips'
 import PriceRangeSlider from '../components/PriceRangeSlider'
+import { labelFor, indexOfStop } from '../components/PriceRangeSlider'
 import type { PriceRange } from '../components/PriceRangeSlider'
 import { supabase } from '../lib/supabase'
 import { PageSpinner } from '../components/Spinner'
@@ -19,7 +20,7 @@ const DEFAULT_RADIUS_KM = 10
 
 export default function Listings() {
   const { user } = useAuth()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const [properties, setProperties] = useState<Property[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(0)
@@ -30,12 +31,20 @@ export default function Listings() {
   const [showFilters, setShowFilters] = useState(false)
   const sentinelRef = useRef<HTMLDivElement>(null)
 
-  const [queries, setQueries] = useState<string[]>(params.get('q') ? [params.get('q')!] : [])
+  // Every filter is seeded from the URL. That's what makes them survive
+  // navigating into a listing and back — this component unmounts, so React
+  // state alone is gone by the time you return.
+  const [queries, setQueries] = useState<string[]>(params.getAll('q'))
   const [searchInput, setSearchInput] = useState('')
-  const [selectedTypes, setSelectedTypes] = useState<string[]>(params.get('type') ? [params.get('type')!] : [])
+  const [selectedTypes, setSelectedTypes] = useState<string[]>(params.getAll('type'))
   const [listingType, setListingType] = useState(params.get('listing') ?? '')
-  const [condition, setCondition] = useState('')   // '' | 'new' | 'resale'
-  const [priceRange, setPriceRange] = useState<PriceRange | null>(null)
+  const [condition, setCondition] = useState(params.get('condition') ?? '')   // '' | 'new' | 'resale'
+  const [priceRange, setPriceRange] = useState<PriceRange | null>(() => {
+    const min = Number(params.get('pmin'))
+    const max = Number(params.get('pmax'))
+    if (!params.get('pmin') || !params.get('pmax')) return null
+    return { min, max, label: labelFor(indexOfStop(min, 0), indexOfStop(max, 11)) }
+  })
   const [radiusKm, setRadiusKm] = useState(DEFAULT_RADIUS_KM)
   const [nearby, setNearby] = useState<Array<Property & { _distanceKm: number }>>([])
   const [nearbyLoading, setNearbyLoading] = useState(false)
@@ -45,13 +54,23 @@ export default function Listings() {
   // it's needed.
   const [nearbyCentres, setNearbyCentres] = useState<Array<{ term: string; coords: { lat: number; lng: number } }>>([])
 
-  // Sync from URL params on navigation
+  // Mirror the filters into the URL. `replace` rather than push, so a chip
+  // click doesn't add a history entry — otherwise Back would step through
+  // every filter change instead of leaving the page. The current entry still
+  // carries the params, which is what restores them on the way back.
   useEffect(() => {
-    if (params.get('q')) setQueries([params.get('q')!])
-    if (params.get('type')) setSelectedTypes([params.get('type')!])
-    // Set by the home page's Buy/Lease toggle
-    if (params.get('listing')) setListingType(params.get('listing')!)
-  }, [params.get('q'), params.get('type'), params.get('listing')])
+    const next = new URLSearchParams()
+    queries.forEach(q => next.append('q', q))
+    selectedTypes.forEach(t => next.append('type', t))
+    if (listingType) next.set('listing', listingType)
+    if (condition) next.set('condition', condition)
+    if (priceRange) {
+      next.set('pmin', String(priceRange.min))
+      next.set('pmax', String(priceRange.max))
+    }
+    // Only write when something actually differs, or this loops
+    if (next.toString() !== params.toString()) setParams(next, { replace: true })
+  }, [queries, selectedTypes, listingType, condition, priceRange])
 
   // Radius is a refinement of one search, not a sticky preference — widening
   // to 25km for one area shouldn't silently still apply to the next search.
