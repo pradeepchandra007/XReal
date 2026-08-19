@@ -37,9 +37,32 @@ body {
 .ai-nav:hover { box-shadow: 0 3px 16px rgba(124, 92, 255, 0.5); }
 .ai-nav-active { box-shadow: 0 0 0 2px rgba(255,255,255,0.9), 0 3px 16px rgba(124, 92, 255, 0.55); }
 
-/* Motion can be uncomfortable or distracting — keep the gradient, drop the sweep */
+/* Selected type chip — the same slow sweep as the AI pill, but built from the
+   chip's own colour (passed in as custom properties) so each property type
+   keeps its identity instead of all going blue. */
+@keyframes chip-shine {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+.chip-active {
+  background-image: linear-gradient(
+    110deg,
+    var(--chip-tint) 0%,
+    var(--chip-tint) 35%,
+    var(--chip-glow) 50%,
+    var(--chip-tint) 65%,
+    var(--chip-tint) 100%
+  );
+  background-size: 200% 100%;
+  animation: chip-shine 3.5s linear infinite;
+  box-shadow: 0 2px 10px var(--chip-shadow);
+}
+
+/* Motion can be uncomfortable or distracting — keep the colour, drop the sweep */
 @media (prefers-reduced-motion: reduce) {
-  .ai-nav { animation: none; }
+  .ai-nav,
+  .chip-active { animation: none; }
 }
 
 input, textarea, select {
