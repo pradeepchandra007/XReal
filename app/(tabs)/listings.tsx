@@ -192,23 +192,8 @@ export default function ListingsScreen() {
         />
       </View>
 
-      {/* Surfaced here rather than only inside the filter sheet — new vs resale
-          is the split people sort by first, so it shouldn't need two taps. */}
-      <View style={styles.conditionRow}>
-        {[{ value: undefined, label: 'All' }, { value: 'new' as const, label: 'Brand New' }, { value: 'resale' as const, label: 'Resale' }].map(c => {
-          const active = filters.condition === c.value;
-          return (
-            <TouchableOpacity
-              key={c.label}
-              onPress={() => loadProperties({ ...filters, condition: c.value, queries })}
-              style={[styles.conditionChip, active && styles.conditionChipActive]}
-              activeOpacity={0.8}
-            >
-              <Text style={[styles.conditionChipText, active && styles.conditionChipTextActive]}>{c.label}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      {/* New vs resale lives in the filter sheet only — it had a chip row here
+          too, which was the same control in two places. */}
 
       <Text style={styles.count}>
         {loading
@@ -353,14 +338,6 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.background },
   searchWrap: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 },
   count: { paddingHorizontal: 16, paddingBottom: 8, fontSize: 13, color: Colors.textSecondary, fontWeight: '500' },
-  conditionRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 10 },
-  conditionChip: {
-    paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16,
-    borderWidth: 1.5, borderColor: Colors.border, backgroundColor: Colors.surface,
-  },
-  conditionChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  conditionChipText: { fontSize: 12, fontWeight: '700', color: Colors.textSecondary },
-  conditionChipTextActive: { color: '#fff' },
   spinner: { flex: 1 },
   list: { paddingHorizontal: 16, paddingBottom: 100 },
   empty: { alignItems: 'center', paddingTop: 80 },
