@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Briefcase, Building, House, Landmark, LayoutGrid, Map as MapIcon, Phone, Sparkles, Trees } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import TypeChips, { TYPE_CHIPS } from '../components/TypeChips'
@@ -31,10 +31,13 @@ const SHOW_ASK_AI = false
 
 export default function Home() {
   const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
   const { user } = useAuth()
   const [featured, setFeatured] = useState<Property[]>([])
   const [loading, setLoading] = useState(true)
-  const [activeType, setActiveType] = useState('all')
+  // Seeded from the URL so the chip survives opening a listing and coming
+  // back — this component unmounts on navigation, taking plain state with it.
+  const [activeType, setActiveType] = useState(params.get('type') ?? 'all')
   const [personalized, setPersonalized] = useState(false)
   const [aiQuery, setAiQuery] = useState('')
 
@@ -132,6 +135,16 @@ export default function Home() {
     load()
     return () => { cancelled = true }
   }, [activeType, user])
+
+  // Mirror the chip into the URL. `replace` so browsing types doesn't pile up
+  // history entries — Back should leave the home page, not step back through
+  // every chip you tried.
+  useEffect(() => {
+    const next = new URLSearchParams(params)
+    if (activeType === 'all') next.delete('type')
+    else next.set('type', activeType)
+    if (next.toString() !== params.toString()) setParams(next, { replace: true })
+  }, [activeType])
 
   return (
     <div>
