@@ -240,38 +240,22 @@ export default function Listings() {
   return (
     <div className="max-w-7xl mx-auto px-4 pt-5 pb-10">
       <div className="flex items-center justify-between mb-3 gap-4 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-bold text-body">Properties</h1>
-          <p className="text-secondary text-xs mt-0.5">
-            {loading
-              ? '…'
-              : total > 0
-                ? `${total} listing${total !== 1 ? 's' : ''} found`
-                // No exact matches, but nearby results are shown below — saying
-                // "0 listings found" above a full grid reads as a bug.
-                : nearbyResults.length > 0
-                  ? `No exact matches — showing ${nearbyResults.length} nearby`
-                  : 'No listings found'}
-          </p>
-
-          {/* Surfaced here rather than only inside the filter panel — new vs
-              resale is the split people sort by first, so it shouldn't need
-              two clicks to reach. */}
-          <div className="flex items-center gap-1.5 mt-2">
-            {[{ value: '', label: 'All' }, { value: 'new', label: 'Brand New' }, { value: 'resale', label: 'Resale' }].map(c => (
-              <button
-                key={c.value || 'all'}
-                onClick={() => setCondition(c.value)}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
-                  condition === c.value
-                    ? 'bg-primary border-primary text-white'
-                    : 'bg-white border-border text-secondary hover:text-body hover:border-primary/40'
-                }`}
-              >
-                {c.label}
-              </button>
-            ))}
-          </div>
+        {/* No page title or result count — the grid speaks for itself, and
+            dropping them lifts the listings a row higher. */}
+        <div className="flex items-center gap-1.5">
+          {[{ value: '', label: 'All' }, { value: 'new', label: 'Brand New' }, { value: 'resale', label: 'Resale' }].map(c => (
+            <button
+              key={c.value || 'all'}
+              onClick={() => setCondition(c.value)}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                condition === c.value
+                  ? 'bg-primary border-primary text-white'
+                  : 'bg-white border-border text-secondary hover:text-body hover:border-primary/40'
+              }`}
+            >
+              {c.label}
+            </button>
+          ))}
         </div>
         <div className="flex gap-3 flex-1 min-w-[20rem] max-w-3xl">
           <div className="flex-1">
