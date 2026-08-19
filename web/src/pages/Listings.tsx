@@ -322,19 +322,16 @@ export default function Listings() {
           radius is controlled from the Nearby section, so price is the only
           filter left that needs a panel. */}
       {showFilters && (
-        <div className="bg-white border border-border rounded-2xl p-6 mb-8 shadow-sm">
-          <div>
-            <p className="text-xs font-semibold text-secondary uppercase tracking-wider mb-3">Price Range</p>
-            <div className="max-w-md">
-              <PriceRangeSlider value={priceRange} onChange={setPriceRange} />
-            </div>
+        <div className="bg-white border border-border rounded-2xl px-4 py-3 mb-6 shadow-sm flex items-center gap-6 flex-wrap">
+          {/* The slider carries its own heading now, so the panel is a single
+              compact row rather than a titled block. */}
+          <div className="flex-1 min-w-[16rem] max-w-md">
+            <PriceRangeSlider value={priceRange} onChange={setPriceRange} />
           </div>
           {hasFilters && (
-            <div className="flex justify-end mt-4">
-              <button onClick={clearFilters} className="flex items-center gap-1 text-xs text-secondary hover:text-body">
-                <X size={12} /> Clear filters
-              </button>
-            </div>
+            <button onClick={clearFilters} className="flex items-center gap-1 text-xs text-secondary hover:text-body shrink-0 self-end pb-1">
+              <X size={12} /> Clear filters
+            </button>
           )}
         </div>
       )}

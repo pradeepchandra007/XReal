@@ -90,20 +90,24 @@ export default function PriceRangeSlider({ value, onChange }: Props) {
 
   return (
     <div>
-      <div className="flex items-baseline justify-between mb-2">
+      {/* Heading, current value and reset all share one line — the value
+          already reads as "Under ₹1Cr", so separate end labels under the
+          track were redundant rows. */}
+      <div className="flex items-baseline gap-3 mb-1.5">
+        <span className="text-xs font-semibold text-secondary uppercase tracking-wider">Price</span>
         <span className="text-sm font-semibold text-body">{labelFor(lo, hi)}</span>
         {(lo !== 0 || hi !== LAST) && (
           <button
             type="button"
             onClick={() => { setLo(0); setHi(LAST); onChange(null) }}
-            className="text-xs font-medium text-secondary hover:text-primary"
+            className="ml-auto text-xs font-medium text-secondary hover:text-primary"
           >
             Reset
           </button>
         )}
       </div>
 
-      <div className="relative h-6 select-none">
+      <div className="relative h-5 select-none">
         {/* Track */}
         <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-1.5 rounded-full bg-surface2" />
         {/* Selected span */}
@@ -123,11 +127,6 @@ export default function PriceRangeSlider({ value, onChange }: Props) {
           aria-label="Maximum price"
           className="range-dual"
         />
-      </div>
-
-      <div className="flex justify-between text-[10px] text-muted mt-1">
-        <span>{formatStop(STOPS[0])}</span>
-        <span>{formatStop(STOPS[LAST])}</span>
       </div>
     </div>
   )
