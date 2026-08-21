@@ -41,6 +41,11 @@ function LocationMap({ lat, lng }: { lat: number; lng: number }) {
     const map = L.map(containerRef.current, {
       scrollWheelZoom: false,
       zoomControl: true,
+      // On touch devices a drag over the map panned it instead of scrolling
+      // the page, trapping the reader mid-listing. The zoom buttons still
+      // work, which is all this approximate-area map really needs.
+      dragging: !L.Browser.mobile,
+      touchZoom: !L.Browser.mobile,
     }).setView([flat, flng], 14)
     L.tileLayer(TILE_URL, TILE_OPTIONS).addTo(map)
     // Approximate area only — no exact pin, to protect the owner's privacy until contacted

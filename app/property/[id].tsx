@@ -81,7 +81,10 @@ function buildStaticMapHtml(lat: number, lng: number): string {
 <body>
 <div id="map"></div>
 <script>
-  var map = L.map('map', { zoomControl: true, dragging: true }).setView([${flat}, ${flng}], 14);
+  // dragging off: this map sits inside a vertical ScrollView, and a pan
+  // gesture was being consumed by Leaflet instead of scrolling the screen.
+  // The +/- buttons still work.
+  var map = L.map('map', { zoomControl: true, dragging: false, touchZoom: false, tap: false }).setView([${flat}, ${flng}], 14);
   L.tileLayer('${TILE_URL}', {
     attribution: '${TILE_ATTRIBUTION}', maxZoom: 19
   }).addTo(map);
