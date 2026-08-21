@@ -6,22 +6,11 @@ import {
   type MobilePlatform,
 } from '../lib/appLinks'
 
-const DISMISS_KEY = 'sonthillu_app_banner_dismissed_at'
-/** How long a dismissal sticks. Long enough not to nag, short enough to retry. */
-const DISMISS_DAYS = 14
-
-function recentlyDismissed(): boolean {
-  try {
-    const at = Number(localStorage.getItem(DISMISS_KEY))
-    if (!at) return false
-    return Date.now() - at < DISMISS_DAYS * 24 * 60 * 60 * 1000
-  } catch {
-    return false
-  }
-}
-
 /**
  * Fixed bar promoting the native app, shown only on mobile browsers.
+ *
+ * Shown on every visit. Closing it only hides it for the current one — there's
+ * no stored dismissal, so it returns next time the site is opened.
  *
  * Sits at the bottom rather than the top: it doesn't reflow the page, doesn't
  * compete with the sticky header, and stays out of the way of search.
@@ -34,7 +23,7 @@ export default function AppInstallBanner() {
     const p = detectPlatform()
     // Nothing to install on desktop, and nothing to promote if they're already
     // running the installed PWA.
-    if (!p || isStandalone() || recentlyDismissed()) return
+    if (!p || isStandalone()) return
     setPlatform(p)
     // Small delay so it slides in after the page settles rather than competing
     // with first paint.
@@ -44,10 +33,9 @@ export default function AppInstallBanner() {
 
   if (!platform) return null
 
-  const dismiss = () => {
-    setVisible(false)
-    try { localStorage.setItem(DISMISS_KEY, String(Date.now())) } catch { /* private mode */ }
-  }
+  // Dismissal is not persisted: it hides the bar for this visit only, and it
+  // comes back the next time the site is opened.
+  const dismiss = () => setVisible(false)
 
   const live = isPublished(platform)
 
