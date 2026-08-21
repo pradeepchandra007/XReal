@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { TILE_URL, TILE_OPTIONS } from '../lib/tiles'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, MapPin, Maximize2, Bookmark, BookmarkCheck, X, ChevronLeft, ChevronRight, Phone } from 'lucide-react'
+import { ArrowLeft, MapPin, Maximize2, Bookmark, BookmarkCheck, X, ChevronLeft, ChevronRight, Phone, ExternalLink } from 'lucide-react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { supabase } from '../lib/supabase'
@@ -60,7 +60,23 @@ function LocationMap({ lat, lng }: { lat: number; lng: number }) {
     return () => { map.remove(); mapRef.current = null }
   }, [lat, lng])
 
-  return <div ref={containerRef} style={{ height: 260, zIndex: 0 }} className="w-full rounded-xl overflow-hidden" />
+  // Deliberately the fuzzed centre, not the real coordinates — handing the
+  // exact address to Google Maps would undo the privacy the circle provides.
+  const [flat, flng] = fuzzyCenter(lat, lng)
+
+  return (
+    <div>
+      <div ref={containerRef} style={{ height: 260, zIndex: 0 }} className="w-full rounded-xl overflow-hidden" />
+      <a
+        href={`https://www.google.com/maps/search/?api=1&query=${flat},${flng}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1.5 mt-3 text-primary hover:text-primaryDk text-sm font-semibold"
+      >
+        <ExternalLink size={14} /> Open in Google Maps
+      </a>
+    </div>
+  )
 }
 
 const AMENITY_ICONS: Record<string, string> = {

@@ -307,6 +307,18 @@ export default function PropertyDetailScreen() {
                   source={{ html: buildStaticMapHtml(property.latitude, property.longitude) }}
                 />
               </View>
+              <TouchableOpacity
+                style={styles.mapsLink}
+                onPress={() => {
+                  // The fuzzed centre, matching the circle — sending Google the
+                  // real coordinates would undo the privacy it provides.
+                  const [flat, flng] = fuzzyCenter(property.latitude, property.longitude);
+                  Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${flat},${flng}`);
+                }}
+              >
+                <Ionicons name="open-outline" size={14} color={Colors.primary} />
+                <Text style={styles.mapsLinkText}>Open in Google Maps</Text>
+              </TouchableOpacity>
               <Text style={styles.mapCaption}>
                 Shaded area shows the approximate location. Exact address is shared after you contact the owner.
               </Text>
@@ -496,6 +508,11 @@ const styles = StyleSheet.create({
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loading: { color: Colors.textSecondary, fontSize: 16 },
   imgCarousel: { height: 280, position: 'relative' },
+  mapsLink: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    alignSelf: 'flex-start', marginTop: 10, paddingVertical: 4,
+  },
+  mapsLinkText: { fontSize: 13, fontWeight: '700', color: Colors.primary },
   carouselImg: { width, height: 280, overflow: 'hidden' },
 
   // ── Photo gallery ──────────────────────────────────────────────────────────
