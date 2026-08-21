@@ -9,8 +9,8 @@ import { Briefcase, Building, House, Landmark, LayoutGrid, Map as MapIcon, Trees
  */
 export const TYPE_CHIPS = [
   { value: 'apartment',  label: 'Apartments',       icon: Building,  color: '#3ECF8E' },
-  { value: 'house',      label: 'Houses',           icon: House,     color: '#E84393' },
   { value: 'orr_plot',   label: 'Plots around ORR', icon: MapIcon,   color: '#7C5CFF' },
+  { value: 'house',      label: 'Houses',           icon: House,     color: '#E84393' },
   { value: 'villa',      label: 'Villas',           icon: Landmark,  color: '#F0B429' },
   { value: 'land',       label: 'Land',             icon: Trees,     color: '#3D9CF5' },
   { value: 'commercial', label: 'Commercial',       icon: Briefcase, color: '#8B5CF6' },
