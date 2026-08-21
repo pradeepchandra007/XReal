@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { TILE_URL, TILE_OPTIONS } from '../lib/tiles'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, MapPin, Maximize2, Bookmark, BookmarkCheck, X, ChevronLeft, ChevronRight, Phone, ExternalLink } from 'lucide-react'
+import { ArrowLeft, MapPin, Maximize2, Bookmark, BookmarkCheck, X, ChevronLeft, ChevronRight, Phone, ExternalLink, Share2, Check } from 'lucide-react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { supabase } from '../lib/supabase'
@@ -113,6 +113,7 @@ export default function PropertyDetail() {
   const [showContact, setShowContact] = useState(false)
   const [agentName, setAgentName] = useState<string | null>(null)
   const callLogged = useRef(false)
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     if (!id) return
@@ -151,6 +152,39 @@ export default function PropertyDetail() {
       if (error) return console.error('Save failed:', error)
     }
     setIsSaved(s => !s)
+  }
+
+  /**
+   * Share, matching the app's share sheet where the browser supports it.
+   *
+   * navigator.share only exists on mobile browsers and requires HTTPS, so
+   * desktop falls through to copying the link — which is what people do with
+   * a listing URL anyway.
+   */
+  const share = async () => {
+    if (!property) return
+    const url = `${window.location.origin}/property/${property.id}`
+    const text = `🏢 ${property.title}\n📍 ${property.address}, ${property.city}, ${property.state}\n💰 ${formatPrice(property.price, property.price_unit)}\n\n${url}`
+
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: property.title, text, url })
+        return
+      } catch (err) {
+        // Dismissing the sheet rejects with AbortError. That's a decision, not
+        // a failure — falling through would copy a link they chose not to send.
+        if ((err as Error)?.name === 'AbortError') return
+        // Anything else means share isn't usable here; copying is the fallback.
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // clipboard needs a secure context; prompt is the universal fallback
+      window.prompt('Copy this link', url)
+    }
   }
 
   // Only the assigned agent's number — no fallback. If there's no agent (or
@@ -281,10 +315,22 @@ export default function PropertyDetail() {
                 <p className="text-3xl font-black text-primary mb-1">{formatPrice(property.price, property.price_unit)}</p>
                 <h1 className="text-xl font-bold text-body">{property.title}</h1>
               </div>
-              <button onClick={toggleSave}
-                className={`p-3 rounded-xl border transition-colors ${isSaved ? 'bg-primary/10 border-primary text-primary' : 'border-border text-secondary hover:text-body'}`}>
-                {isSaved ? <BookmarkCheck size={20} /> : <Bookmark size={20} />}
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={share}
+                  title={copied ? 'Link copied' : 'Share this listing'}
+                  aria-label="Share this listing"
+                  className={`p-3 rounded-xl border transition-colors ${
+                    copied ? 'bg-primary/10 border-primary text-primary' : 'border-border text-secondary hover:text-body'
+                  }`}
+                >
+                  {copied ? <Check size={20} /> : <Share2 size={20} />}
+                </button>
+                <button onClick={toggleSave}
+                  className={`p-3 rounded-xl border transition-colors ${isSaved ? 'bg-primary/10 border-primary text-primary' : 'border-border text-secondary hover:text-body'}`}>
+                  {isSaved ? <BookmarkCheck size={20} /> : <Bookmark size={20} />}
+                </button>
+              </div>
             </div>
             <div className="flex items-center gap-2 text-secondary text-sm mb-4">
               <MapPin size={14} className="text-muted" />
