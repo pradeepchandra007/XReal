@@ -346,7 +346,7 @@ export default function PropertyDetail() {
               <h2 className="text-body font-bold mb-4">Location</h2>
               <LocationMap lat={property.latitude} lng={property.longitude} />
               <p className="text-center text-xs text-muted mt-3">
-                Shaded area shows the approximate location. Exact address is shared after you contact the owner.
+                Shaded area shows the approximate location. Exact address is shared after you contact Sonthillu.
               </p>
             </div>
           )}

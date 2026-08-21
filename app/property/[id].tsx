@@ -320,7 +320,7 @@ export default function PropertyDetailScreen() {
                 <Text style={styles.mapsLinkText}>Open in Google Maps</Text>
               </TouchableOpacity>
               <Text style={styles.mapCaption}>
-                Shaded area shows the approximate location. Exact address is shared after you contact the owner.
+                Shaded area shows the approximate location. Exact address is shared after you contact Sonthillu.
               </Text>
             </Section>
           )}
