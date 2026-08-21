@@ -6,15 +6,28 @@ import {
   type MobilePlatform,
 } from '../lib/appLinks'
 
+const DISMISS_KEY = 'sonthillu_app_banner_dismissed'
+
 /**
  * Fixed bar promoting the native app, shown only on mobile browsers.
  *
- * Shown on every visit. Closing it only hides it for the current one — there's
- * no stored dismissal, so it returns next time the site is opened.
+ * Dismissal is scoped to the browsing session, not stored long-term: closing
+ * it keeps it away while someone browses (including across reloads), and it
+ * returns the next time they open the site. sessionStorage clears itself when
+ * the tab closes, which is exactly that lifetime — no expiry logic needed.
  *
  * Sits at the bottom rather than the top: it doesn't reflow the page, doesn't
  * compete with the sticky header, and stays out of the way of search.
  */
+function dismissedThisSession(): boolean {
+  try {
+    return sessionStorage.getItem(DISMISS_KEY) === '1'
+  } catch {
+    // Storage unavailable — better to show the banner than to hide it forever
+    return false
+  }
+}
+
 export default function AppInstallBanner() {
   const [platform, setPlatform] = useState<MobilePlatform>(null)
   const [visible, setVisible] = useState(false)
@@ -23,7 +36,7 @@ export default function AppInstallBanner() {
     const p = detectPlatform()
     // Nothing to install on desktop, and nothing to promote if they're already
     // running the installed PWA.
-    if (!p || isStandalone()) return
+    if (!p || isStandalone() || dismissedThisSession()) return
     setPlatform(p)
     // Small delay so it slides in after the page settles rather than competing
     // with first paint.
@@ -33,9 +46,12 @@ export default function AppInstallBanner() {
 
   if (!platform) return null
 
-  // Dismissal is not persisted: it hides the bar for this visit only, and it
-  // comes back the next time the site is opened.
-  const dismiss = () => setVisible(false)
+  const dismiss = () => {
+    setVisible(false)
+    // Wrapped: Safari private mode throws on storage writes rather than
+    // no-opping, and a failed write must not take the dismissal with it.
+    try { sessionStorage.setItem(DISMISS_KEY, '1') } catch { /* private mode */ }
+  }
 
   const live = isPublished(platform)
 
